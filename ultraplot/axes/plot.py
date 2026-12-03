@@ -6236,8 +6236,10 @@ class PlotAxes(base.Axes):
                 self._inbounds_xylim(extents, x, y, orientation=orientation)
 
             if alphas[i] is not None:
-                for child in obj.get_children():
-                    child.set_alpha(alphas[i])
+                # With negpos, each sign has its own BarContainer.
+                for container in obj if negpos else (obj,):
+                    for child in container.get_children():
+                        child.set_alpha(alphas[i])
             objs.append((*eb, obj) if eb else obj)
 
         self._update_guide(objs, **guide_kw)
