@@ -1012,6 +1012,37 @@ def test_bar_alpha(rng):
     uplt.close(fig)
 
 
+@pytest.mark.parametrize("method", ["bar", "barh"])
+@pytest.mark.parametrize("alpha", [0, 0.5, 1])
+def test_bar_negpos_alpha(method, alpha):
+    """Apply scalar alpha to both sign containers (issue #865)."""
+    fig, ax = uplt.subplots()
+    bars = getattr(ax, method)([1, 2, 3], [1, -1, 2], negpos=True, alpha=alpha)
+    assert len(bars) == 2
+    for container in bars:
+        assert len(container.patches) == 3
+        assert all(patch.get_alpha() == alpha for patch in container.patches)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+
+@pytest.mark.parametrize("method", ["bar", "barh"])
+def test_bar_negpos_column_alpha(method):
+    """Apply each column's alpha to both of its sign containers."""
+    fig, ax = uplt.subplots()
+    values = np.array([[1, -2], [-1, 3], [2, -1]])
+    alphas = [0.2, 0.8]
+    bars = getattr(ax, method)([1, 2, 3], values, negpos=True, alpha=alphas)
+    assert len(bars) == len(alphas)
+    for group, alpha in zip(bars, alphas):
+        assert len(group) == 2
+        for container in group:
+            assert len(container.patches) == 3
+            assert all(patch.get_alpha() == alpha for patch in container.patches)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+
 @pytest.mark.mpl_image_compare
 def test_lollipop_graph(rng):
     """
