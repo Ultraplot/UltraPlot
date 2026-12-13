@@ -131,7 +131,10 @@ def test_plotting_helper_signatures_contain_only_canonical_names() -> None:
         (PlotAxes._apply_lines, {"stack"}),
         (PlotAxes._apply_fill, {"stack"}),
         (PlotAxes._apply_bar, {"stack"}),
-        (PlotAxes._apply_boxplot, {"mean", "showmeans", "filled"}),
+        (
+            PlotAxes._apply_boxplot,
+            {"mean", "showmeans", "filled", "m", "markers", "ms", "s", "markersizes"},
+        ),
         (
             PlotAxes._apply_violinplot,
             {"mean", "median", "showmeans", "showmedians"},

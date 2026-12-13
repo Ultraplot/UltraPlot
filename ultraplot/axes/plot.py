@@ -6414,6 +6414,19 @@ class PlotAxes(base.Axes):
             mticker.FixedFormatter([str(label) for label in label_values])
         )
 
+    @staticmethod
+    def _is_marker_vertices(marker: Any) -> bool:
+        """
+        Return whether *marker* is a 2D numeric ``(N, 2)`` vertex array.
+        """
+        try:
+            arr = np.asarray(marker)
+        except ValueError:
+            return False
+        return (
+            arr.ndim == 2 and arr.shape[1] == 2 and np.issubdtype(arr.dtype, np.number)
+        )
+
     @_alias_kwargs(("plot.statistics", "plot.boxplot"))
     def _apply_boxplot(
         self,
@@ -6595,9 +6608,24 @@ class PlotAxes(base.Axes):
                 # Outlier markers
                 if key == "fliers":
                     if marker is not None:
-                        obj.set_marker(marker)
+                        imarker = (
+                            marker[i]
+                            if isinstance(marker, (list, np.ndarray))
+                            and not self._is_marker_vertices(marker)
+                            else marker
+                        )
+                        if imarker is not None:
+                            obj.set_marker(imarker)
                     if markersize is not None:
-                        obj.set_markersize(markersize)
+                        imarkersize = (
+                            markersize[i]
+                            if isinstance(markersize, (list, np.ndarray))
+                            else markersize
+                        )
+                        if isinstance(imarkersize, str):
+                            imarkersize = utils.units(imarkersize, "pt")
+                        if imarkersize is not None:
+                            obj.set_markersize(imarkersize)
 
         return artists
 

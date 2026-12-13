@@ -223,6 +223,11 @@ plot.statistics     mean              means
 plot.statistics     median            medians
 plot.boxplot        showmeans         means
 plot.boxplot        filled            fill
+plot.boxplot        m                 marker
+plot.boxplot        markers           marker
+plot.boxplot        s                 markersize
+plot.boxplot        ms                markersize
+plot.boxplot        markersizes       markersize
 plot.violinplot     showmeans         means
 plot.violinplot     showmedians       medians
 plot.hist           width             rwidth
@@ -878,6 +883,23 @@ rc (dotless) radarr_lim                        radar.r_lim
 rc (dotless) radarshow_grid_label              radar.show_grid_label
 rc (dotless) radarvmax                         radar.vmax
 rc (dotless) radarvmin                         radar.vmin
+rc (dotless) raincloudbox                      raincloud.box
+rc (dotless) raincloudboxfill                  raincloud.box.fill
+rc (dotless) raincloudboxshowfliers            raincloud.box.showfliers
+rc (dotless) raincloudboxwidth                 raincloud.box.width
+rc (dotless) raincloudboxzorder                raincloud.box.zorder
+rc (dotless) raincloudcloud                    raincloud.cloud
+rc (dotless) raincloudcloudalpha               raincloud.cloud.alpha
+rc (dotless) raincloudcloudwidth               raincloud.cloud.width
+rc (dotless) raincloudjitter                   raincloud.jitter
+rc (dotless) raincloudoffset                   raincloud.offset
+rc (dotless) raincloudorientation              raincloud.orientation
+rc (dotless) raincloudrain                     raincloud.rain
+rc (dotless) raincloudrainalpha                raincloud.rain.alpha
+rc (dotless) raincloudrainlinewidth            raincloud.rain.linewidth
+rc (dotless) raincloudrainmarkersize           raincloud.rain.markersize
+rc (dotless) raincloudseed                     raincloud.seed
+rc (dotless) raincloudside                     raincloud.side
 rc (dotless) ribbonflowalpha                   ribbon.flow.alpha
 rc (dotless) ribbonflowcurvature               ribbon.flow.curvature
 rc (dotless) ribbonnodewidth                   ribbon.nodewidth
@@ -1007,6 +1029,22 @@ rc (dotless) toplabelrotation                  toplabel.rotation
 rc (dotless) toplabelsharedpad                 toplabel.sharedpad
 rc (dotless) toplabelsize                      toplabel.size
 rc (dotless) toplabelweight                    toplabel.weight
+rc (dotless) treemapgroup_labels               treemap.group_labels
+rc (dotless) treemapgroup_pad                  treemap.group_pad
+rc (dotless) treemapgroupalpha                 treemap.group.alpha
+rc (dotless) treemapgroupedgecolor             treemap.group.edgecolor
+rc (dotless) treemapgrouplinewidth             treemap.group.linewidth
+rc (dotless) treemapgrouptextcolor             treemap.group.text.color
+rc (dotless) treemapgrouptextsize              treemap.group.text.size
+rc (dotless) treemapgrouptextweight            treemap.group.text.weight
+rc (dotless) treemappad                        treemap.pad
+rc (dotless) treemappatchedgecolor             treemap.patch.edgecolor
+rc (dotless) treemappatchlinewidth             treemap.patch.linewidth
+rc (dotless) treemaprect                       treemap.rect
+rc (dotless) treemapshow_values                treemap.show_values
+rc (dotless) treemaptextcolor                  treemap.text.color
+rc (dotless) treemaptextsize                   treemap.text.size
+rc (dotless) treemapvalue_format               treemap.value_format
 rc (dotless) ultraplotcheck_for_latest_version ultraplot.check_for_latest_version
 rc (dotless) ultraploteager_import             ultraplot.eager_import
 rc (dotless) webaggaddress                     webagg.address

@@ -305,6 +305,57 @@ def test_boxplot_vectors(rng):
     return fig
 
 
+@pytest.mark.parametrize("method", ["box", "boxh", "boxplot", "boxploth"])
+@pytest.mark.parametrize("marker_key", ["m", "marker", "markers"])
+@pytest.mark.parametrize("size_key", ["ms", "s", "markersize", "markersizes"])
+def test_boxplot_marker_and_markersize_aliases(method, marker_key, size_key):
+    data = np.r_[np.linspace(0.0, 1.0, 10), 10.0]
+    fig, ax = uplt.subplots()
+    artists = getattr(ax, method)(1, data, **{marker_key: "o", size_key: 8})
+    assert artists["fliers"][0].get_marker() == "o"
+    assert artists["fliers"][0].get_markersize() == pytest.approx(8.0)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+
+def test_boxplot_marker_units_sequences_and_custom_markers(rng):
+    data = np.column_stack([np.r_[rng.random(10), 10.0], np.r_[rng.random(10), -10.0]])
+
+    fig, ax = uplt.subplots()
+    artists = ax.box([1, 2], data, m=["o", "x"], ms=[5, "10pt"])
+    assert [flier.get_marker() for flier in artists["fliers"]] == ["o", "x"]
+    assert [flier.get_markersize() for flier in artists["fliers"]] == pytest.approx(
+        [5.0, 10.0]
+    )
+    fig.canvas.draw()
+    uplt.close(fig)
+
+    # Single polygon vertex array and tuple marker specs must not be indexed per box
+    verts = [(0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    fig, ax = uplt.subplots()
+    artists = ax.box(1, data[:, 0], m=verts, ms="6pt")
+    assert artists["fliers"][0].get_marker() == verts
+    assert artists["fliers"][0].get_markersize() == pytest.approx(6.0)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+    fig, ax = uplt.subplots()
+    artists = ax.box(1, data[:, 0], m=(3, 0, 45))
+    assert artists["fliers"][0].get_marker() == (3, 0, 45)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+
+def test_boxplot_marker_alias_conflicts_raise():
+    data = np.linspace(0.0, 1.0, 10)
+    fig, ax = uplt.subplots()
+    with pytest.raises(TypeError, match="aliases"):
+        ax.box(1, data, m="o", marker="x")
+    with pytest.raises(TypeError, match="aliases"):
+        ax.box(1, data, ms=5, markersize=8)
+    uplt.close(fig)
+
+
 @pytest.mark.mpl_image_compare
 def test_histogram_types(rng):
     """
