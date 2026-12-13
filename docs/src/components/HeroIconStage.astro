@@ -363,7 +363,8 @@ const categories = [
 
     let isPaused =
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let selectedTile = null;
+    let pinnedTile = null;
+    let shownName = "";
 
     function revealControls() {
       if (root.classList.contains("has-controls")) return;
@@ -384,28 +385,18 @@ const categories = [
         n.classList.remove("is-active");
         n.removeAttribute("aria-current");
       });
-      selectedTile = null;
+      pinnedTile = null;
+      shownName = "";
       root.classList.remove("has-selection");
       legendEl?.setAttribute("aria-hidden", "true");
     }
 
-    function selectTile(el) {
+    function showLegend(el) {
       if (!el) return;
       const alreadyOpen = root.classList.contains("has-selection");
-      if (selectedTile === el && alreadyOpen) {
-        clearSelection();
-        return;
-      }
+      const nextName = el.dataset.name || "";
 
-      root.querySelectorAll("[data-stage-tile].is-active").forEach((n) => {
-        n.classList.remove("is-active");
-        n.removeAttribute("aria-current");
-      });
-      el.classList.add("is-active");
-      el.setAttribute("aria-current", "true");
-      selectedTile = el;
-
-      if (nameEl) nameEl.textContent = el.dataset.name || "";
+      if (nameEl) nameEl.textContent = nextName;
       if (cmdEl) cmdEl.textContent = el.dataset.snippet || "";
       if (apiEl) apiEl.href = el.dataset.api || "#";
       if (galEl) {
@@ -421,17 +412,35 @@ const categories = [
       root.classList.add("has-selection");
       legendEl?.setAttribute("aria-hidden", "false");
 
-      if (alreadyOpen && legendEl) {
+      if (alreadyOpen && nextName !== shownName && legendEl) {
         legendEl.classList.remove("is-swapping");
         void legendEl.offsetWidth;
         legendEl.classList.add("is-swapping");
       }
+      shownName = nextName;
+    }
+
+    function selectTile(el) {
+      if (!el) return;
+      if (pinnedTile === el && root.classList.contains("has-selection")) {
+        clearSelection();
+        return;
+      }
+
+      root.querySelectorAll("[data-stage-tile].is-active").forEach((n) => {
+        n.classList.remove("is-active");
+        n.removeAttribute("aria-current");
+      });
+      el.classList.add("is-active");
+      el.setAttribute("aria-current", "true");
+      pinnedTile = el;
+      showLegend(el);
     }
 
     function bindTiles(container) {
       container.querySelectorAll("[data-stage-tile]").forEach((tile) => {
-        tile.addEventListener("pointerenter", () => revealControls());
-        tile.addEventListener("focus", () => revealControls());
+        tile.addEventListener("pointerenter", () => showLegend(tile));
+        tile.addEventListener("focus", () => showLegend(tile));
         tile.addEventListener("click", (e) => {
           // Allow modifier clicks (new tab / window) to follow the link directly
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
