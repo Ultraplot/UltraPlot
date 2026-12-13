@@ -1169,6 +1169,73 @@ def _parse_whats_new_rst(path: Path) -> list[dict[str, Any]]:
     return releases
 
 
+_RELEASE_MD_EXTENSIONS = ("fenced_code", "tables", "attr_list", "md_in_html")
+_PR_ATTRIBUTION = re.compile(
+    r" by @[\w.\-]+(?:\[bot\])? in (https://github\.com/[^\s]+)"
+)
+_ATX_HEADING = re.compile(r"^[ ]{0,3}(#{1,5})(?=\s)")
+
+
+def _downgrade_release_headings(text: str) -> str:
+    """Demote Markdown ATX headings outside fenced code blocks by one level."""
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if not in_fence:
+            line = _ATX_HEADING.sub(lambda m: "#" + m.group(1), line)
+        out.append(line)
+    return "".join(out)
+
+
+def clean_release_markdown(text: str | None) -> str:
+    """Clean GitHub release Markdown: strip PR author handles, demote headings, and normalize arrows."""
+    cleaned = _PR_ATTRIBUTION.sub(r" (\1)", text or "")
+    cleaned = cleaned.replace("→", "->")
+    cleaned = _downgrade_release_headings(cleaned)
+    return cleaned.strip()
+
+
+def format_release_body(text: str | None) -> str:
+    """Render a GitHub release Markdown body (including HTML blocks like ``<details>``) to HTML."""
+    import markdown
+
+    cleaned = clean_release_markdown(text)
+    html_body = markdown.markdown(cleaned, extensions=list(_RELEASE_MD_EXTENSIONS))
+    return f'<div class="uplt-whats-new-release-body">\n{html_body}\n</div>'
+
+
+def format_release_title(release: dict[str, Any]) -> str:
+    """Build ``"<tag>: <name>"`` without duplicating a leading tag prefix."""
+    tag = release["tag_name"]
+    name = (release.get("name") or "").strip()
+    if name.lower().startswith(tag.lower()):
+        name = name[len(tag) :].lstrip(" :-—–")
+    return f"{tag}: {name}" if name else tag
+
+
+def fetch_all_releases() -> list[dict[str, Any]]:
+    """Fetch every GitHub release across paginated API responses."""
+    releases: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/ultraplot/ultraplot/releases?per_page=30&page={page}",
+            headers={"User-Agent": "ultraplot-docs-builder"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            batch = json.loads(resp.read().decode("utf-8"))
+        if not batch:
+            break
+        releases.extend(batch)
+        page += 1
+    return releases
+
+
 def build_whats_new(*, fetch_online: bool = False) -> dict[str, Any]:
     """Generate release notes JSON from GitHub releases or local seed."""
     ensure_dirs()
@@ -1183,37 +1250,22 @@ def build_whats_new(*, fetch_online: bool = False) -> dict[str, Any]:
     releases: list[dict[str, Any]] = []
     if fetch_online:
         try:
-            page = 1
-            while True:
-                req = urllib.request.Request(
-                    f"https://api.github.com/repos/ultraplot/ultraplot/releases?per_page=30&page={page}",
-                    headers={"User-Agent": "ultraplot-docs-builder"},
-                )
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    batch = json.loads(resp.read().decode("utf-8"))
-                if not batch:
-                    break
-                for rel in batch:
-                    tag = rel["tag_name"]
-                    name = (rel.get("name") or "").strip()
-                    if name.lower().startswith(tag.lower()):
-                        name = name[len(tag) :].lstrip(" :-—–")
-                    title = f"{tag}: {name}" if name else tag
-                    body = re.sub(
-                        r" by @[\w.\-]+(?:\[bot\])? in (https://github\.com/[^\s]+)",
-                        r" (\1)",
-                        rel.get("body") or "",
-                    )
-                    releases.append(
-                        {
-                            "tag": tag,
-                            "title": title,
-                            "date": (rel.get("published_at") or "")[:10],
-                            "url": rel.get("html_url") or f"https://github.com/ultraplot/ultraplot/releases/tag/{tag}",
-                            "body_md": body,
-                        }
-                    )
-                page += 1
+            for rel in fetch_all_releases():
+                tag = rel["tag_name"]
+                raw_body = rel.get("body")
+                entry: dict[str, Any] = {
+                    "tag": tag,
+                    "title": format_release_title(rel),
+                    "date": (rel.get("published_at") or "")[:10],
+                    "url": rel.get("html_url")
+                    or f"https://github.com/ultraplot/ultraplot/releases/tag/{tag}",
+                    "body_md": clean_release_markdown(raw_body),
+                }
+                try:
+                    entry["body_html"] = format_release_body(raw_body)
+                except ImportError:
+                    pass
+                releases.append(entry)
         except Exception as exc:
             print(f"[whats-new] Online fetch skipped ({exc}); using seed")
             releases = []
