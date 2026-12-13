@@ -1,0 +1,219 @@
+---
+import { Code } from "astro:components";
+import { renderBlockMarkdown, renderInlineMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+
+export interface ParamItem {
+  name: string;
+  type: string;
+  description: string;
+}
+
+export interface SeeAlsoItem {
+  name: string;
+  qualname: string;
+  url: string;
+  description: string;
+}
+
+interface Props {
+  parameters?: ParamItem[];
+  other_parameters?: ParamItem[];
+  returns?: ParamItem[];
+  yields?: ParamItem[];
+  raises?: ParamItem[];
+  attributes_doc?: ParamItem[];
+  notes?: string;
+  warnings?: string;
+  see_also?: SeeAlsoItem[];
+  examples?: string;
+}
+
+const {
+  parameters = [],
+  other_parameters = [],
+  returns = [],
+  yields = [],
+  raises = [],
+  attributes_doc = [],
+  notes = "",
+  warnings = "",
+  see_also = [],
+  examples = "",
+} = Astro.props;
+
+const paramGroups = [
+  { title: "Parameters", items: parameters },
+  { title: "Other Parameters", items: other_parameters },
+  { title: "Attributes", items: attributes_doc },
+  { title: "Returns", items: returns },
+  { title: "Yields", items: yields },
+  { title: "Raises", items: raises },
+].filter((g) => g.items.length > 0);
+---
+
+<div class="uplt-doc-sections">
+  {
+    warnings && (
+      <aside class="uplt-callout uplt-callout-warning">
+        <p class="uplt-callout-title">Warning</p>
+        <div set:html={renderBlockMarkdown(warnings)} />
+      </aside>
+    )
+  }
+
+  {
+    paramGroups.map((group) => (
+      <div class="uplt-param-section">
+        <h4 class="uplt-param-heading">{group.title}</h4>
+        <dl class="uplt-param-list">
+          {group.items.map((item) => (
+            <div
+              class="uplt-param-row"
+              data-param-names={item.name.toLowerCase()}
+            >
+              <dt class="uplt-param-term">
+                <code class="uplt-param-name">{item.name}</code>
+                {item.type && (
+                  <span
+                    class="uplt-param-type"
+                    set:html={renderInlineMarkdown(item.type)}
+                  />
+                )}
+              </dt>
+              {item.description && (
+                <dd
+                  class="uplt-param-desc"
+                  set:html={renderBlockMarkdown(item.description)}
+                />
+              )}
+            </div>
+          ))}
+        </dl>
+      </div>
+    ))
+  }
+
+  {
+    notes && (
+      <div class="uplt-param-section">
+        <h4 class="uplt-param-heading">Notes</h4>
+        <div class="uplt-param-notes" set:html={renderBlockMarkdown(notes)} />
+      </div>
+    )
+  }
+
+  {
+    examples && (
+      <div class="uplt-param-section">
+        <h4 class="uplt-param-heading">Examples</h4>
+        <Code
+          code={examples}
+          lang="python"
+          theme="github-dark-dimmed"
+        />
+      </div>
+    )
+  }
+
+  {
+    see_also.length > 0 && (
+      <div class="uplt-param-section">
+        <h4 class="uplt-param-heading">See also</h4>
+        <ul class="uplt-seealso-list">
+          {see_also.map((sa) => (
+            <li>
+              {sa.url ? (
+                <a href={withBase(sa.url)}><code>{sa.name}</code></a>
+              ) : (
+                <code>{sa.name}</code>
+              )}
+              {sa.description && (
+                <span>: <Fragment set:html={renderInlineMarkdown(sa.description)} /></span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .uplt-doc-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .uplt-param-heading {
+    margin: 0 0 0.65rem !important;
+    font-family: var(--font-sans) !important;
+    font-size: 0.74rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase;
+    color: var(--ink-subtle) !important;
+  }
+
+  .uplt-param-list {
+    margin: 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+  }
+
+  .uplt-param-row {
+    padding: 0.85rem 0.25rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .uplt-param-row:last-child {
+    border-bottom: 0;
+  }
+
+  .uplt-param-term {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.65rem;
+    margin: 0;
+  }
+
+  .uplt-param-name {
+    font-weight: 650;
+    font-size: 0.9rem !important;
+    color: var(--ink) !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .uplt-param-type {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-param-type::before {
+    content: "— ";
+    color: var(--ink-subtle);
+  }
+
+  .uplt-param-desc {
+    margin: 0.42rem 0 0;
+    font-size: 0.9rem;
+    line-height: 1.58;
+    color: var(--ink-secondary);
+  }
+
+  .uplt-param-desc :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .uplt-seealso-list {
+    margin: 0 !important;
+    padding-left: 1.25rem;
+    font-size: 0.9rem;
+  }
+</style>

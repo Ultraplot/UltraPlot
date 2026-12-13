@@ -1,0 +1,1055 @@
+---
+import plotTypes from "../data/generated/plot_types.json";
+import { withBase } from "../lib/url";
+
+interface PlotCard {
+  name: string;
+  display: string;
+  method: string;
+  is_variant: boolean;
+  icon: string;
+  api_url: string;
+  gallery_url: string;
+}
+
+interface StageTile {
+  name: string;
+  label: string;
+  group: string;
+  groupTitle: string;
+  icon: string;
+  snippet: string;
+  href: string;
+  apiUrl: string;
+  galleryUrl: string;
+}
+
+const SNIPPETS: Record<string, string> = {
+  raincloud: 'ax.raincloud(data, labels=groups, side="low")',
+  contourf: 'ax.contourf(X, Y, Z, levels=12, cmap="IceFire")',
+  ridgeline: "ax.ridgeline(samples, overlap=0.6)",
+  curved_quiver: "ax.curved_quiver(x, y, u, v, color=speed)",
+  chord_diagram: "ax.chord_diagram(matrix, labels=names)",
+  "proj='robin'": 'fig, ax = uplt.subplots(proj="robin")',
+  streamplot: "ax.streamplot(x, y, u, v, color=magnitude)",
+  "heatmap(labels=True)": 'ax.heatmap(df, labels=True, cmap="DryWet")',
+  radar_chart: "ax.radar_chart(df, fill=True)",
+  violin: 'ax.violin(data, cycle="ColorBlind")',
+  sankey: "ax.sankey(flows, labels=nodes)",
+  taylor: 'fig, ax = uplt.subplots(proj="taylor")',
+  phylogeny: "ax.phylogeny(tree, polar=True)",
+  "proj='ortho'": 'fig, ax = uplt.subplots(proj="ortho", proj_kw={"lon_0": -30})',
+  ribbon: "ax.ribbon(x, shares, labels=topics)",
+  lollipop: "ax.lollipop(categories, values)",
+  plot: 'ax.plot(x, y, shadedata=err, label="signal")',
+  scatter: 'ax.scatter(x, y, c=z, cmap="Viridis", colorbar="r")',
+  step: "ax.step(x, y, where='mid')",
+  stem: "ax.stem(x, y)",
+  vlines: "ax.vlines(x, ymin, ymax)",
+  hlines: "ax.hlines(y, xmin, xmax)",
+  loglog: "ax.loglog(x, y)",
+  bar: 'ax.bar(x, heights, cycle="538")',
+  barh: "ax.barh(categories, values)",
+  area: "ax.area(x, y1, y2, negpos=True)",
+  pie: "ax.pie(counts, labels=names)",
+  parametric: 'ax.parametric(x, y, c=t, cmap="Plasma")',
+  hist: "ax.hist(sample, bins=30, density=True)",
+  hist2d: 'ax.hist2d(x, y, bins=25, cmap="Fire")',
+  hexbin: 'ax.hexbin(x, y, gridsize=24, cmap="Dusk")',
+  box: "ax.box(data, means=True)",
+  beeswarm: "ax.beeswarm(data, labels=groups)",
+  errorbars: "ax.plot(x, y, bardata=std)",
+  pcolormesh: 'ax.pcolormesh(X, Y, Z, levels=11, cmap="Thermal")',
+  pcolor: "ax.pcolor(X, Y, Z, colorbar='b')",
+  contour: "ax.contour(X, Y, Z, labels=True)",
+  imshow: 'ax.imshow(grid, origin="lower", cmap="Mako")',
+  matshow: 'ax.matshow(matrix, cmap="CoolWarm")',
+  spy: "ax.spy(sparse_matrix)",
+  heatmap: 'ax.heatmap(corr, cmap="IceFire", vmin=-1, vmax=1)',
+  tripcolor: "ax.tripcolor(x, y, z, levels=10)",
+  tricontourf: "ax.tricontourf(x, y, z, levels=12)",
+  quiver: "ax.quiver(X, Y, U, V)",
+  barbs: "ax.barbs(X, Y, U, V)",
+  graph: "ax.graph(G, layout='spring')",
+  "coast, land, ocean": "ax.format(coast=True, land=True, ocean=True)",
+  "scatter on a map": "ax.scatter(lon, lat, c=val, colorbar='b')",
+  "quiver on a map": "ax.quiver(lon, lat, u, v)",
+  "plot on a map": "ax.plot(lon, lat, lw=1.8)",
+  "bar(stack=True)": "ax.bar(x, Y, stack=True)",
+  "bar(negpos=True)": "ax.bar(x, y, negpos=True)",
+  "area(stack=True)": "ax.area(x, Y, stack=True)",
+  "area(negpos=True)": "ax.area(x, y, negpos=True)",
+  "plot(bars=True)": "ax.plot(x, Y, bars=True)",
+  "contour(labels=True)": "ax.contour(X, Y, Z, labels=True)",
+  "pcolormesh(levels=6)": "ax.pcolormesh(X, Y, Z, levels=6)",
+  "pcolormesh(discrete=False)": "ax.pcolormesh(X, Y, Z, discrete=False)",
+  "pcolormesh(values=)": "ax.pcolormesh(X, Y, Z, values=levels)",
+  histh: "ax.histh(sample, bins=24)",
+  boxh: "ax.boxh(data, means=True)",
+  violinh: "ax.violinh(data)",
+  lollipoph: "ax.lollipoph(categories, values)",
+};
+
+const allTiles: StageTile[] = [];
+const byName = new Map<string, StageTile>();
+
+for (const group of plotTypes.groups) {
+  for (const item of group.items as PlotCard[]) {
+    const apiUrl = withBase(item.api_url);
+    const galleryUrl = item.gallery_url ? withBase(item.gallery_url) : "";
+    const tile: StageTile = {
+      name: item.name,
+      label: item.name,
+      group: group.id,
+      groupTitle: group.title,
+      icon: withBase(item.icon),
+      snippet:
+        SNIPPETS[item.name] || (item.method ? `ax.${item.method}(...)` : `ax.format(${item.name})`),
+      href: galleryUrl || apiUrl,
+      apiUrl,
+      galleryUrl,
+    };
+    allTiles.push(tile);
+    byName.set(item.name, tile);
+  }
+}
+
+// Curated 4 vertical lanes for visual balance (high-signal graphics interleaved across categories)
+const LANE_SPECS: string[][] = [
+  [
+    "raincloud",
+    "proj='robin'",
+    "streamplot",
+    "heatmap(labels=True)",
+    "violin",
+    "ribbon",
+    "hexbin",
+    "bar(stack=True)",
+    "tricontourf",
+    "quiver on a map",
+  ],
+  [
+    "contourf",
+    "chord_diagram",
+    "ridgeline",
+    "curved_quiver",
+    "taylor",
+    "scatter",
+    "pcolormesh",
+    "beeswarm",
+    "area(negpos=True)",
+    "coast, land, ocean",
+  ],
+  [
+    "radar_chart",
+    "sankey",
+    "proj='ortho'",
+    "phylogeny",
+    "lollipop",
+    "hist2d",
+    "contour(labels=True)",
+    "parametric",
+    "graph",
+    "barbs",
+  ],
+  [
+    "imshow",
+    "box",
+    "plot",
+    "tripcolor",
+    "scatter on a map",
+    "errorbars",
+    "quiver",
+    "pie",
+    "bar(negpos=True)",
+    "step",
+  ],
+];
+
+const lanes: StageTile[][] = LANE_SPECS.map((names) =>
+  names.map((n) => byName.get(n)).filter((t): t is StageTile => Boolean(t))
+);
+
+// Mobile compact curated preview (12 icons)
+const mobilePreview: StageTile[] = [
+  "raincloud",
+  "contourf",
+  "ridgeline",
+  "curved_quiver",
+  "chord_diagram",
+  "proj='robin'",
+  "streamplot",
+  "radar_chart",
+  "sankey",
+  "taylor",
+  "phylogeny",
+  "heatmap(labels=True)",
+]
+  .map((n) => byName.get(n))
+  .filter((t): t is StageTile => Boolean(t));
+
+const initialTile = byName.get("contourf") || lanes[1]?.[0] || allTiles[0];
+
+const categories = [
+  { id: "all", label: "All" },
+  { id: "relational", label: "1D" },
+  { id: "distribution", label: "Distributions" },
+  { id: "field", label: "Fields" },
+  { id: "vector", label: "Vectors" },
+  { id: "network", label: "Networks" },
+  { id: "maps", label: "Maps" },
+];
+---
+
+<div class="uplt-stage-root" data-hero-stage>
+  <!-- Living transparent icon stream (default "All" view) -->
+  <div class="uplt-stage-field" data-stage-field aria-label="Interactive gallery of UltraPlot plot types">
+    <div class="uplt-stage-lanes" data-stage-lanes>
+      {
+        lanes.map((lane, laneIdx) => (
+          <div
+            class:list={["uplt-stage-lane", laneIdx % 2 === 0 ? "dir-up" : "dir-down"]}
+            style={`--lane-dur: ${64 + laneIdx * 7}s; --lane-delay: ${-16 - laneIdx * 11}s;`}
+          >
+            <div class="uplt-stage-track">
+              {lane.map((tile, tIdx) => (
+                <a
+                  href={tile.href}
+                  class="uplt-stage-tile"
+                  data-stage-tile
+                  data-name={tile.label}
+                  data-group={tile.groupTitle}
+                  data-snippet={tile.snippet}
+                  data-api={tile.apiUrl}
+                  data-gallery={tile.galleryUrl}
+                >
+                  <img
+                    src={tile.icon}
+                    alt={tile.label}
+                    loading={laneIdx < 2 && tIdx < 5 ? "eager" : "lazy"}
+                    decoding="async"
+                  />
+                  <span class="uplt-stage-tile-name">{tile.label}</span>
+                </a>
+              ))}
+              {lane.map((tile) => (
+                <a
+                  href={tile.href}
+                  class="uplt-stage-tile"
+                  tabindex="-1"
+                  aria-hidden="true"
+                  data-stage-tile
+                  data-name={tile.label}
+                  data-group={tile.groupTitle}
+                  data-snippet={tile.snippet}
+                  data-api={tile.apiUrl}
+                  data-gallery={tile.galleryUrl}
+                >
+                  <img src={tile.icon} alt="" loading="lazy" decoding="async" />
+                  <span class="uplt-stage-tile-name">{tile.label}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        ))
+      }
+    </div>
+
+    <!-- Filtered category view (populates cleanly when a category pill is clicked) -->
+    <div class="uplt-stage-filtered" data-stage-filtered hidden></div>
+  </div>
+
+  <!-- Soft readability masks: protect left hero typography, topnav, and bottom dock -->
+  <div class="uplt-stage-mask" aria-hidden="true"></div>
+
+  <!-- Mobile transparent icon showcase (<= 900px) -->
+  <div class="uplt-stage-mobile" data-stage-mobile>
+    {
+      mobilePreview.map((tile) => (
+        <a
+          href={tile.href}
+          class="uplt-stage-tile"
+          data-stage-tile
+          data-name={tile.label}
+          data-group={tile.groupTitle}
+          data-snippet={tile.snippet}
+          data-api={tile.apiUrl}
+          data-gallery={tile.galleryUrl}
+        >
+          <img src={tile.icon} alt={tile.label} loading="lazy" decoding="async" />
+          <span class="uplt-stage-tile-name">{tile.label}</span>
+        </a>
+      ))
+    }
+  </div>
+
+  <!-- Bottom HUD: Specimen Legend (bottom-left, on select) + Category & Motion Controls (bottom-right, after first hover) -->
+  <div class="uplt-stage-hud">
+    <div class="uplt-stage-legend" data-stage-legend aria-live="polite" aria-hidden="true">
+      <span class="uplt-stage-dash" aria-hidden="true"></span>
+      <span class="uplt-stage-legend-name" data-stage-name>{initialTile.label}</span>
+      <code class="uplt-stage-legend-cmd" data-stage-cmd>{initialTile.snippet}</code>
+      <span class="uplt-stage-legend-actions">
+        <button type="button" class="uplt-stage-legend-btn" data-stage-copy>Copy</button>
+        <a href={initialTile.apiUrl} class="uplt-stage-legend-link" data-stage-api>API</a>
+        <a
+          href={initialTile.galleryUrl || initialTile.apiUrl}
+          class="uplt-stage-legend-link"
+          data-stage-gallery
+          hidden={!initialTile.galleryUrl}
+        >
+          Example
+        </a>
+        <button
+          type="button"
+          class="uplt-stage-legend-close"
+          data-stage-close
+          aria-label="Clear selected plot"
+          title="Clear selection"
+        >
+          ×
+        </button>
+      </span>
+    </div>
+
+    <div class="uplt-stage-controls" data-stage-controls aria-hidden="true">
+      <div class="uplt-stage-pills" role="tablist" aria-label="Filter plot icons by category">
+        {
+          categories.map((cat, idx) => (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={idx === 0 ? "true" : "false"}
+              class:list={["uplt-stage-pill", { "is-active": idx === 0 }]}
+              data-stage-cat={cat.id}
+            >
+              {cat.label}
+            </button>
+          ))
+        }
+      </div>
+
+      <button
+        type="button"
+        class="uplt-stage-toggle"
+        aria-pressed="false"
+        data-stage-pause
+      >
+        Pause
+      </button>
+    </div>
+  </div>
+</div>
+
+<script is:inline define:vars={{ allTiles, mobilePreview }}>
+  (() => {
+    const root = document.querySelector("[data-hero-stage]");
+    if (!root) return;
+
+    const lanesEl = root.querySelector("[data-stage-lanes]");
+    const filteredEl = root.querySelector("[data-stage-filtered]");
+    const mobileEl = root.querySelector("[data-stage-mobile]");
+    const catButtons = Array.from(root.querySelectorAll("[data-stage-cat]"));
+    const pauseBtn = root.querySelector("[data-stage-pause]");
+
+    const legendEl = root.querySelector("[data-stage-legend]");
+    const controlsEl = root.querySelector("[data-stage-controls]");
+    const nameEl = root.querySelector("[data-stage-name]");
+    const cmdEl = root.querySelector("[data-stage-cmd]");
+    const apiEl = root.querySelector("[data-stage-api]");
+    const galEl = root.querySelector("[data-stage-gallery]");
+    const copyBtn = root.querySelector("[data-stage-copy]");
+    const closeBtn = root.querySelector("[data-stage-close]");
+
+    let isPaused =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let selectedTile = null;
+
+    function revealControls() {
+      if (root.classList.contains("has-controls")) return;
+      root.classList.add("has-controls");
+      controlsEl?.setAttribute("aria-hidden", "false");
+    }
+
+    function syncPauseState() {
+      root.classList.toggle("is-paused", isPaused);
+      if (pauseBtn) {
+        pauseBtn.setAttribute("aria-pressed", isPaused ? "true" : "false");
+        pauseBtn.textContent = isPaused ? "Resume" : "Pause";
+      }
+    }
+
+    function clearSelection() {
+      root.querySelectorAll("[data-stage-tile].is-active").forEach((n) => {
+        n.classList.remove("is-active");
+        n.removeAttribute("aria-current");
+      });
+      selectedTile = null;
+      root.classList.remove("has-selection");
+      legendEl?.setAttribute("aria-hidden", "true");
+    }
+
+    function selectTile(el) {
+      if (!el) return;
+      const alreadyOpen = root.classList.contains("has-selection");
+      if (selectedTile === el && alreadyOpen) {
+        clearSelection();
+        return;
+      }
+
+      root.querySelectorAll("[data-stage-tile].is-active").forEach((n) => {
+        n.classList.remove("is-active");
+        n.removeAttribute("aria-current");
+      });
+      el.classList.add("is-active");
+      el.setAttribute("aria-current", "true");
+      selectedTile = el;
+
+      if (nameEl) nameEl.textContent = el.dataset.name || "";
+      if (cmdEl) cmdEl.textContent = el.dataset.snippet || "";
+      if (apiEl) apiEl.href = el.dataset.api || "#";
+      if (galEl) {
+        if (el.dataset.gallery) {
+          galEl.href = el.dataset.gallery;
+          galEl.hidden = false;
+        } else {
+          galEl.hidden = true;
+        }
+      }
+
+      revealControls();
+      root.classList.add("has-selection");
+      legendEl?.setAttribute("aria-hidden", "false");
+
+      if (alreadyOpen && legendEl) {
+        legendEl.classList.remove("is-swapping");
+        void legendEl.offsetWidth;
+        legendEl.classList.add("is-swapping");
+      }
+    }
+
+    function bindTiles(container) {
+      container.querySelectorAll("[data-stage-tile]").forEach((tile) => {
+        tile.addEventListener("pointerenter", () => revealControls());
+        tile.addEventListener("focus", () => revealControls());
+        tile.addEventListener("click", (e) => {
+          // Allow modifier clicks (new tab / window) to follow the link directly
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          selectTile(tile);
+        });
+      });
+    }
+
+    function buildTileHtml(list) {
+      return list
+        .map((tile) => {
+          const safeLabel = tile.label.replace(/"/g, "&quot;");
+          const safeSnip = tile.snippet.replace(/"/g, "&quot;");
+          const safeGroup = tile.groupTitle.replace(/"/g, "&quot;");
+          return `<a
+            href="${tile.href}"
+            class="uplt-stage-tile"
+            data-stage-tile
+            data-name="${safeLabel}"
+            data-group="${safeGroup}"
+            data-snippet="${safeSnip}"
+            data-api="${tile.apiUrl}"
+            data-gallery="${tile.galleryUrl}"
+          >
+            <img src="${tile.icon}" alt="${safeLabel}" loading="eager" decoding="async" />
+            <span class="uplt-stage-tile-name">${tile.label}</span>
+          </a>`;
+        })
+        .join("");
+    }
+
+    catButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cat = btn.dataset.stageCat;
+        catButtons.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
+        });
+
+        clearSelection();
+
+        if (cat === "all") {
+          if (filteredEl) filteredEl.hidden = true;
+          if (lanesEl) lanesEl.hidden = false;
+          if (pauseBtn) pauseBtn.hidden = false;
+          if (mobileEl) {
+            mobileEl.innerHTML = buildTileHtml(mobilePreview);
+            bindTiles(mobileEl);
+          }
+        } else {
+          const items = allTiles.filter((t) => t.group === cat);
+          if (lanesEl) lanesEl.hidden = true;
+          if (pauseBtn) pauseBtn.hidden = true;
+          if (filteredEl) {
+            filteredEl.hidden = false;
+            filteredEl.dataset.count = String(items.length);
+            filteredEl.innerHTML = buildTileHtml(items);
+            bindTiles(filteredEl);
+          }
+          if (mobileEl) {
+            mobileEl.innerHTML = buildTileHtml(items);
+            bindTiles(mobileEl);
+          }
+        }
+      });
+    });
+
+    closeBtn?.addEventListener("click", () => clearSelection());
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && root.classList.contains("has-selection")) {
+        clearSelection();
+      }
+    });
+
+    pauseBtn?.addEventListener("click", () => {
+      isPaused = !isPaused;
+      syncPauseState();
+    });
+
+    copyBtn?.addEventListener("click", async () => {
+      const text = cmdEl?.textContent || "";
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "Copied";
+        setTimeout(() => {
+          copyBtn.textContent = "Copy";
+        }, 1400);
+      } catch {}
+    });
+
+    bindTiles(root);
+    syncPauseState();
+  })();
+</script>
+
+<style>
+  .uplt-stage-root {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Living 4-column transparent icon wall occupying the right 62% of the hero stage */
+  .uplt-stage-field {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -1.5vw;
+    width: 64vw;
+    min-width: 560px;
+    max-width: 960px;
+    pointer-events: auto;
+    z-index: 1;
+  }
+
+  .uplt-stage-lanes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    height: 100%;
+    padding: 0 24px 0 36px;
+  }
+
+  .uplt-stage-lanes[hidden] {
+    display: none;
+  }
+
+  .uplt-stage-lane {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .uplt-stage-track {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    will-change: transform;
+  }
+
+  .uplt-stage-lane.dir-up .uplt-stage-track {
+    animation: uplt-drift-up var(--lane-dur, 68s) linear var(--lane-delay, 0s) infinite;
+  }
+
+  .uplt-stage-lane.dir-down .uplt-stage-track {
+    animation: uplt-drift-down var(--lane-dur, 72s) linear var(--lane-delay, 0s) infinite;
+  }
+
+  /* Pause the hovered or selected lane so inspecting/clicking a tile is effortless */
+  .uplt-stage-lane:hover .uplt-stage-track,
+  .uplt-stage-lane:focus-within .uplt-stage-track,
+  .uplt-stage-lane:has(.uplt-stage-tile.is-active) .uplt-stage-track,
+  .uplt-stage-root.is-paused .uplt-stage-track {
+    animation-play-state: paused;
+  }
+
+  @keyframes uplt-drift-up {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(0, -50%, 0);
+    }
+  }
+
+  @keyframes uplt-drift-down {
+    from {
+      transform: translate3d(0, -50%, 0);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  /* Filtered static grid mode (centered comfortably in the right stage) */
+  .uplt-stage-filtered {
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-content: center;
+    padding: 84px 5vw 88px 88px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .uplt-stage-filtered[hidden] {
+    display: none;
+  }
+
+  .uplt-stage-filtered[data-count="4"],
+  .uplt-stage-filtered[data-count="6"] {
+    grid-template-columns: repeat(2, minmax(0, 220px));
+    justify-content: center;
+  }
+
+  .uplt-stage-filtered[data-count="13"],
+  .uplt-stage-filtered[data-count="10"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* Transparent plot-type tile — zero white box, floats directly on obsidian-spruce stage */
+  :global(.uplt-stage-tile) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 10px 10px;
+    border-radius: 16px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--stage-dim);
+    text-decoration: none;
+    opacity: 0.84;
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease,
+      color 180ms ease;
+  }
+
+  :global(.uplt-stage-tile img) {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    pointer-events: none;
+    transition: transform 200ms ease;
+  }
+
+  :global(.uplt-stage-tile-name) {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.01em;
+    color: inherit;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.72;
+    transition: opacity 180ms ease, color 180ms ease;
+  }
+
+  :global(.uplt-stage-tile:hover),
+  :global(.uplt-stage-tile:focus-visible),
+  :global(.uplt-stage-tile.is-active) {
+    opacity: 1;
+    color: var(--stage-ink);
+    background: rgba(94, 194, 176, 0.08);
+    border-color: rgba(94, 194, 176, 0.36);
+    transform: translateY(-2px);
+  }
+
+  :global(.uplt-stage-tile:hover img),
+  :global(.uplt-stage-tile.is-active img) {
+    transform: scale(1.045);
+  }
+
+  :global(.uplt-stage-tile:hover .uplt-stage-tile-name),
+  :global(.uplt-stage-tile.is-active .uplt-stage-tile-name) {
+    opacity: 1;
+    color: var(--stage-accent);
+  }
+
+  /* Directional studio readability mask (never intercepts hover on right stage) */
+  .uplt-stage-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        90deg,
+        #0e1917 0%,
+        rgba(14, 25, 23, 0.96) 30%,
+        rgba(14, 25, 23, 0.72) 41%,
+        rgba(14, 25, 23, 0.14) 54%,
+        rgba(14, 25, 23, 0) 64%
+      ),
+      linear-gradient(
+        180deg,
+        rgba(14, 25, 23, 0.86) 0%,
+        rgba(14, 25, 23, 0) 15%,
+        rgba(14, 25, 23, 0) 80%,
+        rgba(14, 25, 23, 0.94) 100%
+      );
+  }
+
+  /* Mobile fallback grid (hidden on desktop) */
+  .uplt-stage-mobile {
+    display: none;
+  }
+
+  /* Bottom HUD (mirrors comtip.nl bottom-left legend + bottom-right pill controls) */
+  .uplt-stage-hud {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 22px;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 5vw;
+    pointer-events: none;
+  }
+
+  .uplt-stage-legend {
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+    max-width: min(660px, 54vw);
+    padding: 7px 12px 7px 14px;
+    border-radius: var(--radius-pill);
+    background: rgba(14, 25, 23, 0.84);
+    border: 1px solid rgba(242, 245, 243, 0.14);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-size: 0.78rem;
+    color: var(--stage-mist);
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+    transition:
+      opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 340ms;
+  }
+
+  .uplt-stage-root.has-selection .uplt-stage-legend {
+    pointer-events: auto;
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 0ms;
+  }
+
+  .uplt-stage-legend.is-swapping .uplt-stage-legend-name,
+  .uplt-stage-legend.is-swapping .uplt-stage-legend-cmd {
+    animation: uplt-legend-swap 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes uplt-legend-swap {
+    from {
+      opacity: 0.35;
+      transform: translate3d(0, 3px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  .uplt-stage-dash {
+    width: 12px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: var(--stage-accent);
+    flex-shrink: 0;
+  }
+
+  .uplt-stage-legend-name {
+    font-weight: 500;
+    color: var(--stage-ink);
+    white-space: nowrap;
+  }
+
+  .uplt-stage-legend-cmd {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--stage-mist);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 38ch;
+  }
+
+  .uplt-stage-legend-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 6px;
+  }
+
+  .uplt-stage-legend-btn,
+  .uplt-stage-legend-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--stage-accent);
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  .uplt-stage-legend-btn:hover,
+  .uplt-stage-legend-link:hover {
+    color: var(--stage-ink);
+  }
+
+  .uplt-stage-legend-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--stage-dim);
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  .uplt-stage-legend-close:hover {
+    color: var(--stage-ink);
+    background: rgba(242, 245, 243, 0.1);
+  }
+
+  .uplt-stage-legend-link[hidden] {
+    display: none;
+  }
+
+  .uplt-stage-controls {
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+    transition:
+      opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 380ms;
+  }
+
+  .uplt-stage-root.has-controls .uplt-stage-controls {
+    pointer-events: auto;
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) scale(1);
+    transition:
+      opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0ms linear 0ms;
+  }
+
+  .uplt-stage-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: rgba(14, 25, 23, 0.78);
+    border: 1px solid rgba(242, 245, 243, 0.14);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .uplt-stage-pill {
+    padding: 5px 11px;
+    border-radius: var(--radius-pill);
+    border: 0;
+    background: transparent;
+    color: var(--stage-dim);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+    white-space: nowrap;
+  }
+
+  .uplt-stage-pill:hover {
+    color: var(--stage-ink);
+  }
+
+  .uplt-stage-pill.is-active {
+    background: rgba(242, 245, 243, 0.14);
+    color: var(--stage-ink);
+  }
+
+  .uplt-stage-toggle {
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(242, 245, 243, 0.22);
+    background: rgba(14, 25, 23, 0.78);
+    color: var(--stage-mist);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .uplt-stage-toggle:hover {
+    color: var(--stage-ink);
+    border-color: rgba(242, 245, 243, 0.45);
+  }
+
+  .uplt-stage-toggle[hidden] {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .uplt-stage-track {
+      animation: none !important;
+    }
+    .uplt-stage-legend,
+    .uplt-stage-controls {
+      transition-duration: 0.01ms !important;
+      transform: none !important;
+    }
+  }
+
+  @media (max-width: 1180px) {
+    .uplt-stage-field {
+      width: 58vw;
+      min-width: 0;
+    }
+    .uplt-stage-lanes {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .uplt-stage-lane:nth-child(4) {
+      display: none;
+    }
+    .uplt-stage-legend-cmd {
+      display: none;
+    }
+  }
+
+  @media (max-width: 900px) {
+    .uplt-stage-root {
+      position: relative;
+      inset: auto;
+      overflow: visible;
+      pointer-events: auto;
+      padding: 0 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .uplt-stage-field,
+    .uplt-stage-mask {
+      display: none;
+    }
+
+    .uplt-stage-mobile {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .uplt-stage-hud {
+      position: static;
+      padding: 0;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      order: -1;
+    }
+
+    .uplt-stage-legend {
+      display: none;
+      max-width: none;
+      border-radius: 14px;
+    }
+
+    .uplt-stage-root.has-selection .uplt-stage-legend {
+      display: inline-flex;
+    }
+
+    .uplt-stage-legend-cmd {
+      display: inline;
+      max-width: 100%;
+    }
+
+    .uplt-stage-controls {
+      pointer-events: auto;
+      opacity: 1;
+      visibility: visible;
+      transform: none;
+      justify-content: flex-start;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .uplt-stage-toggle {
+      display: none;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .uplt-stage-mobile {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

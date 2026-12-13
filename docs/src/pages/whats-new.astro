@@ -1,0 +1,188 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+import whatsNew from "../data/generated/whats_new.json";
+import galleryData from "../data/generated/gallery.json";
+import { renderBlockMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+
+interface ReleaseItem {
+  tag: string;
+  title: string;
+  date?: string;
+  url: string;
+  body_html?: string;
+  body_md?: string;
+}
+
+const releases = whatsNew.releases as ReleaseItem[];
+
+// Prefer crisp local generated gallery raincloud figure over stale raw.githubusercontent URL
+const raincloudExample = galleryData.items.find((it) => it.slug === "13_raincloud");
+const localRaincloudSrc = raincloudExample?.thumbnail ? withBase(raincloudExample.thumbnail) : "";
+
+function rewriteReleaseHtml(html: string): string {
+  if (!localRaincloudSrc) return html;
+  return html.replace(
+    /https:\/\/raw\.githubusercontent\.com\/Ultraplot\/UltraPlot\/v2\.7\.3\/docs\/_static\/plot_types\/raincloud\.png/g,
+    localRaincloudSrc
+  );
+}
+
+const headings = releases.slice(0, 20).map((rel) => ({
+  depth: 2,
+  slug: rel.tag.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase(),
+  text: rel.tag,
+}));
+---
+
+<DocsLayout
+  title="What's new"
+  description="Release history and changelog for UltraPlot."
+  section="Reference"
+  headings={headings}
+>
+  <p>
+    UltraPlot follows <a href="https://jacobtomlinson.dev/effver/" target="_blank" rel="noopener noreferrer">effort versioning</a>.
+    Showing <strong>{whatsNew.total}</strong> releases from GitHub.
+  </p>
+
+  <div class="uplt-releases">
+    {
+      releases.map((rel) => {
+        const slug = rel.tag.replace(/[^a-zA-Z0-9_-]+/g, "-").toLowerCase();
+        const rawHtml = rel.body_html || renderBlockMarkdown(rel.body_md || "");
+        const cleanHtml = rewriteReleaseHtml(rawHtml);
+        return (
+          <article class="uplt-release" id={slug}>
+            <header class="uplt-release-head">
+              <div class="uplt-release-meta">
+                <a
+                  href={rel.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="uplt-release-tag"
+                >
+                  {rel.tag}
+                </a>
+                {rel.date && <span class="uplt-release-dash" aria-hidden="true">—</span>}
+                {rel.date && <time datetime={rel.date}>{rel.date}</time>}
+              </div>
+              <h2>
+                <a href={rel.url} target="_blank" rel="noopener noreferrer">
+                  {rel.title.replace(new RegExp(`^${rel.tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:\\s*`, "i"), "") || rel.title}
+                </a>
+              </h2>
+            </header>
+            <div class="uplt-release-body" set:html={cleanHtml} />
+          </article>
+        );
+      })
+    }
+  </div>
+</DocsLayout>
+
+<style>
+  .uplt-releases {
+    max-width: 100% !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+    margin-top: 1.75rem;
+  }
+
+  .uplt-release {
+    padding-bottom: 2.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .uplt-release-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+  }
+
+  .uplt-release-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .uplt-release-tag {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent) !important;
+    text-decoration: none !important;
+  }
+
+  .uplt-release-tag:hover {
+    color: var(--accent-hover) !important;
+  }
+
+  .uplt-release-dash {
+    color: var(--ink-subtle);
+    font-size: 0.8rem;
+    user-select: none;
+  }
+
+  .uplt-release-head time {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-release-head h2 {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    font-size: 1.48rem !important;
+    line-height: 1.24 !important;
+  }
+
+  .uplt-release-head h2 a {
+    color: var(--ink);
+    text-decoration: none !important;
+  }
+
+  .uplt-release-head h2 a:hover {
+    color: var(--accent);
+  }
+
+  .uplt-release-body :global(h2),
+  .uplt-release-body :global(h3),
+  .uplt-release-body :global(h4) {
+    font-family: var(--font-sans);
+    font-size: 1.02rem;
+    font-weight: 600;
+    margin: 1.25rem 0 0.5rem;
+    border: 0;
+    padding: 0;
+  }
+
+  .uplt-release-body :global(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.25rem 0;
+    padding: 0.75rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--plot-plate-bg);
+  }
+
+  .uplt-release-body :global(details) {
+    margin: 0.85rem 0;
+    padding: 0.7rem 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-release-body :global(summary) {
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    color: var(--ink);
+  }
+</style>

@@ -1,0 +1,616 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+import cheatsheets from "../data/generated/cheatsheets.json";
+import { withBase } from "../lib/url";
+
+interface SheetPage {
+  id: string;
+  title: string;
+  page: string;
+  description: string;
+  width: number;
+  height: number;
+  preview_url: string;
+  full_url: string;
+  thumb_url: string;
+  source_url: string;
+}
+
+const pages = (cheatsheets.pages || []) as SheetPage[];
+const resolvedPages = pages.map((p) => ({
+  ...p,
+  previewUrl: withBase(p.preview_url),
+  fullUrl: withBase(p.full_url),
+  thumbUrl: withBase(p.thumb_url),
+}));
+const initial = resolvedPages[0];
+---
+
+<DocsLayout
+  title="Cheat sheets"
+  description="Six high-resolution visual reference sheets covering UltraPlot's layout model, runnable recipes, quick reference, and progressive workflows."
+  section="Getting started"
+  wide={true}
+  hideToc={true}
+>
+  {
+    initial && (
+      <section class="uplt-cs-studio" data-cs-studio>
+        <!-- Integrated underlined sheet selector -->
+        <div class="uplt-cs-tabs" role="tablist" aria-label="Cheat sheet pages">
+          {resolvedPages.map((sheet, idx) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${sheet.id}`}
+              aria-selected={idx === 0 ? "true" : "false"}
+              class:list={["uplt-cs-tab", { "is-active": idx === 0 }]}
+              data-cs-tab={sheet.id}
+            >
+              {sheet.title}
+            </button>
+          ))}
+        </div>
+
+        <!-- Calm integrated bar: description on left, zoom & export controls on right -->
+        <div class="uplt-cs-meta">
+          <p class="uplt-cs-desc" data-cs-desc>{initial.description}</p>
+
+          <div class="uplt-cs-controls" data-pagefind-ignore>
+            <div class="uplt-cs-zoom-group" role="group" aria-label="Zoom controls">
+              <button type="button" class="uplt-cs-ctrl" data-cs-zoom-out aria-label="Zoom out">−</button>
+              <span class="uplt-cs-zoom-val" data-cs-zoom-val>100%</span>
+              <button type="button" class="uplt-cs-ctrl" data-cs-zoom-in aria-label="Zoom in">+</button>
+              <button type="button" class="uplt-cs-ctrl" data-cs-reset>Fit</button>
+            </div>
+            <span class="uplt-cs-sep" aria-hidden="true">—</span>
+            <button type="button" class="uplt-cs-action" data-cs-fullscreen>Fullscreen</button>
+            <a href={initial.fullUrl} target="_blank" rel="noopener noreferrer" class="uplt-cs-action" data-cs-open-full>
+              Full image
+            </a>
+            <a href={initial.source_url} target="_blank" rel="noopener noreferrer" class="uplt-cs-action">
+              draw.io source
+            </a>
+          </div>
+        </div>
+
+        <!-- Instant, zero-CDN pan-and-zoom canvas -->
+        <div
+          class="uplt-cs-viewport"
+          data-cs-viewport
+          tabindex="0"
+          aria-label="Interactive cheat sheet viewer. Click or press + and - to zoom, drag to pan, press 0 to fit."
+        >
+          <div class="uplt-cs-stage" data-cs-stage>
+            <img
+              src={initial.previewUrl}
+              alt={`${initial.title} — ${initial.description}`}
+              width={initial.width}
+              height={initial.height}
+              decoding="async"
+              draggable="false"
+              data-cs-img
+            />
+          </div>
+          <div class="uplt-cs-hint" data-cs-hint aria-hidden="true">
+            Click to zoom — drag when zoomed — scroll + Ctrl
+          </div>
+        </div>
+
+        <!-- Visual strip of all 6 sheets for instant visual scanning -->
+        <div class="uplt-cs-strip" aria-label="All six cheat sheets" data-pagefind-ignore>
+          {resolvedPages.map((sheet, idx) => (
+            <button
+              type="button"
+              class:list={["uplt-cs-thumb-card", { "is-active": idx === 0 }]}
+              data-cs-thumb={sheet.id}
+            >
+              <span class="uplt-cs-thumb-plate">
+                <img src={sheet.thumbUrl} alt="" loading="lazy" decoding="async" />
+              </span>
+              <span class="uplt-cs-thumb-title">{sheet.title}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  }
+</DocsLayout>
+
+<script is:inline define:vars={{ resolvedPages }}>
+  (() => {
+    const root = document.querySelector("[data-cs-studio]");
+    if (!root || !resolvedPages?.length) return;
+
+    const byId = new Map(resolvedPages.map((p) => [p.id, p]));
+    const tabs = Array.from(root.querySelectorAll("[data-cs-tab]"));
+    const thumbs = Array.from(root.querySelectorAll("[data-cs-thumb]"));
+    const descEl = root.querySelector("[data-cs-desc]");
+    const openFullEl = root.querySelector("[data-cs-open-full]");
+    const viewport = root.querySelector("[data-cs-viewport]");
+    const stage = root.querySelector("[data-cs-stage]");
+    const img = root.querySelector("[data-cs-img]");
+    const zoomValEl = root.querySelector("[data-cs-zoom-val]");
+    const btnIn = root.querySelector("[data-cs-zoom-in]");
+    const btnOut = root.querySelector("[data-cs-zoom-out]");
+    const btnReset = root.querySelector("[data-cs-reset]");
+    const btnFull = root.querySelector("[data-cs-fullscreen]");
+
+    let current = resolvedPages[0];
+    let scale = 1;
+    let tx = 0;
+    let ty = 0;
+    let upgradedFull = new Set();
+
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let origTx = 0;
+    let origTy = 0;
+
+    function clampTranslate() {
+      if (scale <= 1.01) {
+        tx = 0;
+        ty = 0;
+        return;
+      }
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const sw = img.clientWidth * scale;
+      const sh = img.clientHeight * scale;
+      const maxX = Math.max(0, (sw - vw) / 2 + 48);
+      const maxY = Math.max(0, (sh - vh) / 2 + 48);
+      tx = Math.max(-maxX, Math.min(maxX, tx));
+      ty = Math.max(-maxY, Math.min(maxY, ty));
+    }
+
+    function ensureFullRes() {
+      if (upgradedFull.has(current.id)) return;
+      upgradedFull.add(current.id);
+      const hi = new Image();
+      hi.src = current.fullUrl;
+      hi.onload = () => {
+        if (current && img.dataset.activeId === current.id) {
+          img.src = current.fullUrl;
+        }
+      };
+    }
+
+    function applyTransform() {
+      clampTranslate();
+      stage.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      viewport.classList.toggle("is-zoomed", scale > 1.02);
+      if (zoomValEl) zoomValEl.textContent = `${Math.round(scale * 100)}%`;
+      if (scale > 1.15) ensureFullRes();
+    }
+
+    function setZoom(nextScale, pivotClientX, pivotClientY) {
+      const clamped = Math.max(1, Math.min(4, nextScale));
+      if (pivotClientX != null && pivotClientY != null && clamped !== scale) {
+        const rect = viewport.getBoundingClientRect();
+        const cx = pivotClientX - (rect.left + rect.width / 2);
+        const cy = pivotClientY - (rect.top + rect.height / 2);
+        const ratio = clamped / scale;
+        tx = cx - (cx - tx) * ratio;
+        ty = cy - (cy - ty) * ratio;
+      }
+      scale = clamped;
+      applyTransform();
+    }
+
+    function resetView() {
+      scale = 1;
+      tx = 0;
+      ty = 0;
+      applyTransform();
+    }
+
+    function selectSheet(id, pushHash = true) {
+      const sheet = byId.get(id);
+      if (!sheet) return;
+      current = sheet;
+      tabs.forEach((t) => {
+        const on = t.dataset.csTab === id;
+        t.classList.toggle("is-active", on);
+        t.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      thumbs.forEach((t) => t.classList.toggle("is-active", t.dataset.csThumb === id));
+      if (descEl) descEl.textContent = sheet.description;
+      if (openFullEl) openFullEl.href = sheet.fullUrl;
+      img.dataset.activeId = sheet.id;
+      img.alt = `${sheet.title} — ${sheet.description}`;
+      img.width = sheet.width;
+      img.height = sheet.height;
+      img.src = upgradedFull.has(sheet.id) ? sheet.fullUrl : sheet.previewUrl;
+      resetView();
+      if (pushHash && window.location.hash !== `#${id}`) {
+        history.replaceState(null, "", `#${id}`);
+      }
+    }
+
+    tabs.forEach((t) => t.addEventListener("click", () => selectSheet(t.dataset.csTab)));
+    thumbs.forEach((t) =>
+      t.addEventListener("click", () => {
+        selectSheet(t.dataset.csThumb);
+        viewport.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      })
+    );
+
+    btnIn?.addEventListener("click", () => setZoom(scale * 1.4));
+    btnOut?.addEventListener("click", () => setZoom(scale / 1.4));
+    btnReset?.addEventListener("click", resetView);
+
+    btnFull?.addEventListener("click", () => {
+      ensureFullRes();
+      if (document.fullscreenElement === viewport) {
+        document.exitFullscreen?.();
+      } else {
+        viewport.requestFullscreen?.().catch(() => {
+          window.open(current.fullUrl, "_blank", "noopener,noreferrer");
+        });
+      }
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      const isFs = document.fullscreenElement === viewport;
+      if (btnFull) btnFull.textContent = isFs ? "Exit fullscreen" : "Fullscreen";
+      resetView();
+    });
+
+    // Pointer pan + click-to-toggle-zoom
+    viewport.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      origTx = tx;
+      origTy = ty;
+      viewport.setPointerCapture(e.pointerId);
+      viewport.classList.add("is-dragging");
+    });
+
+    viewport.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      if (scale > 1.02) {
+        tx = origTx + dx;
+        ty = origTy + dy;
+        applyTransform();
+      }
+    });
+
+    viewport.addEventListener("pointerup", (e) => {
+      if (!dragging) return;
+      dragging = false;
+      viewport.classList.remove("is-dragging");
+      if (!moved) {
+        // Click zooms cleanly in (1x -> 2.1x -> 1x) anchored at pointer
+        if (scale < 1.25) {
+          setZoom(2.1, e.clientX, e.clientY);
+        } else {
+          resetView();
+        }
+      }
+    });
+
+    viewport.addEventListener("pointercancel", () => {
+      dragging = false;
+      viewport.classList.remove("is-dragging");
+    });
+
+    // Ctrl/Meta + scroll zooms smoothly without hijacking normal page scroll
+    viewport.addEventListener(
+      "wheel",
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey && document.fullscreenElement !== viewport) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+        setZoom(scale * factor, e.clientX, e.clientY);
+      },
+      { passive: false }
+    );
+
+    viewport.addEventListener("keydown", (e) => {
+      if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        setZoom(scale * 1.35);
+      } else if (e.key === "-") {
+        e.preventDefault();
+        setZoom(scale / 1.35);
+      } else if (e.key === "0") {
+        e.preventDefault();
+        resetView();
+      }
+    });
+
+    // Respect initial URL hash (#recipes, #beginners, etc.)
+    img.dataset.activeId = current.id;
+    const hashId = window.location.hash.replace(/^#/, "");
+    if (hashId && byId.has(hashId)) {
+      selectSheet(hashId, false);
+    }
+    window.addEventListener("hashchange", () => {
+      const h = window.location.hash.replace(/^#/, "");
+      if (h && byId.has(h)) selectSheet(h, false);
+    });
+  })();
+</script>
+
+<style>
+  .uplt-cs-studio {
+    max-width: 100% !important;
+  }
+
+  .uplt-cs-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1.15rem;
+  }
+
+  .uplt-cs-tab {
+    position: relative;
+    padding: 0.5rem 0 0.68rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 450;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 140ms ease;
+  }
+
+  .uplt-cs-tab:hover {
+    color: var(--ink);
+  }
+
+  .uplt-cs-tab.is-active {
+    color: var(--ink);
+    font-weight: 550;
+  }
+
+  .uplt-cs-tab.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--page-accent);
+  }
+
+  .uplt-cs-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .uplt-cs-desc {
+    margin: 0 !important;
+    font-size: 0.94rem;
+    color: var(--ink-muted);
+    max-width: 44rem;
+  }
+
+  .uplt-cs-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.85rem;
+    font-size: 0.82rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-cs-zoom-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .uplt-cs-ctrl {
+    padding: 0.18rem 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-cs-ctrl:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  .uplt-cs-zoom-val {
+    min-width: 3rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-cs-sep {
+    color: var(--border-strong);
+    user-select: none;
+  }
+
+  .uplt-cs-action {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent) !important;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none !important;
+  }
+
+  .uplt-cs-action:hover {
+    color: var(--accent-hover) !important;
+    text-decoration: underline !important;
+    text-underline-offset: 4px;
+  }
+
+  /* Integrated pan-and-zoom canvas */
+  .uplt-cs-viewport {
+    position: relative;
+    width: 100%;
+    height: min(76vh, 52rem);
+    min-height: 26rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--plot-plate-bg);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-in;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .uplt-cs-viewport.is-zoomed {
+    cursor: grab;
+  }
+
+  .uplt-cs-viewport.is-dragging {
+    cursor: grabbing;
+  }
+
+  .uplt-cs-viewport:fullscreen {
+    border-radius: 0;
+    border: 0;
+    height: 100vh;
+    width: 100vw;
+    background: #f1f4f2;
+  }
+
+  .uplt-cs-stage {
+    width: 100%;
+    height: 100%;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    will-change: transform;
+  }
+
+  .uplt-cs-stage img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .uplt-cs-hint {
+    position: absolute;
+    right: 1rem;
+    bottom: 0.85rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: var(--radius-pill);
+    background: rgba(14, 25, 23, 0.78);
+    color: #f2f5f3;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 160ms ease;
+  }
+
+  .uplt-cs-viewport:hover .uplt-cs-hint {
+    opacity: 1;
+  }
+
+  /* Quick visual index strip of all 6 sheets */
+  .uplt-cs-strip {
+    margin-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .uplt-cs-thumb-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 140ms ease, transform 140ms ease;
+  }
+
+  .uplt-cs-thumb-card:hover {
+    border-color: var(--accent-border);
+    transform: translateY(-1px);
+  }
+
+  .uplt-cs-thumb-card.is-active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .uplt-cs-thumb-plate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius-sm);
+    background: var(--plot-plate-bg);
+    overflow: hidden;
+    padding: 0.25rem;
+  }
+
+  .uplt-cs-thumb-plate img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .uplt-cs-thumb-title {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    line-height: 1.3;
+  }
+
+  .uplt-cs-thumb-card.is-active .uplt-cs-thumb-title {
+    color: var(--accent);
+  }
+
+  @media (max-width: 960px) {
+    .uplt-cs-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .uplt-cs-viewport {
+      height: 60vh;
+      min-height: 20rem;
+    }
+    .uplt-cs-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

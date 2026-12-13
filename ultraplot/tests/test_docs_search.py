@@ -1,119 +1,59 @@
-import json
-import shutil
-import subprocess
-import textwrap
+"""Tests for UltraPlot's Astro documentation generator and search utilities."""
+
+from __future__ import annotations
+
+import sys
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
+DOCS_SCRIPTS = ROOT / "docs" / "scripts"
 
 
-def test_docs_search_prioritizes_api_references_for_generic_function_queries():
-    if shutil.which("node") is None:
-        pytest.skip("Node.js is required to exercise the docs search JavaScript.")
+def _import_rst_to_md():
+    if str(DOCS_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(DOCS_SCRIPTS))
+    import rst_to_md
 
-    script = textwrap.dedent(r"""
-        const fs = require("fs");
-        const vm = require("vm");
-        const listeners = [];
-        const classList = {
-          add() {},
-          remove() {},
-          contains() { return false; },
-          toggle() {},
-        };
-        const context = {
-          console,
-          Scorer: {},
-          Search: {
-            _parseQuery(query) {
-              const objectTerms = new Set(query.toLowerCase().split(/\s+/).filter(Boolean));
-              return [query, new Set(), new Set(), new Set(), objectTerms];
+    return rst_to_md
+
+
+def test_rst_role_resolution_avoids_double_wrapping_and_resolves_api_links():
+    rst_to_md = _import_rst_to_md()
+    ctx = rst_to_md.LinkContext(
+        symbol_index={
+            "ultraplot.axes.Axes.format": {
+                "url": "/api/ultraplot.axes.Axes#format",
+                "label": "Axes.format",
+                "kind": "member",
             },
-            performObjectSearch(_object, objectTerms) {
-              this.lastObjectTerms = Array.from(objectTerms);
-              return this.lastObjectTerms;
+            "ultraplot.axes.PlotAxes": {
+                "url": "/api/ultraplot.axes.PlotAxes",
+                "label": "PlotAxes",
+                "kind": "class",
             },
-          },
-        };
-        context.window = {
-          innerWidth: 1024,
-          location: { hash: "", pathname: "/search.html" },
-          requestAnimationFrame(callback) { callback(); },
-          scrollY: 0,
-          addEventListener() {},
-        };
-        context.document = {
-          body: {
-            classList,
-            dataset: {},
-            appendChild() {},
-            getAttribute() { return ""; },
-          },
-          documentElement: { classList, dataset: {} },
-          addEventListener(type, callback) {
-            if (type === "DOMContentLoaded") listeners.push(callback);
-          },
-          querySelector() { return null; },
-          querySelectorAll() { return []; },
-        };
-        context.localStorage = {
-          getItem() { return null; },
-          setItem() {},
-        };
-
-        vm.runInNewContext(fs.readFileSync("docs/_static/custom.js", "utf8"), context);
-        for (const callback of listeners) callback.call(context.document);
-
-        const parsed = context.Search._parseQuery("format function");
-        const filteredTerms = context.Search.performObjectSearch("format", parsed[4]);
-        const apiObjectScore = context.Scorer.score([
-          "api/ultraplot.axes.Axes",
-          "ultraplot.axes.Axes.format",
-          "#ultraplot.axes.Axes.format",
-          "Python method, in Axes",
-          16,
-          "api/ultraplot.axes.Axes.html",
-          "object",
-        ]);
-        const apiTextScore = context.Scorer.score([
-          "api/ultraplot.axes.Axes",
-          "Axes",
-          "",
-          null,
-          16,
-          "api/ultraplot.axes.Axes.html",
-          "text",
-        ]);
-        const guideScore = context.Scorer.score([
-          "basics",
-          "The basics",
-          "",
-          null,
-          16,
-          "basics.html",
-          "text",
-        ]);
-
-        console.log(JSON.stringify({
-          apiLikeQuery: context.Search.upltApiLikeQuery,
-          apiObjectScore,
-          apiTextScore,
-          filteredTerms,
-          guideScore,
-        }));
-        """)
-
-    result = subprocess.run(
-        ["node", "-e", script],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        check=True,
+        },
+        ref_anchors={"ug_basics": "/guides/basics"},
+        rc_defaults={"title.loc": "center"},
     )
-    data = json.loads(result.stdout)
 
-    assert data["apiLikeQuery"] is True
-    assert data["filteredTerms"] == ["format"]
-    assert data["apiObjectScore"] > data["apiTextScore"] > data["guideScore"]
+    md, _ = rst_to_md.rst_to_markdown(
+        "Use :meth:`~ultraplot.axes.Axes.format`, :class:`~ultraplot.axes.PlotAxes`, "
+        ":rc:`title.loc`, and :ref:`the basics <ug_basics>`.",
+        ctx,
+        mdx_safe=True,
+    )
+
+    assert "[`format`](/api/ultraplot.axes.Axes#format)" in md
+    assert "[`PlotAxes`](/api/ultraplot.axes.PlotAxes)" in md
+    assert "[[`PlotAxes`]" not in md
+    assert "[`rc['title.loc']`](/configuration#rc-title-loc) = `'center'`" in md
+    assert "[the basics](/guides/basics)" in md
+
+
+def test_search_modal_boosts_api_pages_for_symbol_queries():
+    modal_source = (ROOT / "docs" / "src" / "components" / "SearchModal.astro").read_text(
+        encoding="utf-8"
+    )
+    assert "pagefind.js" in modal_source
+    assert "isApiQuery" in modal_source
+    assert '"/api/"' in modal_source

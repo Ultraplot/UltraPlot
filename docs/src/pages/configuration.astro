@@ -1,0 +1,213 @@
+---
+import { getEntry, render } from "astro:content";
+import { Code } from "astro:components";
+import DocsLayout from "../layouts/DocsLayout.astro";
+import rcData from "../data/generated/rc_settings.json";
+import { renderInlineMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+
+const introEntry = await getEntry("docs", "configuration-intro");
+const rcFileEntry = await getEntry("docs", "configuration-rcfile");
+const introRendered = introEntry ? await render(introEntry) : null;
+const rcFileRendered = rcFileEntry ? await render(rcFileEntry) : null;
+
+const headings = [
+  ...(introRendered?.headings || []),
+  { depth: 2, slug: "rc-table", text: "Table of settings" },
+  { depth: 2, slug: "the-ultraplotrc-file", text: "The ultraplotrc file" },
+];
+---
+
+<DocsLayout
+  title="Configuring UltraPlot"
+  description="Global and local configuration via uplt.rc, meta-settings, live searchable rc table, and ultraplotrc files."
+  section="Advanced guides"
+  headings={headings}
+  wide={true}
+>
+  {introRendered && <introRendered.Content />}
+
+  <h2 id="rc-table">Table of settings</h2>
+  <p>
+    UltraPlot defines <strong>{rcData.total}</strong> settings across{" "}
+    <strong>{rcData.categories.length}</strong> categories. Filter by category or keyword below.
+  </p>
+
+  <div class="uplt-rc-explorer" data-rc-explorer>
+    <div class="uplt-rc-controls">
+      <input
+        type="search"
+        class="uplt-rc-search"
+        placeholder="Filter settings, e.g. title.loc, cmap, grid, abc…"
+        aria-label="Filter rc settings"
+        data-rc-search
+      />
+      <select class="uplt-rc-select" aria-label="Filter by category" data-rc-category>
+        <option value="">All categories ({rcData.total})</option>
+        {
+          rcData.categories.map((cat) => (
+            <option value={cat.name}>
+              {cat.name} ({cat.count})
+            </option>
+          ))
+        }
+      </select>
+      <span class="uplt-rc-count" data-rc-count>{rcData.total} settings</span>
+    </div>
+
+    <div class="uplt-table-wrap uplt-rc-table-wrap">
+      <table class="uplt-rc-table">
+        <thead>
+          <tr>
+            <th style="width: 24%">Key</th>
+            <th style="width: 18%">Default</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody data-rc-tbody>
+          {
+            rcData.entries.map((entry) => (
+              <tr
+                id={entry.anchor}
+                data-rc-row
+                data-category={entry.category}
+                data-search={`${entry.key} ${entry.default} ${entry.description}`.toLowerCase()}
+              >
+                <td>
+                  <code class="uplt-rc-key">{entry.key}</code>
+                </td>
+                <td>
+                  <code class="uplt-rc-default">{entry.default}</code>
+                </td>
+                <td set:html={renderInlineMarkdown(entry.description)} />
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {rcFileRendered && <rcFileRendered.Content />}
+
+  <div class="uplt-rcfile-actions">
+    <a href={withBase("/downloads/ultraplotrc")} download="ultraplotrc" class="uplt-btn">
+      Download default ultraplotrc
+    </a>
+  </div>
+
+  <details class="uplt-rcfile-details" data-pagefind-ignore>
+    <summary>Inspect full default <code>ultraplotrc</code> ({rcData.ultraplotrc.split("\n").length} lines)</summary>
+    <Code
+      code={rcData.ultraplotrc}
+      lang="yaml"
+      theme="github-dark-dimmed"
+    />
+  </details>
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-rc-explorer]");
+    if (!root) return;
+    const input = root.querySelector("[data-rc-search]");
+    const select = root.querySelector("[data-rc-category]");
+    const countEl = root.querySelector("[data-rc-count]");
+    const rows = Array.from(root.querySelectorAll("[data-rc-row]"));
+
+    function apply() {
+      const q = (input.value || "").trim().toLowerCase();
+      const cat = select.value || "";
+      let shown = 0;
+      for (const row of rows) {
+        const matchCat = !cat || row.dataset.category === cat;
+        const matchQ = !q || (row.dataset.search || "").includes(q);
+        const visible = matchCat && matchQ;
+        row.hidden = !visible;
+        if (visible) shown++;
+      }
+      countEl.textContent = `${shown} ${shown === 1 ? "setting" : "settings"}`;
+    }
+
+    input.addEventListener("input", apply);
+    select.addEventListener("change", apply);
+  })();
+</script>
+
+<style>
+  .uplt-rc-explorer {
+    max-width: 100% !important;
+    margin: 1.25rem 0 2.5rem;
+  }
+
+  .uplt-rc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 1.1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  .uplt-rc-search {
+    flex: 1 1 16rem;
+    padding: 0.25rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.92rem;
+    outline: none;
+  }
+
+  .uplt-rc-select {
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink-secondary);
+    font-size: 0.84rem;
+  }
+
+  .uplt-rc-count {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-rc-table-wrap {
+    max-height: 44rem;
+    overflow: auto;
+  }
+
+  .uplt-rc-key {
+    font-weight: 700;
+    color: var(--accent) !important;
+    background: var(--accent-soft) !important;
+    border-color: var(--accent-border) !important;
+  }
+
+  .uplt-rc-default {
+    font-size: 0.78em !important;
+    color: var(--ink-muted) !important;
+  }
+
+  .uplt-rcfile-actions {
+    margin: 1rem 0;
+  }
+
+  .uplt-rcfile-details {
+    max-width: 100% !important;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    padding: 0.85rem 1rem;
+  }
+
+  .uplt-rcfile-details summary {
+    cursor: pointer;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    color: var(--ink);
+  }
+</style>

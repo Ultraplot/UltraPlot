@@ -1,0 +1,236 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import Sidebar from "../components/Sidebar.astro";
+import TableOfContents, { type TocHeading } from "../components/TableOfContents.astro";
+import { getPrevNext, getSectionTone } from "../lib/navigation";
+import { stripBase, withBase } from "../lib/url";
+
+interface Props {
+  title: string;
+  description?: string;
+  section?: string;
+  headings?: TocHeading[];
+  sourceFile?: string;
+  wide?: boolean;
+  hideToc?: boolean;
+  hideLead?: boolean;
+}
+
+const {
+  title,
+  description,
+  section,
+  headings = [],
+  sourceFile,
+  wide = false,
+  hideToc = false,
+  hideLead = false,
+} = Astro.props;
+
+const current = stripBase(Astro.url.pathname);
+const tone = getSectionTone(section, current);
+const { prev, next } = getPrevNext(current);
+const editUrl = sourceFile
+  ? `https://github.com/Ultraplot/UltraPlot/blob/main/${sourceFile}`
+  : null;
+---
+
+<BaseLayout title={title} description={description} showSidebarToggle={true} tone={tone}>
+  <div class="uplt-docs-shell">
+    <Sidebar />
+
+    <div class:list={["uplt-docs-body", { "is-wide": wide }]}>
+      <main class="uplt-docs-main" data-pagefind-body>
+        <header class="uplt-doc-header">
+          <div class="uplt-doc-meta-row">
+            {section && <span class="uplt-doc-crumb">{section}</span>}
+            {
+              editUrl && (
+                <a href={editUrl} target="_blank" rel="noopener noreferrer" class="uplt-source-link">
+                  {sourceFile}
+                </a>
+              )
+            }
+          </div>
+          <h1 class="uplt-doc-title" data-pagefind-weight="10">{title}</h1>
+          {description && !hideLead && <p class="uplt-doc-lead">{description}</p>}
+        </header>
+
+        <article class="uplt-prose">
+          <slot />
+        </article>
+
+        {
+          (prev || next) && (
+            <nav class="uplt-pager" aria-label="Page pagination" data-pagefind-ignore>
+              {prev ? (
+                <a href={withBase(prev.href)} class="uplt-pager-card uplt-pager-prev">
+                  <span class="uplt-pager-dir">← Previous</span>
+                  <span class="uplt-pager-label">{prev.label}</span>
+                </a>
+              ) : (
+                <span />
+              )}
+              {next && (
+                <a href={withBase(next.href)} class="uplt-pager-card uplt-pager-next">
+                  <span class="uplt-pager-dir">Next →</span>
+                  <span class="uplt-pager-label">{next.label}</span>
+                </a>
+              )}
+            </nav>
+          )
+        }
+      </main>
+
+      {!hideToc && <TableOfContents headings={headings} />}
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .uplt-docs-shell {
+    max-width: var(--container-max);
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .uplt-docs-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 3rem;
+    padding: 2.5rem 2.25rem 4rem 2.5rem;
+  }
+
+  .uplt-docs-main {
+    flex: 1;
+    min-width: 0;
+    max-width: 48rem;
+  }
+
+  .uplt-docs-body.is-wide .uplt-docs-main {
+    max-width: 68rem;
+  }
+
+  .uplt-doc-header {
+    margin-bottom: 2rem;
+    padding-bottom: 0;
+  }
+
+  .uplt-doc-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.7rem;
+  }
+
+  .uplt-doc-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--page-accent);
+  }
+
+  .uplt-doc-crumb::before {
+    content: "";
+    width: 10px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: var(--page-accent);
+    flex-shrink: 0;
+  }
+
+  .uplt-source-link {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-source-link:hover {
+    color: var(--accent);
+  }
+
+  .uplt-doc-title {
+    font-family: var(--font-serif);
+    font-size: clamp(2.1rem, 3.6vw, 2.95rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    line-height: 1.06;
+    color: var(--ink);
+    margin: 0;
+  }
+
+  .uplt-doc-lead {
+    margin: 0.85rem 0 0;
+    max-width: 42rem;
+    font-size: 1.08rem;
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+
+  .uplt-pager {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 3.75rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .uplt-pager-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.2rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink);
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-pager-card:hover {
+    border-color: var(--accent-border);
+  }
+
+  .uplt-pager-next {
+    text-align: right;
+  }
+
+  .uplt-pager-dir {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-pager-label {
+    font-family: var(--font-serif);
+    font-size: 1.12rem;
+    color: var(--ink);
+  }
+
+  .uplt-pager-card:hover .uplt-pager-label {
+    color: var(--accent);
+  }
+
+  @media (max-width: 1024px) {
+    .uplt-docs-body {
+      padding: 1.75rem 1.25rem 3.5rem;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .uplt-pager {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
