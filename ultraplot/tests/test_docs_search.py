@@ -51,9 +51,9 @@ def test_rst_role_resolution_avoids_double_wrapping_and_resolves_api_links():
 
 
 def test_search_modal_boosts_api_pages_for_symbol_queries():
-    modal_source = (ROOT / "docs" / "src" / "components" / "SearchModal.astro").read_text(
-        encoding="utf-8"
-    )
+    modal_source = (
+        ROOT / "docs" / "src" / "components" / "SearchModal.astro"
+    ).read_text(encoding="utf-8")
     assert "pagefind.js" in modal_source
     assert "isApiQuery" in modal_source
     assert '"/api/"' in modal_source
