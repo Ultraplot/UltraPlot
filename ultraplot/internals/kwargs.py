@@ -183,6 +183,8 @@ _alias_registry = {
     "plot.boxplot": {
         "means": ("showmeans",),
         "fill": ("filled",),
+        "marker": ("m", "markers"),
+        "markersize": ("s", "ms", "markersizes"),
     },
     "plot.violinplot": {
         "means": ("showmeans",),

@@ -381,6 +381,17 @@ def test_raincloud_nested_boxplot_properties() -> None:
     assert artists["patches"][0] in ax.patches
 
 
+def test_raincloud_box_kw_marker_aliases() -> None:
+    fig, ax = uplt.subplots()
+    result = ax.raincloud(
+        np.r_[np.arange(8.0), 100.0],
+        box_kw={"showfliers": True, "m": "o", "ms": 9},
+    )
+    flier = result["box"][0]["fliers"][0]
+    assert flier.get_marker() == "o"
+    assert flier.get_markersize() == pytest.approx(9.0)
+
+
 @pytest.mark.parametrize("filled", [False, True])
 def test_raincloud_box_fill_and_patch_artist(filled: bool) -> None:
     fig, ax = uplt.subplots()
