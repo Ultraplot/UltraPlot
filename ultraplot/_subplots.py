@@ -136,9 +136,24 @@ class SubplotManager:
                     pass  # not a geographic projection, try matplotlib registry below
 
             # If not geographic, check if registered globally in matplotlib
-            # (e.g., 'ternary', 'polar', '3d')
+            # (e.g., 'ternary', 'polar', '3d'). Lazily import optional mpltern
+            # when 'ternary' is requested so users do not need a manual import.
+            if (
+                name is None
+                and proj == "ternary"
+                and proj not in mproj.get_projection_names()
+            ):
+                try:
+                    import mpltern  # noqa: F401
+                except ImportError as err:
+                    raise ImportError(
+                        "The 'ternary' projection requires the optional 'mpltern' "
+                        "package. Install it with `pip install mpltern`."
+                    ) from err
             if name is None and proj in mproj.get_projection_names():
                 name = proj
+                if proj_kw:
+                    kwargs["_external_projection_kw"] = dict(proj_kw)
 
         if name is None and isinstance(proj, str):
             raise ValueError(
@@ -237,6 +252,7 @@ class SubplotManager:
         # ultraplot-compatible. Skip projections that start with "ultraplot_"
         # as these are already Ultraplot axes classes.
         projection_name = kwargs.get("projection")
+        external_proj_kw = kwargs.pop("_external_projection_kw", None) or {}
         external_axes_class = None
         external_axes_kwargs = {}
 
@@ -246,7 +262,14 @@ class SubplotManager:
                     proj_class = mproj.get_projection_class(projection_name)
                     if not issubclass(proj_class, paxes.Axes):
                         external_axes_class = proj_class
+                        external_axes_kwargs.update(external_proj_kw)
                         external_axes_kwargs["projection"] = projection_name
+
+                        # Forward mpltern constructor kwargs passed directly to subplots()
+                        if proj_class.__module__.startswith("mpltern"):
+                            for key in ("ternary_sum", "corners", "rotation"):
+                                if key in kwargs:
+                                    external_axes_kwargs[key] = kwargs.pop(key)
 
                         from .axes.container import create_external_axes_container
 
@@ -362,11 +385,18 @@ class SubplotManager:
         axes_kw = {
             num: {
                 "projection": proj[num],
-                "projection_kw": proj_kw[num],
+                "projection_kw": dict(proj_kw[num]),
                 "backend": backend[num],
             }
             for num in proj
         }
+        if any(p == "ternary" for p in proj.values()):
+            for key in ("ternary_sum", "corners", "rotation"):
+                if key in kwargs:
+                    val = kwargs.pop(key)
+                    for num, p in proj.items():
+                        if p == "ternary":
+                            axes_kw[num]["projection_kw"].setdefault(key, val)
         for key in ("gridspec_kw", "subplot_kw"):
             kw = kwargs.pop(key, None)
             if not kw:
