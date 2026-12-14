@@ -34,7 +34,7 @@ The following colormap repositories are imported and registered by UltraPlot.
 
 Use these resources to make colormaps from scratch. Then import them into UltraPlot by adding files to the `.UltraPlot/cmaps` folder (see [this section](/guides/colormaps#downloading-colormaps) for details).
 
-* [The UltraPlot API](https://ultraplot.readthedocs.io/en/latest/colormaps.html#Making-new-colormaps) - Namely, the [`ContinuousColormap`](/api/ultraplot.colors.ContinuousColormap) class and [`Colormap`](/api/ultraplot.constructor.Colormap) constructor function.
+* [The UltraPlot API](/guides/colormaps#making-colormaps) - Namely, the [`ContinuousColormap`](/api/ultraplot.colors.ContinuousColormap) class and [`Colormap`](/api/ultraplot.constructor.Colormap) constructor function.
 * [HCL Wizard](http://hclwizard.org:64230/hclwizard/) - An advanced interface for designing perceptually uniform colormaps, with example plots, channel plots, and lots of sliders.
 * [SciVisColor](https://sciviscolor.org/home/colormoves/) - An advanced interface for concatenating segments from a suite of colormap presets. Useful for datasets with complex statistical distributions.
 * [CCC-tool](http://vrl.cs.brown.edu/color) - An advanced interface for designing, analyzing, and concatenating colormaps, leaning on the [SciViscolor](https://sciviscolor.org/home/colormoves/) presets.
@@ -45,7 +45,7 @@ Use these resources to make colormaps from scratch. Then import them into UltraP
 
 Use these resources to make color cycles from scratch. Then import them into UltraPlot by adding files to the `.UltraPlot/cycles` folder (see [this section](/guides/cycles#downloading-color-cycles) for details).
 
-* [The UltraPlot API](https://ultraplot.readthedocs.io/en/latest/cycles.html#Making-new-color-cycles) - Namely, the [`DiscreteColormap`](/api/ultraplot.colors.DiscreteColormap) class and [`Cycle`](/api/ultraplot.constructor.Cycle) constructor function.
+* [The UltraPlot API](/guides/cycles#making-color-cycles) - Namely, the [`DiscreteColormap`](/api/ultraplot.colors.DiscreteColormap) class and [`Cycle`](/api/ultraplot.constructor.Cycle) constructor function.
 * [i want hue](http://medialab.github.io/iwanthue/) - An advanced interface for generating perceptually distinct color sets with options for restricting the hue, chroma, and luminance ranges.
 * [Color Cycle Picker](https://colorcyclepicker.mpetroff.net/) - An advanced interface for generating perceptually distinct color sets based on seed colors, with colorblind-friendliness measures included.
 * [Colorgorical](http://vrl.cs.brown.edu/color) - An advanced interface for making perceptually distinct colors sets with both seed color and channel restriction options.

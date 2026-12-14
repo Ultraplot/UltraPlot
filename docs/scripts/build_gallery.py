@@ -246,6 +246,7 @@ def build_gallery(
     ctx: LinkContext,
     *,
     force_execute: bool = False,
+    execute: bool = True,
     allow_legacy_fallback: bool = True,
 ) -> dict[str, Any]:
     """Build all gallery categories, figures, and metadata JSON."""
@@ -292,6 +293,8 @@ def build_gallery(
                             shutil.copy2(f, out_dir / f.name)
                 mode = "cached"
                 cached_count += 1
+            elif not execute:
+                mode = "skipped"
             else:
                 figures, err = _execute_example(script_path, cat_id, stem, out_dir)
                 if figures:

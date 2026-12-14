@@ -26,6 +26,28 @@ const headings = apiIndex.groups.map((g) => ({
     docstrings interactively.
   </p>
 
+  <p>
+    UltraPlot removes the associated documentation when functionality is deprecated (see{" "}
+    <a href={withBase("/whats-new")}>What's New</a>). However, UltraPlot adheres to{" "}
+    <a href="https://jacobtomlinson.dev/effver/" target="_blank" rel="noopener noreferrer">
+      effort versioning
+    </a>, so existing code using deprecated functionality continues to work and issues warnings
+    rather than errors.
+  </p>
+
+  <aside class="uplt-callout uplt-callout-important">
+    <p class="uplt-callout-title">Important</p>
+    <p>
+      The documentation for "wrapper" functions like <code>standardize_1d</code> and{" "}
+      <code>cmap_changer</code> from UltraPlot &lt; 0.8.0 can now be found under individual{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes")}><code>PlotAxes</code></a> methods like{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes#plot")}><code>plot</code></a> and{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes#pcolor")}><code>pcolor</code></a>. Calling{" "}
+      <code>help(ax.method)</code> in Python shows both the UltraPlot and original Matplotlib
+      documentation.
+    </p>
+  </aside>
+
   <div class="uplt-api-toolbar" data-api-toolbar data-pagefind-ignore>
     <svg class="uplt-api-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
       <circle cx="11" cy="11" r="7" />

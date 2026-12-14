@@ -123,6 +123,19 @@ class LinkContext:
     ref_anchors: dict[str, str] = field(default_factory=dict)
     rc_defaults: dict[str, Any] = field(default_factory=dict)
     mpl_rc_keys: set[str] = field(default_factory=set)
+    rc_ultraplot_keys: set[str] = field(default_factory=set)
+    rc_nodots: dict[str, str] = field(default_factory=dict)
+    mpl_rc_keys_lower: dict[str, str] = field(default_factory=dict)
+    _symbol_index_lower: dict[str, dict[str, Any]] = field(
+        default_factory=dict, init=False, repr=False
+    )
+
+    def __post_init__(self) -> None:
+        if not self.mpl_rc_keys_lower and self.mpl_rc_keys:
+            self.mpl_rc_keys_lower = {k.lower(): k for k in self.mpl_rc_keys}
+        self._symbol_index_lower = {
+            k.lower(): v for k, v in self.symbol_index.items()
+        }
 
     @classmethod
     def from_runtime(
@@ -136,11 +149,15 @@ class LinkContext:
 
         rc_defaults: dict[str, Any] = {}
         mpl_rc_keys: set[str] = set()
+        rc_ultraplot_keys: set[str] = set()
+        rc_nodots: dict[str, str] = {}
         try:
             from matplotlib import rcParams
             from ultraplot.internals import rcsetup
 
             mpl_rc_keys = set(rcParams.keys())
+            rc_ultraplot_keys = set(rcsetup._rc_ultraplot_table.keys())
+            rc_nodots = dict(rcsetup._rc_nodots)
             for key in rcsetup._rc_ultraplot_default:
                 rc_defaults[key] = rcsetup._rc_ultraplot_default[key]
             for key, val in rcParams.items():
@@ -153,6 +170,8 @@ class LinkContext:
             ref_anchors=dict(ref_anchors or {}),
             rc_defaults=rc_defaults,
             mpl_rc_keys=mpl_rc_keys,
+            rc_ultraplot_keys=rc_ultraplot_keys,
+            rc_nodots=rc_nodots,
         )
 
     def resolve_doc(self, target: str) -> str:
@@ -181,6 +200,15 @@ class LinkContext:
             return self.ref_anchors[lower], key
         if key in DOC_ROUTES:
             return DOC_ROUTES[key], key
+        # Sphinx-Gallery auto-generated example anchors, e.g. sphx_glr_gallery_plot_types_13_raincloud.py
+        glr_m = re.match(
+            r"^sphx_glr_gallery_(layouts|legends_colorbars|geo|plot_types|colors)_(.+?)(?:\.py)?$",
+            key,
+        )
+        if glr_m:
+            cat, slug = glr_m.group(1), glr_m.group(2)
+            label = re.sub(r"^\d+_", "", slug).replace("_", " ").capitalize()
+            return f"/gallery/{cat}/{slug}", label
         if lower in ("api reference", "api"):
             return "/api", "API reference"
         if lower in ("whats_new", "what's new"):
@@ -200,19 +228,32 @@ class LinkContext:
         if entry:
             return entry["url"], display
 
-        # Try stripping leading ultraplot. or resolving top-level aliases
+        # Try top-level alias `ultraplot.<name>`
         if not qualname.startswith("ultraplot.") and f"ultraplot.{qualname}" in self.symbol_index:
             entry = self.symbol_index[f"ultraplot.{qualname}"]
             return entry["url"], display
 
-        # Try matching method suffix on known classes
+        # Case-insensitive exact match (e.g. `ultraplot.ticker.Simpleformatter`, `ultraplot.config.rc_UltraPlot`)
+        ci_entry = self._symbol_index_lower.get(qualname.lower())
+        if ci_entry:
+            return ci_entry["url"], display
+
         if qualname.startswith("ultraplot."):
             parts = qualname.split(".")
-            if len(parts) >= 3:
-                parent = ".".join(parts[:-1])
-                if parent in self.symbol_index:
-                    parent_url = self.symbol_index[parent]["url"].split("#")[0]
-                    return f"{parent_url}#{parts[-1]}", display
+            leaf = parts[-1]
+            # Handle methods documented on PlotAxes referenced via `ultraplot.axes.Axes.<method>`
+            if qualname.startswith("ultraplot.axes.Axes."):
+                plot_entry = self.symbol_index.get(f"ultraplot.axes.PlotAxes.{leaf}")
+                if plot_entry:
+                    return plot_entry["url"], display
+            # Handle moved/top-level symbols like `ultraplot.scale.Scale` -> `ultraplot.constructor.Scale`
+            # or `ultraplot.axes.Axes.GeoAxes` -> `ultraplot.axes.GeoAxes`
+            if leaf and not leaf.startswith("_") and leaf[0].isupper():
+                top_entry = self.symbol_index.get(f"ultraplot.{leaf}") or self._symbol_index_lower.get(
+                    f"ultraplot.{leaf}".lower()
+                )
+                if top_entry:
+                    return top_entry["url"], display
 
         # External packages
         root = qualname.split(".")[0]
@@ -253,22 +294,32 @@ class LinkContext:
     def resolve_rc(self, key: str, with_default: bool = False) -> str:
         clean = key.strip()
         label = f"rc[{clean!r}]" if "." in clean else f"rc.{clean}"
-        if clean in self.mpl_rc_keys:
-            href = (
+        canonical = self.rc_nodots.get(clean, clean)
+        mpl_key = (
+            canonical
+            if canonical in self.mpl_rc_keys
+            else self.mpl_rc_keys_lower.get(canonical.lower())
+        )
+        if mpl_key is not None:
+            href: str | None = (
                 "https://matplotlib.org/stable/users/explain/customizing.html"
-                f"?highlight={clean}#the-matplotlibrc-file"
+                f"?highlight={mpl_key}#the-matplotlibrc-file"
             )
+        elif not self.rc_ultraplot_keys or canonical in self.rc_ultraplot_keys:
+            href = f"/configuration#rc-{re.sub(r'[^a-z0-9]+', '-', canonical.lower()).strip('-')}"
         else:
-            href = f"/configuration#rc-{re.sub(r'[^a-z0-9]+', '-', clean.lower()).strip('-')}"
+            href = None
 
-        rendered = f"[`{label}`]({href})"
+        rendered = f"[`{label}`]({href})" if href else f"`{label}`"
         if with_default:
-            default = self.rc_defaults.get(clean, _MISSING)
+            default = self.rc_defaults.get(
+                canonical, self.rc_defaults.get(clean, _MISSING)
+            )
             if default is _MISSING:
                 try:
                     from ultraplot.internals import rcsetup
 
-                    default = rcsetup._get_default_param(clean)
+                    default = rcsetup._get_default_param(canonical)
                 except Exception:
                     default = _MISSING
             if default is not _MISSING:
@@ -593,7 +644,7 @@ def _parse_list_table(block_lines: list[str], ctx: LinkContext, ext_targets: dic
                 header_rows = 1
             i += 1
             continue
-        if stripped.startswith(":") and ":" in stripped[1:]:
+        if re.match(r"^:[a-zA-Z0-9_-]+:(?:\s|$)", stripped):
             i += 1
             continue
 
@@ -713,10 +764,30 @@ def _parse_simple_table(
     return "\n".join(out), i
 
 
+_EXT_TARGET_RE = re.compile(
+    r"^\.\.\s+_(?:`([^`]+)`|([^:]+)):\s+(https?://\S+)\s*$"
+)
+_INDENTED_EXT_TARGET_RE = re.compile(
+    r"^\s*\.\.\s+_(?:`([^`]+)`|([^:]+)):\s+(https?://\S+)\s*$"
+)
+
+
+def extract_rst_ext_targets(text: str) -> dict[str, str]:
+    """Collect RST external hyperlink targets (``.. _name: https://...``)."""
+    targets: dict[str, str] = {}
+    for line in text.splitlines():
+        m = _INDENTED_EXT_TARGET_RE.match(line)
+        if m:
+            key = (m.group(1) or m.group(2)).strip().lower()
+            targets[key] = m.group(3).strip()
+    return targets
+
+
 def rst_to_markdown(
     text: str,
     ctx: LinkContext,
     *,
+    ext_targets: dict[str, str] | None = None,
     mdx_safe: bool = True,
     demote_h1: bool = False,
     strip_title: bool = False,
@@ -729,12 +800,13 @@ def rst_to_markdown(
     lines = text.splitlines()
 
     # First pass: collect external hyperlink targets `.. _name: https://...`
-    ext_targets: dict[str, str] = {}
+    ext_targets = dict(ext_targets or {})
     cleaned_lines: list[str] = []
     for line in lines:
-        m = re.match(r"^\.\.\s+_([^:]+):\s+(https?://\S+)\s*$", line)
+        m = _EXT_TARGET_RE.match(line)
         if m:
-            ext_targets[m.group(1).strip().lower()] = m.group(2).strip()
+            key = (m.group(1) or m.group(2)).strip().lower()
+            ext_targets[key] = m.group(3).strip()
             continue
         cleaned_lines.append(line)
 
@@ -758,7 +830,7 @@ def rst_to_markdown(
             continue
 
         # RST anchor label `.. _anchor_name:`
-        anchor_m = re.match(r"^\.\.\s+_([A-Za-z0-9_.\- ]+):\s*$", line)
+        anchor_m = re.match(r"^\s*\.\.\s+_([A-Za-z0-9_.\- ]+):\s*$", line)
         if anchor_m:
             pending_anchors.append(anchor_m.group(1).strip())
             i += 1
@@ -808,7 +880,7 @@ def rst_to_markdown(
                 code_lines = []
                 in_opts = True
                 for bl in block:
-                    if in_opts and bl.startswith(":") and ":" in bl[1:]:
+                    if in_opts and re.match(r"^:[a-zA-Z0-9_-]+:(?:\s|$)", bl):
                         continue
                     if in_opts and not bl.strip():
                         in_opts = False
@@ -822,8 +894,8 @@ def rst_to_markdown(
                 i = next_i
                 continue
 
-            if directive in ("note", "warning", "important", "tip", "caution", "admonition"):
-                kind = directive if directive != "admonition" else "tip"
+            if directive in ("note", "warning", "important", "tip", "hint", "caution", "admonition"):
+                kind = "tip" if directive in ("admonition", "hint") else directive
                 title = arg if directive == "admonition" and arg else directive.capitalize()
                 body_lines = []
                 for bl in block:
@@ -834,7 +906,10 @@ def rst_to_markdown(
                         continue
                     body_lines.append(bl)
                 body_md, _ = rst_to_markdown(
-                    "\n".join(body_lines), ctx, mdx_safe=mdx_safe
+                    "\n".join(body_lines),
+                    ctx,
+                    ext_targets=ext_targets,
+                    mdx_safe=mdx_safe,
                 )
                 out.append(f'<aside class="uplt-callout uplt-callout-{kind}">')
                 out.append(f'<p class="uplt-callout-title">{html.escape(title)}</p>')
@@ -846,7 +921,42 @@ def rst_to_markdown(
                 i = next_i
                 continue
 
+            if directive in ("deprecated", "versionadded", "versionchanged"):
+                kind = "warning" if directive == "deprecated" else "note"
+                title_map = {
+                    "deprecated": f"Deprecated since version {arg}" if arg else "Deprecated",
+                    "versionadded": f"New in version {arg}" if arg else "New",
+                    "versionchanged": f"Changed in version {arg}" if arg else "Changed",
+                }
+                body_md, _ = (
+                    rst_to_markdown(
+                        "\n".join(block),
+                        ctx,
+                        ext_targets=ext_targets,
+                        mdx_safe=mdx_safe,
+                    )
+                    if block
+                    else ("", None)
+                )
+                out.append(f'<aside class="uplt-callout uplt-callout-{kind}">')
+                out.append(
+                    f'<p class="uplt-callout-title">{html.escape(title_map[directive])}</p>'
+                )
+                if body_md.strip():
+                    out.append("")
+                    out.append(body_md.strip())
+                out.append("")
+                out.append("</aside>")
+                out.append("")
+                i = next_i
+                continue
+
             if directive == "list-table":
+                if pending_anchors:
+                    for anc in pending_anchors:
+                        out.append(f'<span id="{html.escape(anc)}"></span>')
+                    out.append("")
+                    pending_anchors.clear()
                 table_md = _parse_list_table(block, ctx, ext_targets, mdx_safe)
                 if table_md:
                     out.append(table_md)
@@ -897,6 +1007,11 @@ def rst_to_markdown(
 
         # RST Simple Table
         if _is_simple_table_border(line):
+            if pending_anchors:
+                for anc in pending_anchors:
+                    out.append(f'<span id="{html.escape(anc)}"></span>')
+                out.append("")
+                pending_anchors.clear()
             table_md, next_i = _parse_simple_table(lines, i, ctx, ext_targets, mdx_safe)
             out.append(table_md)
             out.append("")

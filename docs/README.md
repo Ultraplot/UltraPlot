@@ -23,6 +23,11 @@ python docs/scripts/build_all.py --execute --fetch-releases
 
 # Build static HTML + Pagefind search index to docs/dist/
 npm --prefix docs run build
+
+# Verify internal links, anchors, static assets, reachability, and RST leaks
+npm --prefix docs run check:links
+# Also verify external HTTP/HTTPS URLs live
+python docs/scripts/check_links.py --site-dir docs/dist --check-external
 ```
 
 ## Structure

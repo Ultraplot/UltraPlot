@@ -61,7 +61,7 @@
         "label": "UltraPlot",
         "plot_index": 4,
         "code": "import numpy as np\nimport ultraplot as uplt\n\nx = np.arange(5)\nfig, axs = uplt.subplots(nrows=2, ncols=2)\nfor idx, ax in enumerate(np.ravel(axs), start=1):\n   ax.plot(x, x * ((idx % 2) + 1), label=f\"line_{idx}\")\naxs.format(xlabel=\"x\", ylabel=\"y\", abc=True)\nfig.legend(loc=\"r\", ncol=1, frameon=False)",
-        "caption_rst": "Tick labels and axis labels are shared and aligned automatically (``sharex``, ``sharey``, ``spanx``, ``spany``), and a-b-c labels are added with a single"
+        "caption_rst": "Tick labels and axis labels are shared and aligned automatically (``sharex``, ``sharey``, ``spanx``, ``spany``), and a-b-c labels are added with a single :rcraw:`abc` setting, e.g. ``axs.format(abc='A.')``."
       }
     }
   },
@@ -82,7 +82,7 @@
         "label": "UltraPlot",
         "plot_index": 6,
         "code": "import numpy as np\nimport ultraplot as uplt\n\ndata = np.linspace(0, 1, 200).reshape(20, 10)\nfig, axs = uplt.subplots(ncols = 2)\nfor idx, ax in enumerate(np.ravel(axs), start=1):\n   m = ax.imshow(data * idx)\n   fig.colorbar(m, ax=ax, loc=\"r\", width=\"6mm\")\naxs.format(title=[\"Left\", \"Right\"])",
-        "caption_rst": "Colorbars and legends get their own space in the dimensions. Outer (``loc='l'``) and inset (``loc='ur'``) locations work for both, and colorbar widths are specified in physical units."
+        "caption_rst": "Colorbars and legends get their own space in the :class:`~ultraplot.gridspec.GridSpec` -- the subplots keep their exact dimensions. Outer (``loc='l'``) and inset (``loc='ur'``) locations work for both, and colorbar widths are specified in physical units."
       }
     }
   },
@@ -103,7 +103,7 @@
         "label": "UltraPlot",
         "plot_index": 8,
         "code": "import numpy as np\nimport ultraplot as uplt\n\nx = np.linspace(0, 2 * np.pi, 200)\ny = np.sin(x)\nfig, ax = uplt.subplots()\nax.area(x, y, negpos=True)\nax.format(title=\"Automatic negative/positive fills\")",
-        "caption_rst": "``ax.area(x, y, negpos=True)`` colors the positive and negative regions automatically. The :class:`~ultraplot.axes.PlotAxes` commands bundle many such `seaborn`_- and `xarray`_-style conveniences, including"
+        "caption_rst": "``ax.area(x, y, negpos=True)`` colors the positive and negative regions automatically. The :class:`~ultraplot.axes.PlotAxes` commands bundle many such `seaborn`_- and `xarray`_-style conveniences, including :ref:`standardized data arguments <ug_1dstd>`, :ref:`on-the-fly colorbars and legends <ug_guides_plot>`, and :ref:`error bars and shading <ug_errorbars>`."
       }
     }
   },
@@ -124,7 +124,7 @@
         "label": "UltraPlot",
         "plot_index": 10,
         "code": "import numpy as np\nimport ultraplot as uplt\n\nx = np.arange(0, 360, 10)\ny = np.arange(-90, 100, 10)\nX, Y = np.meshgrid(x, y)\nZ = np.sin(np.deg2rad(X)) * np.cos(np.deg2rad(Y))\nfig, ax = uplt.subplots(proj=\"pcarree\")\nax.pcolormesh(X, Y, Z,\n       cmap=\"batlow\",\n       colorbar = \"r\",\n       colorbar_kw = dict(label = \"Value\"),\n)\nax.format(lonlabels=\"b\", latlabels=\"l\")",
-        "caption_rst": "A geographic plot is ``uplt.subplots(proj='pcarree')``. The defaults to longitude-latitude coordinates, and exposes gridlines, labels, coastlines, and borders through the same :func:`~ultraplot.axes.GeoAxes.format` command used elsewhere."
+        "caption_rst": "A geographic plot is ``uplt.subplots(proj='pcarree')``. The :class:`~ultraplot.axes.GeoAxes` subclass unifies `cartopy`_ and `basemap`_, defaults to longitude-latitude coordinates, and exposes gridlines, labels, coastlines, and borders through the same :func:`~ultraplot.axes.GeoAxes.format` command used elsewhere."
       }
     }
   },

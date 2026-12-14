@@ -21,7 +21,12 @@ from env_setup import (
     ensure_dirs,
     ensure_writable_config_env,
 )
-from rst_to_md import LinkContext, convert_inline_rst, rst_to_markdown
+from rst_to_md import (
+    LinkContext,
+    convert_inline_rst,
+    extract_rst_ext_targets,
+    rst_to_markdown,
+)
 
 # Curated module groups matching the original docs/api.rst structure
 API_GROUPS: list[dict[str, Any]] = [
@@ -214,6 +219,22 @@ def _parse_numpy_sections(doc: str) -> dict[str, str]:
     i = 0
     while i < len(lines):
         line = lines[i]
+        # Handle Sphinx overline+title+underline banners (e.g. "Matplotlib documentation")
+        if (
+            i + 2 < len(lines)
+            and re.match(r"^\s*={3,}\s*$", line)
+            and lines[i + 1].strip()
+            and re.match(r"^\s*={3,}\s*$", lines[i + 2])
+        ):
+            banner = lines[i + 1].strip()
+            current = "notes"
+            target = sections.setdefault(current, [])
+            if target and target[-1].strip():
+                target.append("")
+            target.append(f".. rubric:: {banner}")
+            target.append("")
+            i += 3
+            continue
         if (
             i + 1 < len(lines)
             and line.strip()
@@ -221,7 +242,9 @@ def _parse_numpy_sections(doc: str) -> dict[str, str]:
             and line.strip().lower() in NUMPY_SECTIONS
         ):
             current = line.strip().lower()
-            sections.setdefault(current, [])
+            target = sections.setdefault(current, [])
+            if target and target[-1].strip():
+                target.append("")
             i += 2
             continue
         sections.setdefault(current, []).append(line)
@@ -230,7 +253,11 @@ def _parse_numpy_sections(doc: str) -> dict[str, str]:
     return {k: "\n".join(v).strip() for k, v in sections.items() if "\n".join(v).strip()}
 
 
-def _parse_param_list(section_text: str, ctx: LinkContext) -> list[dict[str, str]]:
+def _parse_param_list(
+    section_text: str,
+    ctx: LinkContext,
+    ext_targets: dict[str, str] | None = None,
+) -> list[dict[str, str]]:
     """Parse NumPy Parameters / Returns / Attributes section into structured items."""
     lines = section_text.splitlines()
     items: list[dict[str, str]] = []
@@ -242,11 +269,21 @@ def _parse_param_list(section_text: str, ctx: LinkContext) -> list[dict[str, str
         nonlocal cur_name, cur_type, cur_desc
         if cur_name is not None:
             desc_raw = "\n".join(cur_desc).strip()
-            desc_md, _ = rst_to_markdown(desc_raw, ctx, mdx_safe=False) if desc_raw else ("", None)
+            desc_md, _ = (
+                rst_to_markdown(desc_raw, ctx, ext_targets=ext_targets, mdx_safe=False)
+                if desc_raw
+                else ("", None)
+            )
             items.append(
                 {
                     "name": cur_name.strip(),
-                    "type": convert_inline_rst(cur_type.strip(), ctx, mdx_safe=False) if cur_type.strip() else "",
+                    "type": (
+                        convert_inline_rst(
+                            cur_type.strip(), ctx, ext_targets, mdx_safe=False
+                        )
+                        if cur_type.strip()
+                        else ""
+                    ),
                     "description": desc_md.strip(),
                 }
             )
@@ -296,25 +333,62 @@ def _parse_param_list(section_text: str, ctx: LinkContext) -> list[dict[str, str
     return items
 
 
-def _parse_see_also(section_text: str, ctx: LinkContext) -> list[dict[str, str]]:
+def _parse_see_also(
+    section_text: str,
+    ctx: LinkContext,
+    ext_targets: dict[str, str] | None = None,
+) -> list[dict[str, str]]:
     """Parse NumPy See Also section into linked entries."""
-    entries: list[dict[str, str]] = []
+    raw_entries: list[tuple[list[str], list[str]]] = []
     for line in section_text.splitlines():
         s = line.strip()
         if not s:
             continue
+        # Indented continuation of previous entry's description
+        if (line.startswith(" ") or line.startswith("\t")) and raw_entries:
+            raw_entries[-1][1].append(s)
+            continue
+        # Standalone RST role line (e.g. `:ref:`annotations`` from Matplotlib)
+        if re.match(r"^:[a-zA-Z0-9_:-]+:`", s):
+            raw_entries.append(([], [s]))
+            continue
         if " : " in s:
             left, desc = s.split(" : ", 1)
+            tokens = [t.strip().strip("`") for t in left.split(",") if t.strip()]
+            raw_entries.append((tokens, [desc.strip()] if desc.strip() else []))
+        elif s.endswith(":") and " " not in s[:-1]:
+            raw_entries.append(([s[:-1].strip("`")], []))
         else:
-            left, desc = s, ""
-        for token in [t.strip().strip("`") for t in left.split(",") if t.strip()]:
+            tokens = [t.strip().strip("`") for t in s.split(",") if t.strip()]
+            raw_entries.append((tokens, []))
+
+    entries: list[dict[str, str]] = []
+    for tokens, desc_lines in raw_entries:
+        desc_joined = " ".join(desc_lines).strip()
+        desc_md = (
+            convert_inline_rst(desc_joined, ctx, ext_targets, mdx_safe=False)
+            if desc_joined
+            else ""
+        )
+        if not tokens:
+            if desc_md:
+                entries.append(
+                    {
+                        "name": "",
+                        "qualname": "",
+                        "url": "",
+                        "description": desc_md,
+                    }
+                )
+            continue
+        for token in tokens:
             url, label = ctx.resolve_py_symbol(token)
             entries.append(
                 {
                     "name": label,
                     "qualname": token,
                     "url": url or "",
-                    "description": convert_inline_rst(desc.strip(), ctx, mdx_safe=False) if desc else "",
+                    "description": desc_md,
                 }
             )
     return entries
@@ -322,35 +396,90 @@ def _parse_see_also(section_text: str, ctx: LinkContext) -> list[dict[str, str]]
 
 def _parse_docstring_structured(doc: str, ctx: LinkContext) -> dict[str, Any]:
     """Convert an expanded docstring into structured API documentation."""
+    ext_targets = extract_rst_ext_targets(doc)
     sections = _parse_numpy_sections(doc)
     body = sections.get("body", "")
 
     # Extract concise first paragraph as summary
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
     summary_raw = paragraphs[0] if paragraphs else ""
-    summary_md = convert_inline_rst(" ".join(summary_raw.splitlines()), ctx, mdx_safe=False) if summary_raw else ""
-    body_md, _ = rst_to_markdown(body, ctx, mdx_safe=False) if body else ("", None)
+    summary_md = (
+        convert_inline_rst(
+            " ".join(summary_raw.splitlines()), ctx, ext_targets, mdx_safe=False
+        )
+        if summary_raw
+        else ""
+    )
+    body_md, _ = (
+        rst_to_markdown(body, ctx, ext_targets=ext_targets, mdx_safe=False)
+        if body
+        else ("", None)
+    )
 
     notes_raw = sections.get("notes", "")
-    notes_md, _ = rst_to_markdown(notes_raw, ctx, mdx_safe=False) if notes_raw else ("", None)
+    notes_md, _ = (
+        rst_to_markdown(notes_raw, ctx, ext_targets=ext_targets, mdx_safe=False)
+        if notes_raw
+        else ("", None)
+    )
 
     warnings_raw = sections.get("warnings", "")
-    warnings_md, _ = rst_to_markdown(warnings_raw, ctx, mdx_safe=False) if warnings_raw else ("", None)
+    warnings_md, _ = (
+        rst_to_markdown(warnings_raw, ctx, ext_targets=ext_targets, mdx_safe=False)
+        if warnings_raw
+        else ("", None)
+    )
+
+    references_raw = sections.get("references", "")
+    references_md, _ = (
+        rst_to_markdown(references_raw, ctx, ext_targets=ext_targets, mdx_safe=False)
+        if references_raw
+        else ("", None)
+    )
 
     examples_raw = sections.get("examples", "")
 
     return {
         "summary": summary_md.strip(),
         "description": body_md.strip(),
-        "parameters": _parse_param_list(sections["parameters"], ctx) if "parameters" in sections else [],
-        "other_parameters": _parse_param_list(sections["other parameters"], ctx) if "other parameters" in sections else [],
-        "returns": _parse_param_list(sections["returns"], ctx) if "returns" in sections else [],
-        "yields": _parse_param_list(sections["yields"], ctx) if "yields" in sections else [],
-        "raises": _parse_param_list(sections["raises"], ctx) if "raises" in sections else [],
-        "attributes_doc": _parse_param_list(sections["attributes"], ctx) if "attributes" in sections else [],
-        "see_also": _parse_see_also(sections["see also"], ctx) if "see also" in sections else [],
+        "parameters": (
+            _parse_param_list(sections["parameters"], ctx, ext_targets)
+            if "parameters" in sections
+            else []
+        ),
+        "other_parameters": (
+            _parse_param_list(sections["other parameters"], ctx, ext_targets)
+            if "other parameters" in sections
+            else []
+        ),
+        "returns": (
+            _parse_param_list(sections["returns"], ctx, ext_targets)
+            if "returns" in sections
+            else []
+        ),
+        "yields": (
+            _parse_param_list(sections["yields"], ctx, ext_targets)
+            if "yields" in sections
+            else []
+        ),
+        "raises": (
+            _parse_param_list(sections["raises"], ctx, ext_targets)
+            if "raises" in sections
+            else []
+        ),
+        "attributes_doc": (
+            _parse_param_list(sections["attributes"], ctx, ext_targets)
+            if "attributes" in sections
+            else []
+        ),
+        "see_also": (
+            _parse_see_also(sections["see also"], ctx, ext_targets)
+            if "see also" in sections
+            else []
+        ),
         "notes": notes_md.strip(),
         "warnings": warnings_md.strip(),
+        "references": references_md.strip(),
         "examples": examples_raw.strip(),
     }
 
@@ -447,16 +576,33 @@ def _collect_class_members(cls: type, ctx: LinkContext) -> tuple[list[dict[str, 
     return methods, properties
 
 
-def build_api() -> dict[str, dict[str, Any]]:
+_DOC_ANCHOR_RE = re.compile(r"^\s*\.\.\s+_([A-Za-z0-9_.\- ]+):\s*$")
+
+
+def _extract_docstring_anchors(doc: str, page_url: str) -> dict[str, str]:
+    """Collect ``.. _anchor:`` labels embedded inside an API docstring."""
+    anchors: dict[str, str] = {}
+    for line in doc.splitlines():
+        m = _DOC_ANCHOR_RE.match(line)
+        if m:
+            label = m.group(1).strip()
+            anchors[label] = f"{page_url}#{label}"
+    return anchors
+
+
+def build_api(
+    ref_anchors: dict[str, str] | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """Introspect all UltraPlot modules and write API JSON artifacts.
 
-    Returns the generated ``symbol_index`` for cross-referencing in guides and prose.
+    Returns ``(symbol_index, api_anchors)`` for cross-referencing in guides and prose.
     """
     ensure_writable_config_env()
     ensure_dirs()
 
-    # Pass 1: build complete symbol_index so cross-links resolve during Pass 2
+    # Pass 1: build complete symbol_index and docstring anchors so cross-links resolve during Pass 2
     symbol_index: dict[str, dict[str, Any]] = {}
+    api_anchors: dict[str, str] = {}
     loaded_groups: list[tuple[dict[str, Any], Any, list[tuple[str, Any]]]] = []
 
     for group in API_GROUPS:
@@ -478,12 +624,20 @@ def build_api() -> dict[str, dict[str, Any]]:
             symbol_index[qualname] = {"url": page_url, "label": name, "kind": kind}
             symbol_index.setdefault(f"ultraplot.{name}", {"url": page_url, "label": name, "kind": kind})
 
+            # Collect embedded `.. _label:` anchors (e.g. proj_table, journal_table, units_table)
+            raw_docs = [_expand_docstring(getattr(obj, "__doc__", None))]
+            if inspect.isclass(obj) and "__init__" in obj.__dict__:
+                raw_docs.append(_expand_docstring(getattr(obj.__init__, "__doc__", None)))
+            for d in raw_docs:
+                for k, v in _extract_docstring_anchors(d, page_url).items():
+                    api_anchors.setdefault(k, v)
+
             # Also register class's actual defining module qualname if re-exported
             if inspect.isclass(obj):
                 orig = f"{obj.__module__}.{obj.__name__}"
                 symbol_index.setdefault(orig, {"url": page_url, "label": name, "kind": "class"})
                 for owner in [c for c in obj.__mro__ if (getattr(c, "__module__", "") or "").startswith("ultraplot")]:
-                    for m_name in owner.__dict__:
+                    for m_name, raw_attr in owner.__dict__.items():
                         if m_name.startswith("_"):
                             continue
                         m_url = f"{page_url}#{m_name}"
@@ -499,13 +653,36 @@ def build_api() -> dict[str, dict[str, Any]]:
                             f"ultraplot.{name}.{m_name}",
                             {"url": m_url, "label": f"{name}.{m_name}", "kind": "member"},
                         )
+                        if owner is obj:
+                            underlying = (
+                                raw_attr.fget
+                                if isinstance(raw_attr, property)
+                                else raw_attr.__func__
+                                if isinstance(raw_attr, (staticmethod, classmethod))
+                                else raw_attr
+                            )
+                            m_doc = _expand_docstring(
+                                getattr(raw_attr, "__doc__", None)
+                                or getattr(underlying, "__doc__", None)
+                            )
+                            for k, v in _extract_docstring_anchors(m_doc, page_url).items():
+                                api_anchors.setdefault(k, v)
 
-    # Write symbol index immediately
+    # Write symbol index and API anchors immediately
     symbol_index_path = GENERATED_DATA_DIR / "symbol_index.json"
     symbol_index_path.write_text(json.dumps(symbol_index, indent=2), encoding="utf-8")
+    (GENERATED_DATA_DIR / "api_anchors.json").write_text(
+        json.dumps(api_anchors, indent=2), encoding="utf-8"
+    )
+
+    merged_anchors = dict(ref_anchors or {})
+    merged_anchors.update(api_anchors)
 
     # Pass 2: build full structured docs with live symbol cross-links
-    ctx = LinkContext.from_runtime(symbol_index_path=symbol_index_path)
+    ctx = LinkContext.from_runtime(
+        symbol_index_path=symbol_index_path,
+        ref_anchors=merged_anchors,
+    )
 
     api_index_groups: list[dict[str, Any]] = []
     total_symbols = 0
@@ -607,7 +784,7 @@ def build_api() -> dict[str, dict[str, Any]]:
         encoding="utf-8",
     )
     print(f"[api] Generated {total_symbols} API symbol pages across {len(api_index_groups)} modules")
-    return symbol_index
+    return symbol_index, api_anchors
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ interface Props {
   notes?: string;
   warnings?: string;
   see_also?: SeeAlsoItem[];
+  references?: string;
   examples?: string;
 }
 
@@ -39,6 +40,7 @@ const {
   notes = "",
   warnings = "",
   see_also = [],
+  references = "",
   examples = "",
 } = Astro.props;
 
@@ -123,17 +125,32 @@ const paramGroups = [
         <ul class="uplt-seealso-list">
           {see_also.map((sa) => (
             <li>
-              {sa.url ? (
-                <a href={withBase(sa.url)}><code>{sa.name}</code></a>
+              {sa.name ? (
+                <>
+                  {sa.url ? (
+                    <a href={withBase(sa.url)}><code>{sa.name}</code></a>
+                  ) : (
+                    <code>{sa.name}</code>
+                  )}
+                  {sa.description && (
+                    <span>: <Fragment set:html={renderInlineMarkdown(sa.description)} /></span>
+                  )}
+                </>
               ) : (
-                <code>{sa.name}</code>
-              )}
-              {sa.description && (
-                <span>: <Fragment set:html={renderInlineMarkdown(sa.description)} /></span>
+                sa.description && <Fragment set:html={renderInlineMarkdown(sa.description)} />
               )}
             </li>
           ))}
         </ul>
+      </div>
+    )
+  }
+
+  {
+    references && (
+      <div class="uplt-param-section">
+        <h4 class="uplt-param-heading">References</h4>
+        <div class="uplt-param-notes" set:html={renderBlockMarkdown(references)} />
       </div>
     )
   }

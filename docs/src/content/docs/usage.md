@@ -113,7 +113,7 @@ axs.format(external_shrink_factor=0.7)
 <span id="usage_features"></span>
 ## Additional features
 
-Outside of the features provided by the [`Figure`](/api/ultraplot.figure.Figure) and [`Axes`](/api/ultraplot.axes.Axes) subclasses, UltraPlot includes several useful classes and [constructor functions](/why#class-constructor-functions).
+Outside of the features provided by the [`Figure`](/api/ultraplot.figure.Figure) and [`Axes`](/api/ultraplot.axes.Axes) subclasses, UltraPlot includes several useful classes and [constructor functions](/why#why_constructor).
 
 * The [`Colormap`](/api/ultraplot.constructor.Colormap) and [`Cycle`](/api/ultraplot.constructor.Cycle) constructor functions can be used to [slice](/guides/colormaps#modifying-colormaps), and [merge](/guides/colormaps#merging-colormaps) existing colormaps and color cycles. It can also [make new colormaps](/guides/colormaps#making-colormaps) and [color cycles](/guides/cycles#making-color-cycles) from scratch.
 * The [`ContinuousColormap`](/api/ultraplot.colors.ContinuousColormap) and [`DiscreteColormap`](/api/ultraplot.colors.DiscreteColormap) subclasses replace the default matplotlib colormap classes and add several methods. The new [`PerceptualColormap`](/api/ultraplot.colors.PerceptualColormap) class is used to make colormaps with [perceptually uniform transitions](/guides/colormaps#perceptually-uniform-colormaps).

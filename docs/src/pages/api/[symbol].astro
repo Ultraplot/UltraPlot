@@ -121,13 +121,14 @@ const plainSummary = sym.summary
       notes={sym.notes}
       warnings={sym.warnings}
       see_also={sym.see_also}
+      references={sym.references}
       examples={sym.examples}
     />
   </section>
 
   <!-- Quick member index for classes -->
   {
-    (ownMethods.length > 0 || properties.length > 0) && (
+    (ownMethods.length > 0 || inheritedMethods.length > 0 || properties.length > 0) && (
       <section class="uplt-member-index" data-member-filter-root>
         <div class="uplt-member-filter-bar" data-pagefind-ignore>
           <input
@@ -220,6 +221,7 @@ const plainSummary = sym.summary
                       m.other_parameters?.length > 0 ||
                       m.returns?.length > 0 ||
                       m.notes ||
+                      m.references ||
                       m.examples) && (
                       <details class="uplt-member-details" data-member-details={m.name}>
                         <summary>
@@ -238,6 +240,7 @@ const plainSummary = sym.summary
                             notes={m.notes}
                             warnings={m.warnings}
                             see_also={m.see_also}
+                            references={m.references}
                             examples={m.examples}
                           />
                         </div>
@@ -277,7 +280,7 @@ const plainSummary = sym.summary
                   {m.summary && (
                     <p class="uplt-member-summary" set:html={renderInlineMarkdown(m.summary)} />
                   )}
-                  {(m.parameters?.length > 0 || m.other_parameters?.length > 0 || m.returns?.length > 0) && (
+                  {(m.parameters?.length > 0 || m.other_parameters?.length > 0 || m.returns?.length > 0 || m.references) && (
                     <details class="uplt-member-details" data-member-details={m.name}>
                       <summary>Parameters &amp; details</summary>
                       <div class="uplt-member-details-body">
@@ -291,6 +294,7 @@ const plainSummary = sym.summary
                           notes={m.notes}
                           warnings={m.warnings}
                           see_also={m.see_also}
+                          references={m.references}
                           examples={m.examples}
                         />
                       </div>

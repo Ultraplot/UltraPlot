@@ -11,7 +11,8 @@
     "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && npx pagefind --site dist",
     "build:all": "npm run generate && npm run build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
-    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check"
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "check:links": "python3 scripts/check_links.py --site-dir dist"
   },
   "dependencies": {
     "@astrojs/mdx": "^4.2.5",

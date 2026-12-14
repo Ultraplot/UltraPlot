@@ -32,7 +32,13 @@ from env_setup import (
     ensure_dirs,
     ensure_writable_config_env,
 )
-from rst_to_md import LinkContext, collect_rst_anchors, rst_to_markdown, slugify_heading
+from rst_to_md import (
+    LinkContext,
+    collect_rst_anchors,
+    extract_rst_ext_targets,
+    rst_to_markdown,
+    slugify_heading,
+)
 
 # Curated ordering and sidebar grouping matching docs/index.rst
 GUIDE_MANIFEST: list[dict[str, Any]] = [
@@ -471,6 +477,7 @@ def build_guides(
     ctx: LinkContext,
     *,
     force_execute: bool = False,
+    execute: bool = True,
     allow_ipynb_fallback: bool = True,
 ) -> list[dict[str, Any]]:
     """Build all 18 Jupytext guides into Astro MDX files and generated figure assets."""
@@ -497,6 +504,8 @@ def build_guides(
         if not force_execute and _restore_cached_outputs(slug, digest, cells, out_dir):
             mode = "cached"
             cached_hits += 1
+        elif not execute:
+            mode = "skipped"
         else:
             ok = _execute_guide_cells(slug, cells, out_dir)
             if ok:
@@ -525,9 +534,12 @@ def build_guides(
             else:
                 print(f"[guides] {slug}: execution errors occurred")
 
-        # Assemble MDX document (share heading hierarchy across cells so H2/H3 are consistent)
+        # Assemble MDX document (share heading hierarchy and external targets across cells)
         extracted_title: str | None = None
         heading_levels: dict[tuple[str, bool], int] = {}
+        ext_targets = extract_rst_ext_targets(
+            "\n\n".join(c.source for c in cells if c.kind == "rst")
+        )
         mdx_chunks: list[str] = []
         figure_count = 0
 
@@ -536,6 +548,7 @@ def build_guides(
                 md, title = rst_to_markdown(
                     cell.source,
                     ctx,
+                    ext_targets=ext_targets,
                     mdx_safe=True,
                     strip_title=(extracted_title is None),
                     heading_levels=heading_levels,

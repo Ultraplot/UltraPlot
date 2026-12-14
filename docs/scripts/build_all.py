@@ -40,6 +40,11 @@ def main() -> None:
         help="Force fresh Python execution of guides and gallery examples (bypass cache).",
     )
     parser.add_argument(
+        "--no-execute",
+        action="store_true",
+        help="Skip executing plotting code cells, gallery scripts, and figure generators (fast CI/link-check mode).",
+    )
+    parser.add_argument(
         "--fetch-releases",
         action="store_true",
         help="Fetch latest release notes live from GitHub API.",
@@ -58,23 +63,31 @@ def main() -> None:
     ensure_writable_config_env()
     ensure_dirs()
 
-    if not args.skip_api:
-        build_api()
-
     anchors = {}
     anchors.update(collect_prose_anchors())
     anchors.update(collect_guide_anchors())
+
+    if not args.skip_api:
+        _, api_anchors = build_api(ref_anchors=anchors)
+        anchors.update(api_anchors)
+    else:
+        api_anchors_path = GENERATED_DATA_DIR / "api_anchors.json"
+        if api_anchors_path.is_file():
+            import json
+
+            anchors.update(json.loads(api_anchors_path.read_text(encoding="utf-8")))
 
     ctx = LinkContext.from_runtime(
         symbol_index_path=GENERATED_DATA_DIR / "symbol_index.json",
         ref_anchors=anchors,
     )
 
+    execute_plots = not args.no_execute
     build_rc_settings(ctx)
-    build_plot_types()
+    build_plot_types(execute=execute_plots)
     build_cheatsheets()
     build_aliases()
-    build_why_comparisons(ctx)
+    build_why_comparisons(ctx, execute=execute_plots)
     build_whats_new(fetch_online=args.fetch_releases)
     build_prose_pages(ctx)
 
@@ -82,6 +95,7 @@ def main() -> None:
         build_guides(
             ctx,
             force_execute=args.execute,
+            execute=execute_plots,
             allow_ipynb_fallback=not args.no_fallback,
         )
 
@@ -89,6 +103,7 @@ def main() -> None:
         build_gallery(
             ctx,
             force_execute=args.execute,
+            execute=execute_plots,
             allow_legacy_fallback=not args.no_fallback,
         )
 

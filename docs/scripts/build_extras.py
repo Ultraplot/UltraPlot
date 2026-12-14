@@ -203,7 +203,7 @@ PROSE_MIGRATION_SPECS: list[dict[str, Any]] = [
 
 
 def collect_prose_anchors() -> dict[str, str]:
-    """Scan RST prose pages for ``.. _anchor:`` labels."""
+    """Scan prose Markdown pages, ``why_source.json``, and any legacy RST sources for anchors."""
     anchors: dict[str, str] = {
         "ug_config": "/configuration",
         "ug_rctable": "/configuration#rc-table",
@@ -214,16 +214,47 @@ def collect_prose_anchors() -> dict[str, str]:
         "ug_rcmatplotlib": "/configuration#matplotlib-settings",
         "font_table": "/configuration#relative-font-size-table",
         "why": "/why",
-        "why_less_typing": "/why#less-typing-more-plotting",
-        "why_constructor": "/why#class-constructor-functions",
-        "why_spacing": "/why#automatic-dimensions-and-spacing",
-        "why_redundant": "/why#working-with-multiple-subplots",
-        "why_colorbars_legends": "/why#outer-colorbars-and-legends",
-        "why_rc": "/why#smarter-default-settings",
+        "why_less_typing": "/why#why_less_typing",
+        "why_constructor": "/why#why_constructor",
+        "why_spacing": "/why#why_spacing",
+        "why_redundant": "/why#why_redundant",
+        "why_colorbars_legends": "/why#why_colorbars_legends",
+        "why_plotting": "/why#why_plotting",
+        "why_cartopy_basemap": "/why#why_cartopy_basemap",
+        "why_xarray_pandas": "/why#why_xarray_pandas",
+        "why_aesthetics": "/why#why_aesthetics",
+        "why_colormaps_cycles": "/why#why_colormaps_cycles",
+        "why_norm": "/why#why_norm",
+        "why_rc": "/why#why_rc",
+        "why_dotUltraPlot": "/why#why_dotUltraPlot",
         "plot_types": "/plot-types",
         "whats_new": "/whats-new",
         "api": "/api",
     }
+    # Scan migrated native Markdown pages for explicit `<span id="..."></span>` anchors
+    for md_path in sorted(CONTENT_DOCS_DIR.glob("*.md")):
+        slug = md_path.stem
+        if slug in ("configuration-intro", "configuration-rcfile"):
+            page_url = "/configuration"
+        else:
+            page_url = f"/{slug}"
+        md_text = md_path.read_text(encoding="utf-8")
+        for m in re.finditer(r'<span\s+id="([^"]+)"\s*></span>', md_text):
+            label = m.group(1).strip()
+            anchors[label] = f"{page_url}#{label}"
+            anchors[label.lower()] = f"{page_url}#{label}"
+
+    # Scan structured why_source.json section anchors
+    why_source = DATA_DIR / "why_source.json"
+    if why_source.is_file():
+        for sec in json.loads(why_source.read_text(encoding="utf-8")):
+            anc = sec.get("anchor", "").strip()
+            if not anc:
+                continue
+            target = "/why" if sec.get("title") == "__intro__" else f"/why#{anc}"
+            anchors[anc] = target
+            anchors[anc.lower()] = target
+
     for spec in PROSE_MIGRATION_SPECS:
         rst_path: Path = spec["rst_path"]
         if rst_path.is_file():
@@ -255,7 +286,12 @@ def build_rc_settings(ctx: LinkContext) -> dict[str, Any]:
     for key, (default_val, _validator, description) in rcsetup._rc_ultraplot_table.items():
         cat = key.split(".")[0] if "." in key else "general"
         categories[cat] = categories.get(cat, 0) + 1
-        desc_md = convert_inline_rst(description, ctx, mdx_safe=False)
+        cleaned_desc = re.sub(
+            r"\.\.\s+deprecated::\s*([0-9][^\s]*)\s*",
+            r"*Deprecated since version \1:* ",
+            description,
+        )
+        desc_md = convert_inline_rst(cleaned_desc, ctx, mdx_safe=False)
         anchor = "rc-" + re.sub(r"[^a-z0-9]+", "-", key.lower()).strip("-")
         entries.append(
             {
@@ -514,7 +550,7 @@ def _render_highdpi_transparent_icon(
         return False
 
 
-def build_plot_types() -> dict[str, Any]:
+def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
     """Build visual plot-type index directly from ``tools/cheatsheet/docs_index.py``."""
     ensure_writable_config_env()
     ensure_dirs()
@@ -545,7 +581,7 @@ def build_plot_types() -> dict[str, Any]:
         any((src / f"{stem}.svg").is_file() or (src / f"{stem}.png").is_file() for src in icon_sources)
         for stem in wanted_stems
     )
-    if not have_all:
+    if execute and not have_all:
         try:
             docs_index.ensure_icons()
         except Exception as exc:
@@ -567,7 +603,9 @@ def build_plot_types() -> dict[str, Any]:
 
         # Multi-MB map SVG (e.g. proj-robin): rasterize cleanly to 640x640 transparent PNG
         fn = f"{stem}.png"
-        if _render_highdpi_transparent_icon(orig_name, svg_cand, out_dir / fn, flood_only=flood_only):
+        if execute and _render_highdpi_transparent_icon(
+            orig_name, svg_cand, out_dir / fn, flood_only=flood_only
+        ):
             resolved_files[stem] = fn
             copied_png += 1
             continue
@@ -578,6 +616,14 @@ def build_plot_types() -> dict[str, Any]:
             _write_transparent_dark_icon(png_cand, out_dir / fn, flood_only=flood_only)
             resolved_files[stem] = fn
             copied_png += 1
+        elif not execute:
+            # Emit a minimal transparent placeholder SVG so link/asset checks stay green in --no-execute CI mode
+            placeholder_fn = f"{stem}.svg"
+            (out_dir / placeholder_fn).write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"></svg>\n',
+                encoding="utf-8",
+            )
+            resolved_files[stem] = placeholder_fn
 
     examples_map = docs_index.gallery_links()
     groups_out: list[dict[str, Any]] = []
@@ -591,7 +637,7 @@ def build_plot_types() -> dict[str, Any]:
         for name, _spec in entries:
             method = docs_index.method_for(name)
             stem = docs_index.slug(name)
-            icon_file = resolved_files.get(stem, f"{stem}.png")
+            icon_file = resolved_files.get(stem, "")
             shown = name.strip()
             keyword_arg = ""
             if "(" in shown and shown.endswith(")"):
@@ -606,7 +652,7 @@ def build_plot_types() -> dict[str, Any]:
                     "display": keyword_arg or (method if not plain else shown),
                     "method": method or "",
                     "is_variant": plain,
-                    "icon": f"/generated/plot_types/{icon_file}",
+                    "icon": f"/generated/plot_types/{icon_file}" if icon_file else "",
                     "api_url": api_url,
                     "gallery_url": gallery_url,
                 }
@@ -930,7 +976,7 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
                 plot_indent = 0
                 for cl in card_lines:
                     s = cl.strip()
-                    if s.startswith(":") and ":" in s[1:] and not in_plot:
+                    if re.match(r"^:[a-zA-Z0-9_-]+:(?:\s|$)", s) and not in_plot:
                         continue
                     if s in ("**Matplotlib**", "**UltraPlot**"):
                         continue
@@ -1057,7 +1103,9 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
     return ""
 
 
-def build_why_comparisons(ctx: LinkContext) -> dict[str, Any]:
+def build_why_comparisons(
+    ctx: LinkContext, *, execute: bool = True
+) -> dict[str, Any]:
     """Build structured Matplotlib vs UltraPlot comparisons for ``/why``."""
     ensure_writable_config_env()
     ensure_dirs()
@@ -1089,7 +1137,11 @@ def build_why_comparisons(ctx: LinkContext) -> dict[str, Any]:
             comp_out = {}
             for side in ("matplotlib", "ultraplot"):
                 card = sec["comparison"][side]
-                img_url = _render_why_plot(card["code"], card["plot_index"], out_dir)
+                img_url = (
+                    _render_why_plot(card["code"], card["plot_index"], out_dir)
+                    if execute
+                    else ""
+                )
                 cap_raw = (ext_defs + "\n\n" + card["caption_rst"]).strip() if card["caption_rst"] else ""
                 cap_md, _ = rst_to_markdown(cap_raw, ctx, mdx_safe=False) if cap_raw else ("", None)
                 comp_out[side] = {

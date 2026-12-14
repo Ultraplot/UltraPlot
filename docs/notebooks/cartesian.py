@@ -31,7 +31,7 @@
 # --------------
 #
 # Matplotlib `tick locators
-# <https://matplotlib.org/stable/gallery/ticks_and_spines/tick-locators.html>`__
+# <https://matplotlib.org/stable/gallery/ticks/tick-locators.html>`__
 # select sensible tick locations based on the axis data limits. In UltraPlot, you can
 # change the tick locator using the :func:`~ultraplot.axes.CartesianAxes.format` keyword
 # arguments `xlocator`, `ylocator`, `xminorlocator`, and `yminorlocator` (or their
@@ -106,7 +106,7 @@ uplt.rc.reset()
 # ---------------
 #
 # Matplotlib `tick formatters
-# <https://matplotlib.org/stable/gallery/ticks_and_spines/tick-formatters.html>`__
+# <https://matplotlib.org/stable/gallery/ticks/tick-formatters.html>`__
 # convert floating point numbers to nicely-formatted tick labels. In UltraPlot, you can
 # change the tick formatter using the :func:`~ultraplot.axes.CartesianAxes.format` keyword
 # arguments `xformatter` and `yformatter` (or their aliases, `xticklabels` and
@@ -331,7 +331,7 @@ uplt.rc.reset()
 # --------------
 #
 # The locations of `axis spines
-# <https://matplotlib.org/stable/gallery/ticks_and_spines/spines.html>`__,
+# <https://matplotlib.org/stable/gallery/spines/spines.html>`__,
 # tick marks, tick labels, and axis labels can be controlled with
 # :func:`ultraplot.axes.CartesianAxes.format` keyword arguments like `xspineloc`
 # (shorthand `xloc`), `xtickloc`, `xticklabelloc`, and `xlabelloc`. Valid

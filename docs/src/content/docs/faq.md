@@ -6,7 +6,7 @@ order: 240
 ---
 ## What makes this project different?
 
-There is already a great matplotlib wrapper called [seaborn](https://seaborn.pydata.org/). Also, [pandas](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.uplt.html) and [xarray](http://xarray.pydata.org/en/stable/plotting.html) both offer convenient matplotlib plotting commands. How does UltraPlot compare against these tools?
+There is already a great matplotlib wrapper called [seaborn](https://seaborn.pydata.org/). Also, [pandas](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.plot.html) and [xarray](http://xarray.pydata.org/en/stable/plotting.html) both offer convenient matplotlib plotting commands. How does UltraPlot compare against these tools?
 
 * UltraPlot, seaborn, pandas, and xarray all offer tools for generating rigid, simple, nice-looking plots from data stored in [`DataFrame`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html)s and [`DataArray`](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html)s (UltraPlot tries to apply labels from these objects, just like pandas and xarray).
 * UltraPlot is integrated with *cartopy* and *basemap*. You will find plotting geophysical data in UltraPlot to be much more concise than working with cartopy and basemap directly.

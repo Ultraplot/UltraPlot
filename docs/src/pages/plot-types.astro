@@ -71,7 +71,11 @@ const headings = plotTypes.groups.map((g) => ({
               data-search={`${item.name} ${item.method} ${group.title}`.toLowerCase()}
             >
               <a href={withBase(item.api_url)} class="uplt-pt-thumb" aria-label={`API documentation for ${item.name}`}>
-                <img src={withBase(item.icon)} alt={item.name} loading="lazy" />
+                {item.icon ? (
+                  <img src={withBase(item.icon)} alt={item.name} loading="lazy" />
+                ) : (
+                  <span class="uplt-pt-placeholder">{item.display}</span>
+                )}
               </a>
               <div class="uplt-pt-meta">
                 <a href={withBase(item.api_url)} class="uplt-pt-cmd">
