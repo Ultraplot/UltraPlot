@@ -250,7 +250,9 @@ def _parse_numpy_sections(doc: str) -> dict[str, str]:
         sections.setdefault(current, []).append(line)
         i += 1
 
-    return {k: "\n".join(v).strip() for k, v in sections.items() if "\n".join(v).strip()}
+    return {
+        k: "\n".join(v).strip() for k, v in sections.items() if "\n".join(v).strip()
+    }
 
 
 def _parse_param_list(
@@ -302,7 +304,11 @@ def _parse_param_list(
             if " : " in line:
                 left, right = line.split(" : ", 1)
                 # Reject prose lines whose left side contains RST roles or long sentences
-                if ":" not in left and len(left) <= 95 and re.match(r"^[\w*,.\s`'\"/-]+$", left.strip()):
+                if (
+                    ":" not in left
+                    and len(left) <= 95
+                    and re.match(r"^[\w*,.\s`'\"/-]+$", left.strip())
+                ):
                     is_param_header = True
                     name_part, type_part = left.strip(), right.strip()
             elif line.endswith(":") and ":" not in line[:-1] and len(line) <= 70:
@@ -310,7 +316,10 @@ def _parse_param_list(
                 if re.match(r"^[\w*,.\s`'\"/-]+$", left):
                     is_param_header = True
                     name_part, type_part = left, ""
-            elif re.match(r"^\*{0,2}[A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*\*{0,2}[A-Za-z_][A-Za-z0-9_]*)*$", line.strip()):
+            elif re.match(
+                r"^\*{0,2}[A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*\*{0,2}[A-Za-z_][A-Za-z0-9_]*)*$",
+                line.strip(),
+            ):
                 is_param_header = True
                 name_part, type_part = line.strip(), ""
 
@@ -511,14 +520,20 @@ def _object_kind(obj: Any) -> str:
     return "data"
 
 
-def _collect_class_members(cls: type, ctx: LinkContext) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _collect_class_members(
+    cls: type, ctx: LinkContext
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Collect public methods and properties/attributes defined on an UltraPlot class."""
     methods: list[dict[str, Any]] = []
     properties: list[dict[str, Any]] = []
 
     # Include members defined on this class and UltraPlot ancestor classes (exclude matplotlib builtins)
     seen: set[str] = set()
-    uplt_mro = [c for c in cls.__mro__ if (getattr(c, "__module__", "") or "").startswith("ultraplot")]
+    uplt_mro = [
+        c
+        for c in cls.__mro__
+        if (getattr(c, "__module__", "") or "").startswith("ultraplot")
+    ]
 
     for owner in uplt_mro:
         inherited = owner is not cls
@@ -534,13 +549,13 @@ def _collect_class_members(cls: type, ctx: LinkContext) -> tuple[list[dict[str, 
             underlying = (
                 raw_attr.fget
                 if is_prop
-                else raw_attr.__func__
-                if (is_static or is_classmethod)
-                else raw_attr
+                else raw_attr.__func__ if (is_static or is_classmethod) else raw_attr
             )
 
             if is_prop:
-                doc = _expand_docstring(raw_attr.__doc__ or getattr(underlying, "__doc__", None))
+                doc = _expand_docstring(
+                    raw_attr.__doc__ or getattr(underlying, "__doc__", None)
+                )
                 parsed = _parse_docstring_structured(doc, ctx)
                 src_url, src_label = _source_github_url(raw_attr)
                 properties.append(
@@ -562,7 +577,11 @@ def _collect_class_members(cls: type, ctx: LinkContext) -> tuple[list[dict[str, 
                         "name": name,
                         "signature": sig,
                         "full_signature": full_sig,
-                        "kind": "classmethod" if is_classmethod else "staticmethod" if is_static else "method",
+                        "kind": (
+                            "classmethod"
+                            if is_classmethod
+                            else "staticmethod" if is_static else "method"
+                        ),
                         "inherited_from": owner.__name__ if inherited else None,
                         "source_url": src_url,
                         "source_label": src_label,
@@ -622,12 +641,16 @@ def build_api(
             kind = _object_kind(obj)
             page_url = f"/api/{qualname}"
             symbol_index[qualname] = {"url": page_url, "label": name, "kind": kind}
-            symbol_index.setdefault(f"ultraplot.{name}", {"url": page_url, "label": name, "kind": kind})
+            symbol_index.setdefault(
+                f"ultraplot.{name}", {"url": page_url, "label": name, "kind": kind}
+            )
 
             # Collect embedded `.. _label:` anchors (e.g. proj_table, journal_table, units_table)
             raw_docs = [_expand_docstring(getattr(obj, "__doc__", None))]
             if inspect.isclass(obj) and "__init__" in obj.__dict__:
-                raw_docs.append(_expand_docstring(getattr(obj.__init__, "__doc__", None)))
+                raw_docs.append(
+                    _expand_docstring(getattr(obj.__init__, "__doc__", None))
+                )
             for d in raw_docs:
                 for k, v in _extract_docstring_anchors(d, page_url).items():
                     api_anchors.setdefault(k, v)
@@ -635,37 +658,59 @@ def build_api(
             # Also register class's actual defining module qualname if re-exported
             if inspect.isclass(obj):
                 orig = f"{obj.__module__}.{obj.__name__}"
-                symbol_index.setdefault(orig, {"url": page_url, "label": name, "kind": "class"})
-                for owner in [c for c in obj.__mro__ if (getattr(c, "__module__", "") or "").startswith("ultraplot")]:
+                symbol_index.setdefault(
+                    orig, {"url": page_url, "label": name, "kind": "class"}
+                )
+                for owner in [
+                    c
+                    for c in obj.__mro__
+                    if (getattr(c, "__module__", "") or "").startswith("ultraplot")
+                ]:
                     for m_name, raw_attr in owner.__dict__.items():
                         if m_name.startswith("_"):
                             continue
                         m_url = f"{page_url}#{m_name}"
                         symbol_index.setdefault(
                             f"{qualname}.{m_name}",
-                            {"url": m_url, "label": f"{name}.{m_name}", "kind": "member"},
+                            {
+                                "url": m_url,
+                                "label": f"{name}.{m_name}",
+                                "kind": "member",
+                            },
                         )
                         symbol_index.setdefault(
                             f"{owner.__module__}.{owner.__name__}.{m_name}",
-                            {"url": m_url, "label": f"{owner.__name__}.{m_name}", "kind": "member"},
+                            {
+                                "url": m_url,
+                                "label": f"{owner.__name__}.{m_name}",
+                                "kind": "member",
+                            },
                         )
                         symbol_index.setdefault(
                             f"ultraplot.{name}.{m_name}",
-                            {"url": m_url, "label": f"{name}.{m_name}", "kind": "member"},
+                            {
+                                "url": m_url,
+                                "label": f"{name}.{m_name}",
+                                "kind": "member",
+                            },
                         )
                         if owner is obj:
                             underlying = (
                                 raw_attr.fget
                                 if isinstance(raw_attr, property)
-                                else raw_attr.__func__
-                                if isinstance(raw_attr, (staticmethod, classmethod))
-                                else raw_attr
+                                else (
+                                    raw_attr.__func__
+                                    if isinstance(raw_attr, (staticmethod, classmethod))
+                                    else raw_attr
+                                )
                             )
                             m_doc = _expand_docstring(
                                 getattr(raw_attr, "__doc__", None)
                                 or getattr(underlying, "__doc__", None)
                             )
-                            for k, v in _extract_docstring_anchors(m_doc, page_url).items():
+                            for k, v in _extract_docstring_anchors(
+                                m_doc, page_url
+                            ).items():
                                 api_anchors.setdefault(k, v)
 
     # Write symbol index and API anchors immediately
@@ -690,13 +735,17 @@ def build_api(
     for group, mod, members in loaded_groups:
         mod_name = group["module"]
         mod_doc = _expand_docstring(getattr(mod, "__doc__", None))
-        mod_doc_md, _ = rst_to_markdown(mod_doc, ctx, mdx_safe=False) if mod_doc else ("", None)
+        mod_doc_md, _ = (
+            rst_to_markdown(mod_doc, ctx, mdx_safe=False) if mod_doc else ("", None)
+        )
 
         group_entries: list[dict[str, Any]] = []
         for name, obj in members:
             qualname = f"{mod_name}.{name}"
             kind = _object_kind(obj)
-            sig, full_sig = _format_signature(obj) if kind in ("class", "function") else ("", None)
+            sig, full_sig = (
+                _format_signature(obj) if kind in ("class", "function") else ("", None)
+            )
             src_url, src_label = _source_github_url(obj)
 
             # Combine class + __init__ docstrings like Sphinx autoclass_content = 'both'
@@ -710,7 +759,8 @@ def build_api(
                     {
                         "name": f"{b.__module__}.{b.__name__}",
                         "short": b.__name__,
-                        "url": ctx.resolve_py_symbol(f"{b.__module__}.{b.__name__}")[0] or "",
+                        "url": ctx.resolve_py_symbol(f"{b.__module__}.{b.__name__}")[0]
+                        or "",
                     }
                     for b in obj.__bases__
                     if b is not object
@@ -783,7 +833,9 @@ def build_api(
         json.dumps(api_index, indent=2),
         encoding="utf-8",
     )
-    print(f"[api] Generated {total_symbols} API symbol pages across {len(api_index_groups)} modules")
+    print(
+        f"[api] Generated {total_symbols} API symbol pages across {len(api_index_groups)} modules"
+    )
     return symbol_index, api_anchors
 
 

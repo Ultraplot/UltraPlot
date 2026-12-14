@@ -225,7 +225,9 @@ def parse_jupytext_percent(path: Path) -> list[NotebookCell]:
         else:
             body = "\n".join(cur_lines).strip()
             if body:
-                cells.append(NotebookCell(kind="code", source=body, code_index=code_idx))
+                cells.append(
+                    NotebookCell(kind="code", source=body, code_index=code_idx)
+                )
                 code_idx += 1
         cur_kind = None
         cur_lines = []
@@ -324,10 +326,18 @@ def _harvest_from_ipynb(slug: str, cells: list[NotebookCell], out_dir: Path) -> 
                 data = output.get("data", {})
                 if "image/svg+xml" in data:
                     svg_raw = "".join(data["image/svg+xml"])
-                    if len(svg_raw.encode("utf-8")) <= MAX_SVG_BYTES or "image/png" not in data:
+                    if (
+                        len(svg_raw.encode("utf-8")) <= MAX_SVG_BYTES
+                        or "image/png" not in data
+                    ):
                         fname = f"cell_{cell.code_index:02d}_{fig_num:02d}.svg"
                         (out_dir / fname).write_text(svg_raw, encoding="utf-8")
-                        figures.append({"src": f"/generated/guides/{slug}/{fname}", "format": "svg"})
+                        figures.append(
+                            {
+                                "src": f"/generated/guides/{slug}/{fname}",
+                                "format": "svg",
+                            }
+                        )
                         fig_num += 1
                         harvested_any = True
                         continue
@@ -335,7 +345,9 @@ def _harvest_from_ipynb(slug: str, cells: list[NotebookCell], out_dir: Path) -> 
                     b64 = "".join(data["image/png"]).strip()
                     fname = f"cell_{cell.code_index:02d}_{fig_num:02d}.png"
                     (out_dir / fname).write_bytes(base64.b64decode(b64))
-                    figures.append({"src": f"/generated/guides/{slug}/{fname}", "format": "png"})
+                    figures.append(
+                        {"src": f"/generated/guides/{slug}/{fname}", "format": "png"}
+                    )
                     fig_num += 1
                     harvested_any = True
                 elif "text/plain" in data:
@@ -373,7 +385,10 @@ def _execute_guide_cells(slug: str, cells: list[NotebookCell], out_dir: Path) ->
         buf = io.StringIO()
         try:
             with contextlib.redirect_stdout(buf):
-                exec(compile(cell.source, f"{slug}.py:cell_{cell.code_index}", "exec"), namespace)
+                exec(
+                    compile(cell.source, f"{slug}.py:cell_{cell.code_index}", "exec"),
+                    namespace,
+                )
         except Exception as exc:
             cell.error = f"{type(exc).__name__}: {exc}"
             all_ok = False
@@ -395,7 +410,9 @@ def _execute_guide_cells(slug: str, cells: list[NotebookCell], out_dir: Path) ->
             if num_axes <= 8 and num_artists <= 120:
                 svg_buf = io.BytesIO()
                 try:
-                    fig.savefig(svg_buf, format="svg", bbox_inches="tight", transparent=True)
+                    fig.savefig(
+                        svg_buf, format="svg", bbox_inches="tight", transparent=True
+                    )
                     svg_bytes = svg_buf.getvalue()
                 except Exception:
                     svg_bytes = b""
@@ -403,7 +420,9 @@ def _execute_guide_cells(slug: str, cells: list[NotebookCell], out_dir: Path) ->
             if svg_bytes and len(svg_bytes) <= MAX_SVG_BYTES:
                 fname = f"cell_{cell.code_index:02d}_{idx:02d}.svg"
                 (out_dir / fname).write_bytes(svg_bytes)
-                figures.append({"src": f"/generated/guides/{slug}/{fname}", "format": "svg"})
+                figures.append(
+                    {"src": f"/generated/guides/{slug}/{fname}", "format": "svg"}
+                )
             else:
                 fname = f"cell_{cell.code_index:02d}_{idx:02d}.png"
                 fig.savefig(
@@ -413,7 +432,9 @@ def _execute_guide_cells(slug: str, cells: list[NotebookCell], out_dir: Path) ->
                     bbox_inches="tight",
                     transparent=True,
                 )
-                figures.append({"src": f"/generated/guides/{slug}/{fname}", "format": "png"})
+                figures.append(
+                    {"src": f"/generated/guides/{slug}/{fname}", "format": "png"}
+                )
 
         plt.close("all")
         cell.outputs = figures
@@ -430,7 +451,9 @@ def _guide_content_hash(cells: list[NotebookCell]) -> str:
     return h.hexdigest()[:16]
 
 
-def _restore_cached_outputs(slug: str, digest: str, cells: list[NotebookCell], out_dir: Path) -> bool:
+def _restore_cached_outputs(
+    slug: str, digest: str, cells: list[NotebookCell], out_dir: Path
+) -> bool:
     cache_meta = CACHE_DIR / "guides" / slug / f"{digest}.json"
     cache_assets = CACHE_DIR / "guides" / slug / digest
     if not cache_meta.is_file():
@@ -449,7 +472,9 @@ def _restore_cached_outputs(slug: str, digest: str, cells: list[NotebookCell], o
     return True
 
 
-def _save_cached_outputs(slug: str, digest: str, cells: list[NotebookCell], out_dir: Path) -> None:
+def _save_cached_outputs(
+    slug: str, digest: str, cells: list[NotebookCell], out_dir: Path
+) -> None:
     cache_root = CACHE_DIR / "guides" / slug
     cache_assets = cache_root / digest
     cache_assets.mkdir(parents=True, exist_ok=True)
@@ -466,7 +491,9 @@ def _save_cached_outputs(slug: str, digest: str, cells: list[NotebookCell], out_
             src_file = out_dir / fname
             if src_file.is_file():
                 shutil.copy2(src_file, cache_assets / fname)
-    (cache_root / f"{digest}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    (cache_root / f"{digest}.json").write_text(
+        json.dumps(meta, indent=2), encoding="utf-8"
+    )
 
 
 def _yaml_escape(val: str) -> str:
@@ -575,7 +602,7 @@ def build_guides(
                         fig_fmt = fig["format"]
                         alt = f"Output figure {figure_count} for {extracted_title or entry['title']}"
                         mdx_chunks.append(
-                            f'<FigureOutput src={json.dumps(fig_src)} alt={json.dumps(alt)} format={json.dumps(fig_fmt)} />'
+                            f"<FigureOutput src={json.dumps(fig_src)} alt={json.dumps(alt)} format={json.dumps(fig_fmt)} />"
                         )
 
         final_title = extracted_title or entry["title"]

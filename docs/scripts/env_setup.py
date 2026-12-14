@@ -45,12 +45,20 @@ def ensure_writable_config_env() -> None:
         except OSError:
             return False
 
-    cur_mpl = Path(os.environ["MPLCONFIGDIR"]) if os.environ.get("MPLCONFIGDIR") else Path.home() / ".config" / "matplotlib"
+    cur_mpl = (
+        Path(os.environ["MPLCONFIGDIR"])
+        if os.environ.get("MPLCONFIGDIR")
+        else Path.home() / ".config" / "matplotlib"
+    )
     if not _is_writable_dir(cur_mpl):
         mpl_dir.mkdir(parents=True, exist_ok=True)
         os.environ["MPLCONFIGDIR"] = str(mpl_dir)
 
-    cur_xdg = Path(os.environ["XDG_CONFIG_HOME"]) if os.environ.get("XDG_CONFIG_HOME") else Path.home() / ".config"
+    cur_xdg = (
+        Path(os.environ["XDG_CONFIG_HOME"])
+        if os.environ.get("XDG_CONFIG_HOME")
+        else Path.home() / ".config"
+    )
     if not _is_writable_dir(cur_xdg):
         uplt_dir.mkdir(parents=True, exist_ok=True)
         os.environ["XDG_CONFIG_HOME"] = str(xdg_dir)

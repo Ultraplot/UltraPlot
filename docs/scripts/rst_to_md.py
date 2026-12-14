@@ -133,9 +133,7 @@ class LinkContext:
     def __post_init__(self) -> None:
         if not self.mpl_rc_keys_lower and self.mpl_rc_keys:
             self.mpl_rc_keys_lower = {k.lower(): k for k in self.mpl_rc_keys}
-        self._symbol_index_lower = {
-            k.lower(): v for k, v in self.symbol_index.items()
-        }
+        self._symbol_index_lower = {k.lower(): v for k, v in self.symbol_index.items()}
 
     @classmethod
     def from_runtime(
@@ -229,7 +227,10 @@ class LinkContext:
             return entry["url"], display
 
         # Try top-level alias `ultraplot.<name>`
-        if not qualname.startswith("ultraplot.") and f"ultraplot.{qualname}" in self.symbol_index:
+        if (
+            not qualname.startswith("ultraplot.")
+            and f"ultraplot.{qualname}" in self.symbol_index
+        ):
             entry = self.symbol_index[f"ultraplot.{qualname}"]
             return entry["url"], display
 
@@ -249,9 +250,9 @@ class LinkContext:
             # Handle moved/top-level symbols like `ultraplot.scale.Scale` -> `ultraplot.constructor.Scale`
             # or `ultraplot.axes.Axes.GeoAxes` -> `ultraplot.axes.GeoAxes`
             if leaf and not leaf.startswith("_") and leaf[0].isupper():
-                top_entry = self.symbol_index.get(f"ultraplot.{leaf}") or self._symbol_index_lower.get(
-                    f"ultraplot.{leaf}".lower()
-                )
+                top_entry = self.symbol_index.get(
+                    f"ultraplot.{leaf}"
+                ) or self._symbol_index_lower.get(f"ultraplot.{leaf}".lower())
                 if top_entry:
                     return top_entry["url"], display
 
@@ -275,15 +276,30 @@ class LinkContext:
                     display,
                 )
         elif root == "numpy":
-            return f"https://numpy.org/doc/stable/reference/generated/{qualname}.html", display
+            return (
+                f"https://numpy.org/doc/stable/reference/generated/{qualname}.html",
+                display,
+            )
         elif root == "pandas":
-            return f"https://pandas.pydata.org/pandas-docs/stable/reference/api/{qualname}.html", display
+            return (
+                f"https://pandas.pydata.org/pandas-docs/stable/reference/api/{qualname}.html",
+                display,
+            )
         elif root == "xarray":
-            return f"https://docs.xarray.dev/en/stable/generated/{qualname}.html", display
+            return (
+                f"https://docs.xarray.dev/en/stable/generated/{qualname}.html",
+                display,
+            )
         elif root == "cartopy":
-            return "https://scitools.org.uk/cartopy/docs/latest/reference/projections.html", display
+            return (
+                "https://scitools.org.uk/cartopy/docs/latest/reference/projections.html",
+                display,
+            )
         elif root == "scipy":
-            return f"https://docs.scipy.org/doc/scipy/reference/generated/{qualname}.html", display
+            return (
+                f"https://docs.scipy.org/doc/scipy/reference/generated/{qualname}.html",
+                display,
+            )
         elif root == "networkx":
             return "https://networkx.org/documentation/stable/reference/", display
         elif root == "python":
@@ -476,11 +492,15 @@ def convert_inline_rst(
             num = target.strip()
             kind = "pull" if role == "pr" else "issues"
             label = explicit_label or f"GH#{num}"
-            return _stash_role(f"[{label}](https://github.com/ultraplot/ultraplot/{kind}/{num})")
+            return _stash_role(
+                f"[{label}](https://github.com/ultraplot/ultraplot/{kind}/{num})"
+            )
         if role == "commit":
             sha = target.strip()
             label = explicit_label or f"@{sha[:7]}"
-            return _stash_role(f"[{label}](https://github.com/ultraplot/ultraplot/commit/{sha})")
+            return _stash_role(
+                f"[{label}](https://github.com/ultraplot/ultraplot/commit/{sha})"
+            )
         if role == "kbd":
             return _stash_role(f"<kbd>{html.escape(target)}</kbd>")
         if role == "mpltype":
@@ -545,7 +565,9 @@ def convert_inline_rst(
     text = re.sub(r"`([^`]+)`__?", _replace_named_ref, text, flags=re.DOTALL)
 
     # Footnote references `[1]_` -> `<sup>[1]</sup>`
-    text = re.sub(r"\[(\d+)\]_", lambda m: _stash_role(f"<sup>[{m.group(1)}]</sup>"), text)
+    text = re.sub(
+        r"\[(\d+)\]_", lambda m: _stash_role(f"<sup>[{m.group(1)}]</sup>"), text
+    )
 
     # Default role backticks (`symbol` without :role:) -> inline code or symbol link
     def _replace_default_role(m: re.Match[str]) -> str:
@@ -596,7 +618,9 @@ def _escape_mdx_inline(text: str) -> str:
     return text
 
 
-def _collect_indented_block(lines: list[str], start: int, base_indent: int) -> tuple[list[str], int]:
+def _collect_indented_block(
+    lines: list[str], start: int, base_indent: int
+) -> tuple[list[str], int]:
     """Collect lines indented more than base_indent (preserving internal blank lines)."""
     block: list[str] = []
     i = start
@@ -626,7 +650,12 @@ def _collect_indented_block(lines: list[str], start: int, base_indent: int) -> t
     return dedented, i
 
 
-def _parse_list_table(block_lines: list[str], ctx: LinkContext, ext_targets: dict[str, str], mdx_safe: bool) -> str:
+def _parse_list_table(
+    block_lines: list[str],
+    ctx: LinkContext,
+    ext_targets: dict[str, str],
+    mdx_safe: bool,
+) -> str:
     """Convert RST `.. list-table::` block to a GFM Markdown table."""
     header_rows = 0
     rows: list[list[str]] = []
@@ -677,7 +706,9 @@ def _parse_list_table(block_lines: list[str], ctx: LinkContext, ext_targets: dic
     ncols = max(len(r) for r in rows)
     norm_rows = [
         [
-            convert_inline_rst(cell, ctx, ext_targets, mdx_safe=mdx_safe).replace("|", "\\|")
+            convert_inline_rst(cell, ctx, ext_targets, mdx_safe=mdx_safe).replace(
+                "|", "\\|"
+            )
             for cell in (r + [""] * (ncols - len(r)))
         ]
         for r in rows
@@ -706,7 +737,11 @@ def _is_simple_table_border(line: str) -> bool:
 
 
 def _parse_simple_table(
-    lines: list[str], start: int, ctx: LinkContext, ext_targets: dict[str, str], mdx_safe: bool
+    lines: list[str],
+    start: int,
+    ctx: LinkContext,
+    ext_targets: dict[str, str],
+    mdx_safe: bool,
 ) -> tuple[str, int]:
     """Convert RST simple table (=== ===) to a GFM Markdown table."""
     border = lines[start]
@@ -753,7 +788,9 @@ def _parse_simple_table(
         i += 1
 
     def _fmt(val: str) -> str:
-        return convert_inline_rst(val, ctx, ext_targets, mdx_safe=mdx_safe).replace("|", "\\|")
+        return convert_inline_rst(val, ctx, ext_targets, mdx_safe=mdx_safe).replace(
+            "|", "\\|"
+        )
 
     out = [
         "| " + " | ".join(_fmt(c) for c in header_cells) + " |",
@@ -764,9 +801,7 @@ def _parse_simple_table(
     return "\n".join(out), i
 
 
-_EXT_TARGET_RE = re.compile(
-    r"^\.\.\s+_(?:`([^`]+)`|([^:]+)):\s+(https?://\S+)\s*$"
-)
+_EXT_TARGET_RE = re.compile(r"^\.\.\s+_(?:`([^`]+)`|([^:]+)):\s+(https?://\S+)\s*$")
 _INDENTED_EXT_TARGET_RE = re.compile(
     r"^\s*\.\.\s+_(?:`([^`]+)`|([^:]+)):\s+(https?://\S+)\s*$"
 )
@@ -844,7 +879,12 @@ def rst_to_markdown(
             block, next_i = _collect_indented_block(lines, i + 1, 0)
             fn_lines.extend(block)
             footnotes.append(
-                (fn_num, convert_inline_rst(" ".join(fn_lines), ctx, ext_targets, mdx_safe=mdx_safe))
+                (
+                    fn_num,
+                    convert_inline_rst(
+                        " ".join(fn_lines), ctx, ext_targets, mdx_safe=mdx_safe
+                    ),
+                )
             )
             i = next_i
             continue
@@ -868,7 +908,13 @@ def rst_to_markdown(
             arg = dir_m.group(3).strip()
             block, next_i = _collect_indented_block(lines, i + 1, base_indent)
 
-            if directive in ("notoc", "toctree", "automodule", "automodsumm", "rst-class"):
+            if directive in (
+                "notoc",
+                "toctree",
+                "automodule",
+                "automodsumm",
+                "rst-class",
+            ):
                 i = next_i
                 continue
 
@@ -894,14 +940,30 @@ def rst_to_markdown(
                 i = next_i
                 continue
 
-            if directive in ("note", "warning", "important", "tip", "hint", "caution", "admonition"):
+            if directive in (
+                "note",
+                "warning",
+                "important",
+                "tip",
+                "hint",
+                "caution",
+                "admonition",
+            ):
                 kind = "tip" if directive in ("admonition", "hint") else directive
-                title = arg if directive == "admonition" and arg else directive.capitalize()
+                title = (
+                    arg if directive == "admonition" and arg else directive.capitalize()
+                )
                 body_lines = []
                 for bl in block:
                     if bl.startswith(":class:"):
                         cls_val = bl.split(":", 2)[2].strip().lower()
-                        if cls_val in ("note", "warning", "important", "tip", "caution"):
+                        if cls_val in (
+                            "note",
+                            "warning",
+                            "important",
+                            "tip",
+                            "caution",
+                        ):
                             kind = cls_val
                         continue
                     body_lines.append(bl)
@@ -924,7 +986,9 @@ def rst_to_markdown(
             if directive in ("deprecated", "versionadded", "versionchanged"):
                 kind = "warning" if directive == "deprecated" else "note"
                 title_map = {
-                    "deprecated": f"Deprecated since version {arg}" if arg else "Deprecated",
+                    "deprecated": (
+                        f"Deprecated since version {arg}" if arg else "Deprecated"
+                    ),
                     "versionadded": f"New in version {arg}" if arg else "New",
                     "versionchanged": f"Changed in version {arg}" if arg else "Changed",
                 }
@@ -975,7 +1039,12 @@ def rst_to_markdown(
                 clean_src = arg.lstrip("/")
                 if clean_src.startswith("_static/"):
                     fname = clean_src.removeprefix("_static/")
-                    if (Path(__file__).resolve().parent.parent / "public" / "images" / fname).is_file():
+                    if (
+                        Path(__file__).resolve().parent.parent
+                        / "public"
+                        / "images"
+                        / fname
+                    ).is_file():
                         src = f"/images/{fname}"
                     else:
                         src = f"https://matplotlib.org/stable/{clean_src}"
@@ -1031,7 +1100,9 @@ def rst_to_markdown(
                 heading_levels[key] = len(heading_levels) + 1
             level = heading_levels[key]
             raw_title = lines[i + 1].strip()
-            title_md = convert_inline_rst(raw_title, ctx, ext_targets, mdx_safe=mdx_safe)
+            title_md = convert_inline_rst(
+                raw_title, ctx, ext_targets, mdx_safe=mdx_safe
+            )
             if extracted_title is None and level == 1:
                 extracted_title = raw_title
                 if strip_title:
@@ -1060,7 +1131,9 @@ def rst_to_markdown(
                 heading_levels[key] = len(heading_levels) + 1
             level = heading_levels[key]
             raw_title = stripped
-            title_md = convert_inline_rst(raw_title, ctx, ext_targets, mdx_safe=mdx_safe)
+            title_md = convert_inline_rst(
+                raw_title, ctx, ext_targets, mdx_safe=mdx_safe
+            )
             if extracted_title is None and level == 1:
                 extracted_title = raw_title
                 if strip_title:
@@ -1090,7 +1163,9 @@ def rst_to_markdown(
             if para_text.endswith(":"):
                 para_text = para_text[:-1] + ":"
             if para_text:
-                out.append(convert_inline_rst(para_text, ctx, ext_targets, mdx_safe=mdx_safe))
+                out.append(
+                    convert_inline_rst(para_text, ctx, ext_targets, mdx_safe=mdx_safe)
+                )
                 out.append("")
             block, next_i = _collect_indented_block(lines, i + 1, 0)
             if block:
@@ -1120,13 +1195,20 @@ def rst_to_markdown(
                     i += 1
                 else:
                     break
-            joined = list_lines[0] + (" " + " ".join(list_lines[1:]) if len(list_lines) > 1 else "")
+            joined = list_lines[0] + (
+                " " + " ".join(list_lines[1:]) if len(list_lines) > 1 else ""
+            )
             m_prefix = re.match(r"^(\s*(?:[-*+]|\d+\.)\s+)(.*)$", joined)
             if m_prefix:
                 prefix, body = m_prefix.group(1), m_prefix.group(2)
-                out.append(prefix + convert_inline_rst(body, ctx, ext_targets, mdx_safe=mdx_safe))
+                out.append(
+                    prefix
+                    + convert_inline_rst(body, ctx, ext_targets, mdx_safe=mdx_safe)
+                )
             else:
-                out.append(convert_inline_rst(joined, ctx, ext_targets, mdx_safe=mdx_safe))
+                out.append(
+                    convert_inline_rst(joined, ctx, ext_targets, mdx_safe=mdx_safe)
+                )
             continue
 
         # Regular paragraph: join wrapped lines until blank/heading/directive/list
@@ -1141,7 +1223,9 @@ def rst_to_markdown(
                 break
             if re.match(r"^(\s*)([-*+]|\d+\.|#\.)\s+", nxt):
                 break
-            if i + 1 < len(lines) and _is_heading_underline(lines[i + 1].strip(), len(ns)):
+            if i + 1 < len(lines) and _is_heading_underline(
+                lines[i + 1].strip(), len(ns)
+            ):
                 break
             if _is_heading_underline(ns, 3):
                 break
@@ -1160,7 +1244,9 @@ def rst_to_markdown(
                 out.append("")
             i = next_i
         else:
-            out.append(convert_inline_rst(joined_para, ctx, ext_targets, mdx_safe=mdx_safe))
+            out.append(
+                convert_inline_rst(joined_para, ctx, ext_targets, mdx_safe=mdx_safe)
+            )
 
     if footnotes:
         out.append("")

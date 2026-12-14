@@ -33,7 +33,9 @@ from rst_to_md import LinkContext
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate Astro documentation data for UltraPlot.")
+    parser = argparse.ArgumentParser(
+        description="Generate Astro documentation data for UltraPlot."
+    )
     parser.add_argument(
         "--execute",
         action="store_true",
@@ -54,9 +56,15 @@ def main() -> None:
         action="store_true",
         help="Disable harvesting legacy pre-executed notebook/gallery images on optional-dep failure.",
     )
-    parser.add_argument("--skip-api", action="store_true", help="Skip API introspection.")
-    parser.add_argument("--skip-guides", action="store_true", help="Skip notebook guides.")
-    parser.add_argument("--skip-gallery", action="store_true", help="Skip gallery examples.")
+    parser.add_argument(
+        "--skip-api", action="store_true", help="Skip API introspection."
+    )
+    parser.add_argument(
+        "--skip-guides", action="store_true", help="Skip notebook guides."
+    )
+    parser.add_argument(
+        "--skip-gallery", action="store_true", help="Skip gallery examples."
+    )
     args = parser.parse_args()
 
     t0 = time.perf_counter()

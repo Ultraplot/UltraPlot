@@ -107,7 +107,13 @@ def _extract_summary(desc_md: str) -> str:
     """Return concise plain-text first sentence/paragraph for gallery cards."""
     for para in desc_md.split("\n\n"):
         p = para.strip()
-        if not p or p.startswith("#") or p.startswith("<") or p.startswith("*") or p.startswith("-"):
+        if (
+            not p
+            or p.startswith("#")
+            or p.startswith("<")
+            or p.startswith("*")
+            or p.startswith("-")
+        ):
             continue
         plain = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", p)
         plain = re.sub(r"`([^`]+)`", r"\1", plain)
@@ -119,7 +125,9 @@ def _extract_summary(desc_md: str) -> str:
     return ""
 
 
-def _harvest_existing_gallery(category: str, stem: str, out_dir: Path) -> list[dict[str, str]]:
+def _harvest_existing_gallery(
+    category: str, stem: str, out_dir: Path
+) -> list[dict[str, str]]:
     """Fallback to pre-rendered or previously cached gallery figures when optional deps are absent."""
     legacy_dirs = [
         DOCS_DIR / "gallery" / category / "images",
@@ -142,7 +150,9 @@ def _harvest_existing_gallery(category: str, stem: str, out_dir: Path) -> list[d
                 if not d.is_dir():
                     continue
                 cached_figs = sorted(
-                    p for p in d.iterdir() if p.is_file() and p.suffix.lower() in {".svg", ".png"}
+                    p
+                    for p in d.iterdir()
+                    if p.is_file() and p.suffix.lower() in {".svg", ".png"}
                 )
                 if cached_figs:
                     found = cached_figs
@@ -166,7 +176,9 @@ def _harvest_existing_gallery(category: str, stem: str, out_dir: Path) -> list[d
     return figures
 
 
-def _execute_example(path: Path, category: str, stem: str, out_dir: Path) -> tuple[list[dict[str, str]], str | None]:
+def _execute_example(
+    path: Path, category: str, stem: str, out_dir: Path
+) -> tuple[list[dict[str, str]], str | None]:
     """Execute a gallery example script and capture rendered figures."""
     import matplotlib.pyplot as plt
     import ultraplot as uplt
@@ -271,7 +283,11 @@ def build_gallery(
                 continue
             stem = script_path.stem
             title, desc_rst, code = _extract_docstring_and_code(script_path)
-            desc_md, _ = rst_to_markdown(desc_rst, ctx, mdx_safe=False) if desc_rst else ("", None)
+            desc_md, _ = (
+                rst_to_markdown(desc_rst, ctx, mdx_safe=False)
+                if desc_rst
+                else ("", None)
+            )
             summary = _extract_summary(desc_md)
 
             digest = hashlib.sha256(
@@ -319,10 +335,18 @@ def build_gallery(
                         if src_f.is_file():
                             shutil.copy2(src_f, cache_assets / fname)
                     cache_meta.parent.mkdir(parents=True, exist_ok=True)
-                    cache_meta.write_text(json.dumps(figures, indent=2), encoding="utf-8")
+                    cache_meta.write_text(
+                        json.dumps(figures, indent=2), encoding="utf-8"
+                    )
 
             # Extract API methods referenced in code or docstring for badges
-            referenced_apis = sorted(set(re.findall(r"PlotAxes\.([a-z_]+)", script_path.read_text(encoding="utf-8"))))
+            referenced_apis = sorted(
+                set(
+                    re.findall(
+                        r"PlotAxes\.([a-z_]+)", script_path.read_text(encoding="utf-8")
+                    )
+                )
+            )
 
             item = {
                 "slug": stem,

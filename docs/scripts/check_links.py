@@ -253,7 +253,9 @@ def check_site(
                 if tag == "a":
                     report.broken_links.append((route, val, resolved_path))
                 else:
-                    report.broken_assets.append((route, f"<{tag} {attr}>", val, resolved_path))
+                    report.broken_assets.append(
+                        (route, f"<{tag} {attr}>", val, resolved_path)
+                    )
                 continue
 
             if tag == "a":
@@ -343,7 +345,9 @@ def format_report(report: LinkCheckReport, *, include_external: bool = False) ->
     if report.broken_assets:
         lines.append("\nBroken static assets:")
         for src, elem, raw, target in report.broken_assets:
-            lines.append(f"  - {src}: {elem} -> {raw} (resolved path {target!r} not found)")
+            lines.append(
+                f"  - {src}: {elem} -> {raw} (resolved path {target!r} not found)"
+            )
 
     if report.orphan_pages:
         lines.append("\nUnreachable orphan pages:")
@@ -456,7 +460,9 @@ def main(argv: list[str] | None = None) -> int:
     print(format_report(report, include_external=args.check_external))
     _write_github_summary(report, include_external=args.check_external)
 
-    if report.has_internal_errors or (args.check_external and report.has_external_errors):
+    if report.has_internal_errors or (
+        args.check_external and report.has_external_errors
+    ):
         return 1
     return 0
 

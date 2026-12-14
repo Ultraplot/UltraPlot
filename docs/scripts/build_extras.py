@@ -40,7 +40,12 @@ from env_setup import (
     ensure_dirs,
     ensure_writable_config_env,
 )
-from rst_to_md import LinkContext, collect_rst_anchors, convert_inline_rst, rst_to_markdown
+from rst_to_md import (
+    LinkContext,
+    collect_rst_anchors,
+    convert_inline_rst,
+    rst_to_markdown,
+)
 
 CHEATSHEET_PAGES: list[dict[str, str]] = [
     {
@@ -258,10 +263,16 @@ def collect_prose_anchors() -> dict[str, str]:
     for spec in PROSE_MIGRATION_SPECS:
         rst_path: Path = spec["rst_path"]
         if rst_path.is_file():
-            anchors.update(collect_rst_anchors(rst_path.read_text(encoding="utf-8"), f"/{spec['slug']}"))
+            anchors.update(
+                collect_rst_anchors(
+                    rst_path.read_text(encoding="utf-8"), f"/{spec['slug']}"
+                )
+            )
     cfg_rst = DOCS_DIR / "configuration.rst"
     if cfg_rst.is_file():
-        anchors.update(collect_rst_anchors(cfg_rst.read_text(encoding="utf-8"), "/configuration"))
+        anchors.update(
+            collect_rst_anchors(cfg_rst.read_text(encoding="utf-8"), "/configuration")
+        )
     why_rst = DOCS_DIR / "why.rst"
     if why_rst.is_file():
         anchors.update(collect_rst_anchors(why_rst.read_text(encoding="utf-8"), "/why"))
@@ -283,7 +294,11 @@ def build_rc_settings(ctx: LinkContext) -> dict[str, Any]:
     entries: list[dict[str, Any]] = []
     categories: dict[str, int] = {}
 
-    for key, (default_val, _validator, description) in rcsetup._rc_ultraplot_table.items():
+    for key, (
+        default_val,
+        _validator,
+        description,
+    ) in rcsetup._rc_ultraplot_table.items():
         cat = key.split(".")[0] if "." in key else "general"
         categories[cat] = categories.get(cat, 0) + 1
         cleaned_desc = re.sub(
@@ -349,7 +364,9 @@ def _write_transparent_dark_icon(
     if arr.max() > 1.0:
         arr /= 255.0
     if arr.shape[-1] == 3:
-        arr = np.concatenate([arr, np.ones((*arr.shape[:2], 1), dtype=np.float32)], axis=-1)
+        arr = np.concatenate(
+            [arr, np.ones((*arr.shape[:2], 1), dtype=np.float32)], axis=-1
+        )
 
     h, w, _ = arr.shape
     rgb = arr[..., :3].copy()
@@ -375,7 +392,12 @@ def _write_transparent_dark_icon(
         cy, cx = q.popleft()
         for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
             ny, nx = cy + dy, cx + dx
-            if 0 <= ny < h and 0 <= nx < w and not bg_mask[ny, nx] and is_near_white[ny, nx]:
+            if (
+                0 <= ny < h
+                and 0 <= nx < w
+                and not bg_mask[ny, nx]
+                and is_near_white[ny, nx]
+            ):
                 bg_mask[ny, nx] = True
                 q.append((ny, nx))
 
@@ -479,8 +501,12 @@ def _write_transparent_dark_svg(src_svg: Path, dest: Path) -> None:
     )
     # For 2D density histograms (hist2d, hexbin), make zero-count white bins transparent
     if src_svg.stem in {"hist2d", "hexbin"}:
-        svg = re.sub(r"fill:\s*#fff(?:fff|efc|df8|cf5)\b", "fill: none", svg, flags=re.I)
-        svg = re.sub(r"stroke:\s*#fff(?:fff|efc|df8|cf5)\b", "stroke: none", svg, flags=re.I)
+        svg = re.sub(
+            r"fill:\s*#fff(?:fff|efc|df8|cf5)\b", "fill: none", svg, flags=re.I
+        )
+        svg = re.sub(
+            r"stroke:\s*#fff(?:fff|efc|df8|cf5)\b", "stroke: none", svg, flags=re.I
+        )
 
     # Lift dark neutral ink and dark-steel icon stroke for dark mineral-slate surfaces
     dark_svg = re.sub(r"#[0-9a-fA-F]{6}\b", _map_svg_hex_for_dark, svg)
@@ -507,7 +533,16 @@ def _render_highdpi_transparent_icon(
                 _write_transparent_dark_svg(svg_cand, tmp_dark_svg)
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(
-                    ["rsvg-convert", "-w", "640", "-h", "640", "-o", str(dest), str(tmp_dark_svg)],
+                    [
+                        "rsvg-convert",
+                        "-w",
+                        "640",
+                        "-h",
+                        "640",
+                        "-o",
+                        str(dest),
+                        str(tmp_dark_svg),
+                    ],
                     check=True,
                 )
                 return True
@@ -578,7 +613,10 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
 
     wanted_stems = {docs_index.slug(name): name for name in docs_index.ICONS}
     have_all = all(
-        any((src / f"{stem}.svg").is_file() or (src / f"{stem}.png").is_file() for src in icon_sources)
+        any(
+            (src / f"{stem}.svg").is_file() or (src / f"{stem}.png").is_file()
+            for src in icon_sources
+        )
         for stem in wanted_stems
     )
     if execute and not have_all:
@@ -593,7 +631,14 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
 
     for stem, orig_name in sorted(wanted_stems.items()):
         flood_only = stem.startswith(FILLED_ICON_PREFIXES)
-        svg_cand = next((src / f"{stem}.svg" for src in icon_sources if (src / f"{stem}.svg").is_file()), None)
+        svg_cand = next(
+            (
+                src / f"{stem}.svg"
+                for src in icon_sources
+                if (src / f"{stem}.svg").is_file()
+            ),
+            None,
+        )
         if svg_cand is not None and svg_cand.stat().st_size <= MAX_ICON_SVG_BYTES:
             fn = f"{stem}.svg"
             _write_transparent_dark_svg(svg_cand, out_dir / fn)
@@ -611,7 +656,9 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
             continue
 
         # Fallback to existing PNG source
-        png_cand = next((src / fn for src in icon_sources if (src / fn).is_file()), None)
+        png_cand = next(
+            (src / fn for src in icon_sources if (src / fn).is_file()), None
+        )
         if png_cand is not None:
             _write_transparent_dark_icon(png_cand, out_dir / fn, flood_only=flood_only)
             resolved_files[stem] = fn
@@ -630,7 +677,11 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
     total_entries = 0
 
     for group_id, heading, blurb in docs_index.GROUPS:
-        entries = [(name, spec) for name, spec in docs_index.ICONS.items() if spec[4] == group_id]
+        entries = [
+            (name, spec)
+            for name, spec in docs_index.ICONS.items()
+            if spec[4] == group_id
+        ]
         if not entries:
             continue
         cards: list[dict[str, Any]] = []
@@ -644,7 +695,11 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
                 keyword_arg = shown[shown.index("(") + 1 : -1]
             plain = "(" in name or method is None or method != name.strip()
 
-            api_url = f"/api/ultraplot.axes.PlotAxes#{method}" if method else "/guides/projections"
+            api_url = (
+                f"/api/ultraplot.axes.PlotAxes#{method}"
+                if method
+                else "/guides/projections"
+            )
             gallery_url = examples_map.get(name, "")
             cards.append(
                 {
@@ -786,7 +841,9 @@ def build_cheatsheets() -> dict[str, Any]:
         json.dumps(payload, indent=2),
         encoding="utf-8",
     )
-    print(f"[cheatsheets] Built {len(pages_out)} fast {ext.upper()} cheat sheets (preview + full + thumb)")
+    print(
+        f"[cheatsheets] Built {len(pages_out)} fast {ext.upper()} cheat sheets (preview + full + thumb)"
+    )
     return payload
 
 
@@ -794,9 +851,21 @@ def _parse_aliases_rst(path: Path) -> list[dict[str, Any]]:
     """Parse the 3 compatibility alias tables from ``docs/aliases.rst``."""
     text = path.read_text(encoding="utf-8")
     sections_meta = [
-        ("function-keyword-aliases", "Function keyword aliases", "These mappings apply only in the listed call context."),
-        ("artist-property-aliases", "Artist property aliases", "Matplotlib artist styling shorthands accepted across plotting methods."),
-        ("dotless-rc-aliases", "Dotless rc aliases", "Shorthand configuration keywords equivalent to dotted rc settings."),
+        (
+            "function-keyword-aliases",
+            "Function keyword aliases",
+            "These mappings apply only in the listed call context.",
+        ),
+        (
+            "artist-property-aliases",
+            "Artist property aliases",
+            "Matplotlib artist styling shorthands accepted across plotting methods.",
+        ),
+        (
+            "dotless-rc-aliases",
+            "Dotless rc aliases",
+            "Shorthand configuration keywords equivalent to dotted rc settings.",
+        ),
     ]
 
     lines = text.splitlines()
@@ -806,7 +875,11 @@ def _parse_aliases_rst(path: Path) -> list[dict[str, Any]]:
     while i < len(lines):
         line = lines[i].strip()
         for idx, (_sid, heading, _desc) in enumerate(sections_meta):
-            if line == heading and i + 1 < len(lines) and set(lines[i + 1].strip()) == {"-"}:
+            if (
+                line == heading
+                and i + 1 < len(lines)
+                and set(lines[i + 1].strip()) == {"-"}
+            ):
                 current_idx = idx
                 results.append(
                     {
@@ -824,10 +897,14 @@ def _parse_aliases_rst(path: Path) -> list[dict[str, Any]]:
                 spans = [(m.start(), m.end()) for m in re.finditer(r"=+", lines[i])]
                 i += 1
                 # Skip header row and second border
-                while i < len(lines) and not re.match(r"^={3,}\s+={3,}\s+={3,}$", lines[i].strip()):
+                while i < len(lines) and not re.match(
+                    r"^={3,}\s+={3,}\s+={3,}$", lines[i].strip()
+                ):
                     i += 1
                 i += 1
-                while i < len(lines) and not re.match(r"^={3,}\s+={3,}\s+={3,}$", lines[i].strip()):
+                while i < len(lines) and not re.match(
+                    r"^={3,}\s+={3,}\s+={3,}$", lines[i].strip()
+                ):
                     row_line = lines[i]
                     if row_line.strip():
                         c0 = row_line[spans[0][0] : spans[0][1]].strip()
@@ -856,7 +933,11 @@ def build_aliases() -> dict[str, Any]:
         parsed = _parse_aliases_rst(legacy_rst)
         source_json.write_text(json.dumps(parsed, indent=2), encoding="utf-8")
 
-    sections = json.loads(source_json.read_text(encoding="utf-8")) if source_json.is_file() else []
+    sections = (
+        json.loads(source_json.read_text(encoding="utf-8"))
+        if source_json.is_file()
+        else []
+    )
     total_rows = 0
     for sec in sections:
         for row in sec["rows"]:
@@ -864,9 +945,13 @@ def build_aliases() -> dict[str, Any]:
             if target:
                 if "#" in target:
                     base, frag = target.split("#", 1)
-                    row["api_url"] = f"{base}?highlight={urllib.parse.quote(row['canonical'])}#{frag}"
+                    row["api_url"] = (
+                        f"{base}?highlight={urllib.parse.quote(row['canonical'])}#{frag}"
+                    )
                 else:
-                    row["api_url"] = f"{target}?highlight={urllib.parse.quote(row['canonical'])}"
+                    row["api_url"] = (
+                        f"{target}?highlight={urllib.parse.quote(row['canonical'])}"
+                    )
             else:
                 row["api_url"] = ""
             total_rows += 1
@@ -880,7 +965,9 @@ def build_aliases() -> dict[str, Any]:
         json.dumps(payload, indent=2),
         encoding="utf-8",
     )
-    print(f"[aliases] Built {total_rows} compatibility alias mappings across {len(sections)} tables")
+    print(
+        f"[aliases] Built {total_rows} compatibility alias mappings across {len(sections)} tables"
+    )
     return payload
 
 
@@ -890,7 +977,9 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
     lines = text.splitlines()
 
     # Collect external link definitions at top
-    ext_defs = "\n".join(ln for ln in lines if re.match(r"^\.\.\s+_[^:]+:\s+https?://", ln))
+    ext_defs = "\n".join(
+        ln for ln in lines if re.match(r"^\.\.\s+_[^:]+:\s+https?://", ln)
+    )
 
     # Split by top-level `===` headings (skipping the first title `Why UltraPlot?`)
     sections: list[dict[str, Any]] = []
@@ -928,9 +1017,17 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
             and len(lines[i + 1].strip()) >= 5
         ):
             if cur_title is not None:
-                sections.append({"title": cur_title, "anchor": cur_anchor, "raw": "\n".join(cur_lines)})
+                sections.append(
+                    {
+                        "title": cur_title,
+                        "anchor": cur_anchor,
+                        "raw": "\n".join(cur_lines),
+                    }
+                )
             cur_title = line.strip()
-            cur_anchor = pending_anchor or re.sub(r"[^a-z0-9]+", "-", cur_title.lower()).strip("-")
+            cur_anchor = pending_anchor or re.sub(
+                r"[^a-z0-9]+", "-", cur_title.lower()
+            ).strip("-")
             pending_anchor = ""
             cur_lines = []
             i += 2
@@ -939,7 +1036,9 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
         i += 1
 
     if cur_title is not None:
-        sections.append({"title": cur_title, "anchor": cur_anchor, "raw": "\n".join(cur_lines)})
+        sections.append(
+            {"title": cur_title, "anchor": cur_anchor, "raw": "\n".join(cur_lines)}
+        )
 
     plot_counter = 0
     structured: list[dict[str, Any]] = []
@@ -1002,8 +1101,12 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
 
                 # Dedent plot code
                 non_empty = [ln for ln in plot_code_lines if ln.strip()]
-                min_ind = min((len(ln) - len(ln.lstrip(" ")) for ln in non_empty), default=0)
-                code = "\n".join(ln[min_ind:] if len(ln) >= min_ind else "" for ln in plot_code_lines).strip()
+                min_ind = min(
+                    (len(ln) - len(ln.lstrip(" ")) for ln in non_empty), default=0
+                )
+                code = "\n".join(
+                    ln[min_ind:] if len(ln) >= min_ind else "" for ln in plot_code_lines
+                ).strip()
                 caption = " ".join(ln.strip() for ln in caption_lines).strip()
 
                 plot_counter += 1
@@ -1076,7 +1179,13 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
                 return f"/generated/why/{fname}"
             else:
                 fname = f"why_{plot_index:02d}.png"
-                fig.savefig(out_dir / fname, format="png", dpi=180, bbox_inches="tight", transparent=True)
+                fig.savefig(
+                    out_dir / fname,
+                    format="png",
+                    dpi=180,
+                    bbox_inches="tight",
+                    transparent=True,
+                )
                 shutil.copy2(out_dir / fname, cached_png)
                 plt.close("all")
                 return f"/generated/why/{fname}"
@@ -1103,9 +1212,7 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
     return ""
 
 
-def build_why_comparisons(
-    ctx: LinkContext, *, execute: bool = True
-) -> dict[str, Any]:
+def build_why_comparisons(ctx: LinkContext, *, execute: bool = True) -> dict[str, Any]:
     """Build structured Matplotlib vs UltraPlot comparisons for ``/why``."""
     ensure_writable_config_env()
     ensure_dirs()
@@ -1116,17 +1223,31 @@ def build_why_comparisons(
         parsed = _parse_why_rst(legacy_rst)
         source_json.write_text(json.dumps(parsed, indent=2), encoding="utf-8")
 
-    raw_sections = json.loads(source_json.read_text(encoding="utf-8")) if source_json.is_file() else []
+    raw_sections = (
+        json.loads(source_json.read_text(encoding="utf-8"))
+        if source_json.is_file()
+        else []
+    )
     out_dir = GENERATED_PUBLIC_DIR / "why"
     sections_out: list[dict[str, Any]] = []
     intro_md = ""
 
     for sec in raw_sections:
         ext_defs = sec.get("ext_defs", "")
-        before_raw = (ext_defs + "\n\n" + sec["before_rst"]).strip() if sec["before_rst"] else ""
-        after_raw = (ext_defs + "\n\n" + sec["after_rst"]).strip() if sec["after_rst"] else ""
-        before_md, _ = rst_to_markdown(before_raw, ctx, mdx_safe=False) if before_raw else ("", None)
-        after_md, _ = rst_to_markdown(after_raw, ctx, mdx_safe=False) if after_raw else ("", None)
+        before_raw = (
+            (ext_defs + "\n\n" + sec["before_rst"]).strip() if sec["before_rst"] else ""
+        )
+        after_raw = (
+            (ext_defs + "\n\n" + sec["after_rst"]).strip() if sec["after_rst"] else ""
+        )
+        before_md, _ = (
+            rst_to_markdown(before_raw, ctx, mdx_safe=False)
+            if before_raw
+            else ("", None)
+        )
+        after_md, _ = (
+            rst_to_markdown(after_raw, ctx, mdx_safe=False) if after_raw else ("", None)
+        )
 
         if sec["title"] == "__intro__":
             intro_md = before_md.strip()
@@ -1142,8 +1263,16 @@ def build_why_comparisons(
                     if execute
                     else ""
                 )
-                cap_raw = (ext_defs + "\n\n" + card["caption_rst"]).strip() if card["caption_rst"] else ""
-                cap_md, _ = rst_to_markdown(cap_raw, ctx, mdx_safe=False) if cap_raw else ("", None)
+                cap_raw = (
+                    (ext_defs + "\n\n" + card["caption_rst"]).strip()
+                    if card["caption_rst"]
+                    else ""
+                )
+                cap_md, _ = (
+                    rst_to_markdown(cap_raw, ctx, mdx_safe=False)
+                    if cap_raw
+                    else ("", None)
+                )
                 comp_out[side] = {
                     "label": card["label"],
                     "code": card["code"],
@@ -1204,7 +1333,9 @@ def _parse_whats_new_rst(path: Path) -> list[dict[str, Any]]:
                     i += 1
                     continue
                 if in_raw:
-                    html_lines.append(lines[i][3:] if lines[i].startswith("   ") else lines[i])
+                    html_lines.append(
+                        lines[i][3:] if lines[i].startswith("   ") else lines[i]
+                    )
                 i += 1
             body_html = "\n".join(html_lines).strip()
             releases.append(
@@ -1354,7 +1485,9 @@ def build_prose_pages(ctx: LinkContext) -> None:
             continue
 
         raw = rst_path.read_text(encoding="utf-8")
-        body_md, extracted_title = rst_to_markdown(raw, ctx, mdx_safe=False, strip_title=True)
+        body_md, extracted_title = rst_to_markdown(
+            raw, ctx, mdx_safe=False, strip_title=True
+        )
         title = extracted_title or spec["title"]
 
         # Update contributing.rst docs build snippet to reflect Astro workflow
@@ -1408,7 +1541,11 @@ def build_prose_pages(ctx: LinkContext) -> None:
                     rc_parts[1],
                 )
         intro_md, _ = rst_to_markdown(intro_rst, ctx, mdx_safe=False, strip_title=True)
-        tail_md, _ = rst_to_markdown(tail_rst, ctx, mdx_safe=False) if tail_rst.strip() else ("", None)
+        tail_md, _ = (
+            rst_to_markdown(tail_rst, ctx, mdx_safe=False)
+            if tail_rst.strip()
+            else ("", None)
+        )
         frontmatter = "\n".join(
             [
                 "---",
