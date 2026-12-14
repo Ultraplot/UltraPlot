@@ -117,14 +117,16 @@ To install a development version of UltraPlot, you can use
 or clone the repository and run ``pip install -e .``
 inside the ``ultraplot`` folder.
 
-MCP server
-==========
+Code Mode MCP server
+====================
 
-UltraPlot includes a Model Context Protocol (MCP) server that lets AI assistants
-search documentation and examples, inspect the live Python API, and read source
-code and release notes.
+UltraPlot includes a Code Mode Model Context Protocol (MCP) server exposing two
+composable tools — ``search`` and ``execute`` — so AI assistants can discover
+documentation, live Python APIs, ``rc`` settings, keyword aliases, colormaps,
+and projections, or execute and validate UltraPlot plotting snippets inside an
+isolated Python sandbox.
 
-See the `MCP installation guide <https://ultraplot.readthedocs.io/en/latest/mcp.html>`__
+See the `MCP Code Mode guide <https://ultraplot.readthedocs.io/en/latest/mcp.html>`__
 for installation instructions, client configuration, and documentation setup.
 
 Citing UltraPlot
