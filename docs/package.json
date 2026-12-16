@@ -8,7 +8,7 @@
     "generate": "python3 scripts/build_all.py",
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "start": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && npx pagefind --site dist",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && npx pagefind --site dist && python3 scripts/build_redirects.py --site-dir dist",
     "build:all": "npm run generate && npm run build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",

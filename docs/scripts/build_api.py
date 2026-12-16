@@ -538,7 +538,7 @@ def _collect_class_members(
     for owner in uplt_mro:
         inherited = owner is not cls
         for name, raw_attr in owner.__dict__.items():
-            if name.startswith("_") or name in seen:
+            if (name.startswith("_") and name != "__call__") or name in seen:
                 continue
             seen.add(name)
 
@@ -589,6 +589,18 @@ def _collect_class_members(
                     }
                 )
 
+            elif isinstance(raw_attr, (str, int, float, list, tuple, dict)):
+                # Public class attributes had their own Sphinx targets. Render
+                # their values as text, without evaluating arbitrary descriptors.
+                properties.append(
+                    {
+                        "name": name,
+                        "inherited_from": owner.__name__ if inherited else None,
+                        "summary": "",
+                        "value": repr(raw_attr),
+                    }
+                )
+
     # Sort own members first alphabetically, then inherited members alphabetically
     methods.sort(key=lambda m: (m["inherited_from"] is not None, m["name"].lower()))
     properties.sort(key=lambda p: (p["inherited_from"] is not None, p["name"].lower()))
@@ -620,8 +632,12 @@ def build_api(
     ensure_dirs()
 
     # Pass 1: build complete symbol_index and docstring anchors so cross-links resolve during Pass 2
+    import ultraplot as uplt
+
     symbol_index: dict[str, dict[str, Any]] = {}
     api_anchors: dict[str, str] = {}
+    class_public_qualnames: dict[type, str] = {}
+    aliases: dict[str, list[str]] = {}
     loaded_groups: list[tuple[dict[str, Any], Any, list[tuple[str, Any]]]] = []
 
     for group in API_GROUPS:
@@ -655,19 +671,26 @@ def build_api(
                 for k, v in _extract_docstring_anchors(d, page_url).items():
                     api_anchors.setdefault(k, v)
 
-            # Also register class's actual defining module qualname if re-exported
+            # Keep old paths for symbols exposed under more than one module.
+            aliases[qualname] = []
+            module_name = getattr(obj, "__module__", "") or ""
+            if kind in ("class", "function") and module_name.startswith("ultraplot."):
+                original = f"{module_name}.{obj.__name__}"
+                symbol_index.setdefault(original, symbol_index[qualname])
+                if original != qualname:
+                    aliases[qualname].append(original)
+            if getattr(uplt, name, None) is obj and f"ultraplot.{name}" != qualname:
+                aliases[qualname].append(f"ultraplot.{name}")
+
             if inspect.isclass(obj):
-                orig = f"{obj.__module__}.{obj.__name__}"
-                symbol_index.setdefault(
-                    orig, {"url": page_url, "label": name, "kind": "class"}
-                )
+                class_public_qualnames.setdefault(obj, qualname)
                 for owner in [
                     c
                     for c in obj.__mro__
                     if (getattr(c, "__module__", "") or "").startswith("ultraplot")
                 ]:
                     for m_name, raw_attr in owner.__dict__.items():
-                        if m_name.startswith("_"):
+                        if m_name.startswith("_") and m_name != "__call__":
                             continue
                         m_url = f"{page_url}#{m_name}"
                         symbol_index.setdefault(
@@ -774,6 +797,17 @@ def build_api(
 
             parsed = _parse_docstring_structured(combined_doc, ctx)
 
+            # Qualified method fragments may name a public superclass.
+            prefixes = {qualname, name, *aliases[qualname]}
+            if kind == "class":
+                for owner in obj.__mro__:
+                    if (
+                        owner in class_public_qualnames
+                        and not owner.__name__.startswith("_")
+                    ):
+                        prefix = class_public_qualnames[owner]
+                        prefixes.update((prefix, owner.__name__, *aliases[prefix]))
+
             symbol_payload = {
                 "qualname": qualname,
                 "name": name,
@@ -788,6 +822,8 @@ def build_api(
                 "bases": bases,
                 "methods": methods,
                 "properties": properties,
+                "legacy_qualnames": aliases[qualname],
+                "member_prefixes": sorted(prefixes),
                 "repr": repr(obj)[:180] if kind == "data" else None,
                 **parsed,
             }
@@ -821,8 +857,6 @@ def build_api(
                 "entries": group_entries,
             }
         )
-
-    import ultraplot as uplt
 
     api_index = {
         "version": getattr(uplt, "__version__", "dev"),

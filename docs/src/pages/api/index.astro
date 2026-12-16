@@ -67,7 +67,7 @@ const headings = apiIndex.groups.map((g) => ({
     apiIndex.groups.map((group) => (
       <section class="uplt-api-group" data-api-group={group.id}>
         <div class="uplt-api-group-head">
-          <h2 id={group.id}>{group.title}</h2>
+          <h2 id={group.id} data-api-module={group.module}>{group.title}</h2>
           <code class="uplt-api-mod">{group.module}</code>
         </div>
         <p class="uplt-api-group-desc">{group.description}</p>

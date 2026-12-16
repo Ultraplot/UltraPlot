@@ -178,6 +178,9 @@ class LinkContext:
             clean = clean.rsplit(".", 1)[0]
         if clean in DOC_ROUTES:
             return DOC_ROUTES[clean]
+        if clean.startswith("users/explain/"):
+            # Inherited Matplotlib docs, including RcParams in 3.11.
+            return f"https://matplotlib.org/stable/{clean}.html"
         if clean == "07_sankey":
             return "/gallery/plot_types/07_sankey"
         if clean.startswith("gallery/"):

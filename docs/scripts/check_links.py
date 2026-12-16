@@ -51,9 +51,16 @@ class _PageParser(HTMLParser):
         self.links: list[tuple[str, str, str]] = []  # (tag, attr, raw_value)
         self.text_chunks: list[str] = []
         self._skip_text_depth = 0
+        self.is_legacy_redirect = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         adict = {k: v for k, v in attrs if v is not None}
+        if (
+            tag == "meta"
+            and adict.get("name", "").lower() == "ultraplot-legacy-redirect"
+            and adict.get("content", "").lower() == "true"
+        ):
+            self.is_legacy_redirect = True
         if adict.get("id"):
             self.ids.add(adict["id"])
         if tag == "a" and adict.get("name"):
@@ -261,6 +268,17 @@ def check_site(
             if tag == "a":
                 report.total_internal_links += 1
                 if target_file in pages:
+                    if (
+                        parser.is_legacy_redirect
+                        and pages[target_file].is_legacy_redirect
+                    ):
+                        report.broken_links.append(
+                            (
+                                route,
+                                val,
+                                f"redirect loop/chain -> {_file_to_route(target_file, site_dir)}",
+                            )
+                        )
                     adjacency[html_path].add(target_file)
                     if fragment and fragment not in pages[target_file].ids:
                         report.broken_anchors.append(
@@ -286,6 +304,8 @@ def check_site(
 
         for html_path in html_files:
             if html_path not in visited:
+                if pages[html_path].is_legacy_redirect:
+                    continue
                 route = _file_to_route(html_path, site_dir)
                 if route not in allowed_orphans:
                     report.orphan_pages.append(route)

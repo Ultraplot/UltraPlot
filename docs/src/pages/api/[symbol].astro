@@ -58,7 +58,12 @@ const plainSummary = sym.summary
   </div>
 
   <!-- Signature Banner -->
-  <div class="uplt-sig-banner" id={sym.qualname}>
+  <div
+    class="uplt-sig-banner"
+    id={sym.qualname}
+    data-legacy-qualnames={sym.legacy_qualnames.join(" ")}
+    data-member-prefixes={sym.member_prefixes.join(" ")}
+  >
     <div class="uplt-sig-top">
       <div class="uplt-sig-badges">
         <span class:list={["uplt-sig-kind", `is-${sym.kind}`]}>{sym.kind}</span>
@@ -155,7 +160,7 @@ const plainSummary = sym.summary
                 >
                   <div class="uplt-member-head">
                     <div class="uplt-member-title">
-                      <span class="uplt-member-badge">property</span>
+                      <span class="uplt-member-badge">{prop.value === undefined ? "property" : "attribute"}</span>
                       <a href={`#${prop.name}`} class="uplt-member-anchor">
                         <code>{sym.name}.{prop.name}</code>
                       </a>
@@ -169,6 +174,7 @@ const plainSummary = sym.summary
                       </a>
                     )}
                   </div>
+                  {prop.value !== undefined && <code>{prop.value}</code>}
                   {prop.description && (
                     <div class="uplt-member-body" set:html={renderBlockMarkdown(prop.description)} />
                   )}
@@ -330,16 +336,48 @@ const plainSummary = sym.summary
       });
     }
 
-    // 2. Auto-open details when navigating to #method or ?highlight=param (e.g. from Alias Explorer!)
+    // Sphinx used fully qualified member anchors. Resolve them on the actual
+    // API page so .html redirects and direct links behave identically.
+    function resolveLegacyHash(hash) {
+      if (!hash || document.getElementById(hash)) return hash;
+      const banner = document.querySelector("[data-member-prefixes]");
+      if (!banner) return hash;
+      const aliases = banner.dataset.legacyQualnames.split(" ");
+      if (aliases.includes(hash) || hash === banner.id.split(".").pop()) return banner.id;
+
+      const dot = hash.lastIndexOf(".");
+      if (dot > 0 && banner.dataset.memberPrefixes.split(" ").includes(hash.slice(0, dot))) {
+        const member = document.getElementById(hash.slice(dot + 1));
+        if (member?.hasAttribute("data-member-item")) return member.id;
+      }
+      const section = {
+        "attributes-summary": "properties",
+        "attributes-documentation": "properties",
+        "methods-summary": "methods",
+        "methods-documentation": "methods",
+      }[hash];
+      if (typeof section === "string" && document.getElementById(section)) return section;
+      return hash;
+    }
+
     function openTargetFromUrl() {
-      const hash = window.location.hash.replace(/^#/, "");
+      let rawHash = window.location.hash.slice(1);
+      try { rawHash = decodeURIComponent(rawHash); } catch { /* malformed escape */ }
+      const hash = resolveLegacyHash(rawHash);
       const params = new URLSearchParams(window.location.search);
       const highlight = (params.get("highlight") || "").trim().toLowerCase();
+
+      if (hash !== rawHash) {
+        window.history.replaceState(window.history.state, "", "#" + encodeURIComponent(hash));
+      }
 
       if (hash) {
         const target = document.getElementById(hash);
         const det = target?.querySelector("details");
         if (det) det.open = true;
+        if (target && hash !== rawHash) {
+          target.scrollIntoView();
+        }
       }
 
       if (highlight) {
