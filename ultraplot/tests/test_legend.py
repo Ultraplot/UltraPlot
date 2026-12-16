@@ -1828,3 +1828,87 @@ def test_legend_best_axis_fallback_empty_iterable_ref():
 
     leg = fig.legend(ref=proxy, loc="upper left", rows=1)
     assert leg is not None
+
+
+@pytest.mark.parametrize("setting,expected", [(None, 1.8), (0, 0), ("2pt", 2)])
+def test_legend_linewidth_inheritance(setting, expected):
+    with uplt.rc.context(
+        {"axes.linewidth": 1.8, "patch.linewidth": 4.0, "legend.linewidth": setting}
+    ):
+        fig, ax = uplt.subplots()
+        (line,) = ax.plot([0, 1], label="line")
+        rect = ax.add_patch(mpatches.Rectangle((0, 0), 0.1, 0.1))
+        assert ax.legend().legendPatch.get_linewidth() == pytest.approx(expected)
+        assert ax.legend(loc="b").legendPatch.get_linewidth() == pytest.approx(expected)
+        assert line.get_linewidth() == pytest.approx(uplt.rc["lines.linewidth"])
+        assert rect.get_linewidth() == pytest.approx(4)
+        assert ax.spines["left"].get_linewidth() == pytest.approx(1.8)
+        uplt.close(fig)
+
+
+def test_legend_frame_and_handle_widths():
+    with uplt.rc.context(legendlinewidth=2.6):
+        fig, ax = uplt.subplots()
+        ax.plot([0, 1], label="line")
+        for loc, options, frame_width, handle_width in (
+            ("ul", dict(edgewidth=None, lw=4.5), 2.6, 4.5),
+            ("ur", dict(ew=1.2, linewidth=5), 1.2, 5),
+            ("ll", dict(edgewidth="3pt", lw=1.2), 3, 1.2),
+            ("lr", dict(edgewidth=0, lw=1), 0, 1),
+        ):
+            legend = ax.legend(loc=loc, **options)
+            assert legend.legendPatch.get_linewidth() == pytest.approx(frame_width)
+            assert legend.legend_handles[0].get_linewidth() == pytest.approx(
+                handle_width
+            )
+        uplt.close(fig)
+
+
+def test_legend_linewidth_contexts_and_rc_file(tmp_path):
+    rc_file = tmp_path / "legend.rc"
+    rc_file.write_text("legend.linewidth: 2.5pt\n")
+    with uplt.rc.context(file=str(rc_file)):
+        assert uplt.rc["legendlinewidth"] == pytest.approx(2.5)
+        with uplt.rc.context({"legend.linewidth": None, "meta.width": 2.2}):
+            frame, _ = UAxes._parse_frame("legend")
+            assert frame["linewidth"] == pytest.approx(2.2)
+        assert uplt.rc["legend.linewidth"] == pytest.approx(2.5)
+    assert uplt.rc["legend.linewidth"] is None
+
+
+def test_legend_linewidth_figure_centered_and_semantic_legends():
+    with uplt.rc.context({"legend.linewidth": 2.75}):
+        fig, axs = uplt.subplots(ncols=2)
+        handles = [axs[i % 2].plot([0, i], label=str(i))[0] for i in range(3)]
+        panel = fig.legend(handles, list("abc"), loc="r")
+        assert panel.legendPatch.get_linewidth() == pytest.approx(2.75)
+        override = fig.legend(ax=axs[0], loc="b", ew=0.9)
+        assert override.legendPatch.get_linewidth() == pytest.approx(0.9)
+        semantic = axs[1].catlegend(["x", "y"], loc="ur")
+        assert semantic.legendPatch.get_linewidth() == pytest.approx(2.75)
+
+        # Centered rows share one frame drawn separately from the legend handles.
+        for parent, loc in ((axs[0], "t"), (fig, "b")):
+            rows = parent.legend(
+                handles, list("abc"), loc=loc, ncols=2, center=True, frameon=True
+            )
+            axes = rows[0].axes
+            frames = [
+                p
+                for p in (*axes.artists, *axes.patches)
+                if isinstance(p, mpatches.FancyBboxPatch)
+            ]
+            assert frames[-1].get_linewidth() == pytest.approx(2.75)
+        uplt.close(fig)
+
+
+def test_inset_colorbar_frame_ignores_legend_linewidth():
+    with uplt.rc.context({"axes.linewidth": 0.9, "legend.linewidth": 3.5}):
+        fig, ax = uplt.subplots()
+        mesh = ax.pcolormesh(np.arange(4).reshape(2, 2))
+        default = ax.colorbar(mesh, loc="ul")
+        custom = ax.colorbar(mesh, loc="lr", ew=1.6, lw=2.2)
+        assert default.ax._inset_colorbar_frame.get_linewidth() == pytest.approx(0.9)
+        assert custom.ax._inset_colorbar_frame.get_linewidth() == pytest.approx(1.6)
+        assert custom.outline.get_linewidth() == pytest.approx(2.2)
+        uplt.close(fig)
