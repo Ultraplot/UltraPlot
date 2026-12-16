@@ -196,6 +196,9 @@ def subplot(**kwargs) -> tuple[Figure, paxes.Axes]:
     kwsub.update(_pop_params(kwargs, SubplotManager.parse_proj))
     for sig in paxes.Axes._format_signatures.values():
         kwsub.update(_pop_params(kwargs, sig))
+    for key in ("ternary_sum", "corners", "rotation"):
+        if key in kwargs:
+            kwsub[key] = kwargs.pop(key)
     kwargs["aspect"] = kwsub.pop("aspect", None)  # keyword conflict
     fig = figure(rc_kw=rc_kw, **kwargs)
     ax = fig.add_subplot(rc_kw=rc_kw, **kwsub)
@@ -246,6 +249,9 @@ def subplots(*args, **kwargs) -> tuple[Figure, pgridspec.SubplotGrid]:
     for sig in paxes.Axes._format_signatures.values():
         kwsubs.update(_pop_params(kwargs, sig))
     for key in ("subplot_kw", "gridspec_kw"):  # deprecated args
+        if key in kwargs:
+            kwsubs[key] = kwargs.pop(key)
+    for key in ("ternary_sum", "corners", "rotation"):
         if key in kwargs:
             kwsubs[key] = kwargs.pop(key)
     kwargs["aspect"] = kwsubs.pop("aspect", None)  # keyword conflict

@@ -565,6 +565,31 @@
         "canonical": "fill"
       },
       {
+        "context": "plot.boxplot",
+        "accepted": "m",
+        "canonical": "marker"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "markers",
+        "canonical": "marker"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "s",
+        "canonical": "markersize"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "ms",
+        "canonical": "markersize"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "markersizes",
+        "canonical": "markersize"
+      },
+      {
         "context": "plot.violinplot",
         "accepted": "showmeans",
         "canonical": "means"
@@ -3755,6 +3780,91 @@
       },
       {
         "context": "rc (dotless)",
+        "accepted": "raincloudbox",
+        "canonical": "raincloud.box"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxfill",
+        "canonical": "raincloud.box.fill"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxshowfliers",
+        "canonical": "raincloud.box.showfliers"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxwidth",
+        "canonical": "raincloud.box.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxzorder",
+        "canonical": "raincloud.box.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloud",
+        "canonical": "raincloud.cloud"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloudalpha",
+        "canonical": "raincloud.cloud.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloudwidth",
+        "canonical": "raincloud.cloud.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudjitter",
+        "canonical": "raincloud.jitter"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudoffset",
+        "canonical": "raincloud.offset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudorientation",
+        "canonical": "raincloud.orientation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrain",
+        "canonical": "raincloud.rain"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainalpha",
+        "canonical": "raincloud.rain.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainlinewidth",
+        "canonical": "raincloud.rain.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainmarkersize",
+        "canonical": "raincloud.rain.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudseed",
+        "canonical": "raincloud.seed"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudside",
+        "canonical": "raincloud.side"
+      },
+      {
+        "context": "rc (dotless)",
         "accepted": "ribbonflowalpha",
         "canonical": "ribbon.flow.alpha"
       },
@@ -4397,6 +4507,86 @@
         "context": "rc (dotless)",
         "accepted": "toplabelweight",
         "canonical": "toplabel.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroup_labels",
+        "canonical": "treemap.group_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroup_pad",
+        "canonical": "treemap.group_pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroupalpha",
+        "canonical": "treemap.group.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroupedgecolor",
+        "canonical": "treemap.group.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouplinewidth",
+        "canonical": "treemap.group.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextcolor",
+        "canonical": "treemap.group.text.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextsize",
+        "canonical": "treemap.group.text.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextweight",
+        "canonical": "treemap.group.text.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappad",
+        "canonical": "treemap.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappatchedgecolor",
+        "canonical": "treemap.patch.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappatchlinewidth",
+        "canonical": "treemap.patch.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaprect",
+        "canonical": "treemap.rect"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapshow_values",
+        "canonical": "treemap.show_values"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaptextcolor",
+        "canonical": "treemap.text.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaptextsize",
+        "canonical": "treemap.text.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapvalue_format",
+        "canonical": "treemap.value_format"
       },
       {
         "context": "rc (dotless)",

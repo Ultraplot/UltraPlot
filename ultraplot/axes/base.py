@@ -1617,20 +1617,33 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         handler_map_full = handler_map_full.copy()
         handler_map_full.update(handler_map or {})
         # Prefer synthetic tagging to exclude helper artists; see _ultraplot_synthetic flag on artists.
+        seen = set()
         for ax in axs:
-            for attr in ("lines", "patches", "collections", "containers"):
-                for handle in getattr(ax, attr, []):  # guard against API changes
-                    label = handle.get_label()
-                    handler = plegend.Legend.get_legend_handler(
-                        handler_map_full, handle
-                    )  # noqa: E501
-                    if (
-                        handler
-                        and label
-                        and label[0] != "_"
-                        and not getattr(handle, "_ultraplot_synthetic", False)
-                    ):
-                        handles.append(handle)
+            targets = [ax]
+            get_external = getattr(ax, "get_external_axes", None)
+            if callable(get_external):
+                ext = get_external()
+                if ext is not None and ext is not ax:
+                    targets.append(ext)
+            for target in targets:
+                for attr in ("lines", "patches", "collections", "containers"):
+                    for handle in getattr(
+                        target, attr, []
+                    ):  # guard against API changes
+                        if id(handle) in seen:
+                            continue
+                        label = handle.get_label()
+                        handler = plegend.Legend.get_legend_handler(
+                            handler_map_full, handle
+                        )  # noqa: E501
+                        if (
+                            handler
+                            and label
+                            and label[0] != "_"
+                            and not getattr(handle, "_ultraplot_synthetic", False)
+                        ):
+                            seen.add(id(handle))
+                            handles.append(handle)
         return handles
 
     def _get_share_axes(self, sx, panels=False):

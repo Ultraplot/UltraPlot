@@ -117,7 +117,7 @@ def _update_label(text, props=None, **kwargs):
     # labels because always want to keep them aligned.
     # NOTE: For some reason using pad / 10 results in perfect alignment for
     # med-large labels. Tried scaling to be font size relative but never works.
-    pad = text.axes._title_pad / 10  # default pad
+    pad = getattr(text.axes, "_title_pad", rc["title.pad"]) / 10  # default pad
     bbox = props.pop("bbox", None)
     bboxcolor = props.pop("bboxcolor", "w")
     bboxstyle = props.pop("bboxstyle", "round")

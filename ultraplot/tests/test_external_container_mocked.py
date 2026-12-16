@@ -2036,3 +2036,82 @@ def test_container_with_lifecycle_testing():
     # Should handle complete lifecycle without crashing
     assert ax.get_title() == "After Clear"
     assert ax.has_external_child()
+    assert ax.has_external_axes()
+
+
+def test_container_legend_and_text_delegation_mocked():
+    """Verify legend handle discovery and text/grid/tick delegation on external axes."""
+    import matplotlib.lines as mlines
+    import matplotlib.text as mtext
+
+    class RichMockExternalAxes(MockExternalAxes):
+        def __init__(self, fig, *args, **kwargs):
+            super().__init__(fig, *args, **kwargs)
+            self.lines = []
+            self.patches = []
+            self.collections = []
+            self.containers = []
+            self.texts = []
+            self.transData = fig.transFigure
+            self.transAxes = fig.transFigure
+            self.grid_calls = []
+            self.tick_calls = []
+            self.facecolor_calls = []
+
+        def plot(self, x, y, **kwargs):
+            line = mlines.Line2D(x, y, **kwargs)
+            self.lines.append(line)
+            self.stale = True
+            return [line]
+
+        def get_legend_handles_labels(self):
+            hs = [
+                h
+                for h in self.lines
+                if h.get_label() and not h.get_label().startswith("_")
+            ]
+            return hs, [h.get_label() for h in hs]
+
+        def text(self, *args, **kwargs):
+            t = mtext.Text(0, 0, text=str(args[-1]))
+            t.axes = self
+            self.texts.append(t)
+            return t
+
+        def grid(self, visible=None, which="major", axis="both", **kwargs):
+            self.grid_calls.append((visible, which, axis, kwargs))
+
+        def tick_params(self, axis="both", **kwargs):
+            self.tick_calls.append((axis, kwargs))
+
+        def set_facecolor(self, color):
+            self.facecolor_calls.append(color)
+
+    fig = uplt.figure()
+    ax = ExternalAxesContainer(
+        fig, 1, 1, 1, external_axes_class=RichMockExternalAxes, external_axes_kwargs={}
+    )
+    ext = ax.get_external_axes()
+
+    ax.plot([0, 1], [0, 1], label="Series A")
+    ax.plot([0, 1], [1, 0], label="Series B")
+
+    handles, labels = ax.get_legend_handles_labels()
+    assert labels == ["Series A", "Series B"]
+    assert len(handles) == 2
+
+    leg = ax.legend()
+    assert [t.get_text() for t in leg.get_texts()] == ["Series A", "Series B"]
+
+    txt = ax.text(0.3, 0.3, 0.7, "A")
+    assert txt.get_text() == "A"
+    assert txt in ext.texts
+
+    ax.grid(True, axis="both")
+    assert ext.grid_calls[-1][:3] == (True, "major", "both")
+
+    ax.tick_params(axis="both", direction="in")
+    assert ext.tick_calls[-1] == ("both", {"direction": "in"})
+
+    ax.set_facecolor("lightgray")
+    assert ext.facecolor_calls[-1] == "lightgray"
