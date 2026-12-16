@@ -166,7 +166,7 @@ axs.format(
 # .. important::
 #
 #    * If the `data aspect ratio
-#      <https://matplotlib.org/stable/examples/pylab_examples/equal_aspect_ratio.html>`__
+#      <https://matplotlib.org/stable/gallery/subplots_axes_and_figures/axis_equal_demo.html>`__
 #      of the reference subplot is fixed (either due to calling
 #      :func:`~matplotlib.axes.Axes.set_aspect` or filling the subplot with a
 #      :ref:`geographic projection <ug_geo>`, :func:`~ultraplot.axes.PlotAxes.imshow`
@@ -242,7 +242,7 @@ uplt.rc.reset()
 #
 # UltraPlot automatically adjusts the spacing between subplots
 # by default to accomadate labels using its own `"tight layout" algorithm
-# <https://matplotlib.org/stable/tutorials/intermediate/tight_layout_guide.html>`__.
+# <https://matplotlib.org/stable/users/explain/axes/tight_layout_guide.html>`__.
 # In contrast to matplotlib's algorithm, UltraPlot's algorithm can :ref:`change the
 # figure size <ug_autosize>` and permits variable spacing between each subplot
 # row and column (see :class:`ultraplot.gridspec.GridSpec` for details).

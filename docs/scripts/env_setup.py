@@ -22,7 +22,11 @@ GENERATED_PUBLIC_DIR = PUBLIC_DIR / "generated"
 CACHE_DIR = DOCS_DIR / ".cache" / "docs-build"
 
 GITHUB_REPO = "ultraplot/ultraplot"
-GITHUB_BLOB_BASE = f"https://github.com/{GITHUB_REPO}/blob/main"
+# PRs can move the source files before the new paths exist on main.
+GITHUB_REVISION = (
+    os.getenv("READTHEDOCS_GIT_COMMIT_HASH") or os.getenv("GITHUB_SHA") or "main"
+)
+GITHUB_BLOB_BASE = f"https://github.com/{GITHUB_REPO}/blob/{GITHUB_REVISION}"
 
 
 def ensure_writable_config_env() -> None:

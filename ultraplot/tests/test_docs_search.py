@@ -209,3 +209,62 @@ def test_check_links_passes_on_clean_site(tmp_path):
     report = check_links.check_site(tmp_path)
     assert not report.has_internal_errors
     assert report.orphan_pages == []
+
+
+def test_external_roles_resolve_to_the_right_reference_page():
+    ctx = _import_rst_to_md().LinkContext()
+    base = "https://matplotlib.org/stable/api/"
+    for name, suffix in {
+        "ticker.ScalarFormatter": "ticker_api.html#matplotlib.ticker.ScalarFormatter",
+        "transforms.Bbox": "transformations.html#matplotlib.transforms.Bbox",
+        "projections.PolarAxes": "projections/polar.html#matplotlib.projections.polar.PolarAxes",
+        "axes.Axes.plot": "_as_gen/matplotlib.axes.Axes.plot.html",
+        "axis.Axis.get_tick_space": "_as_gen/matplotlib.axis.Axis.get_tick_space.html",
+        "colors.Colormap.set_under": "_as_gen/matplotlib.colors.Colormap.html#matplotlib.colors.Colormap.set_under",
+    }.items():
+        url, label = ctx.resolve_py_symbol("~matplotlib." + name)
+        assert url == base + suffix
+        assert label == name.split(".")[-1]
+    assert ctx.resolve_py_symbol("numpy.pi")[0].endswith("constants.html#numpy.pi")
+    for package in ("xarray", "pandas"):
+        assert ctx.resolve_py_symbol(package)[0].endswith("/stable/")
+
+
+def test_note_after_see_also_does_not_make_sentence_links():
+    ctx = _import_rst_to_md().LinkContext()
+    import build_api
+
+    doc = """Summary.
+
+See Also
+--------
+matplotlib.ticker.Formatter
+
+Note
+----
+`matplotlib.ticker.ScalarFormatter` determines the number of digits.
+"""
+    parsed = build_api._parse_docstring_structured(doc, ctx)
+    assert len(parsed["see_also"]) == 1
+    assert "determines the number of digits" in parsed["notes"]
+    assert "ticker_api.html#matplotlib.ticker.ScalarFormatter" in parsed["notes"]
+
+
+def test_external_checks_share_one_request_for_source_line_links(tmp_path, monkeypatch):
+    _import_rst_to_md()
+    import check_links
+
+    url = "https://example.org/source.py"
+    (tmp_path / "index.html").write_text(
+        f'<a href="{url}#L10">A</a><a href="{url}#L20">B</a>', encoding="utf-8"
+    )
+    calls = []
+
+    def fail(url, timeout):
+        calls.append(url)
+        return False, "HTTP 404"
+
+    monkeypatch.setattr(check_links, "_check_single_external_url", fail)
+    report = check_links.check_site(tmp_path, check_external=True)
+    assert calls == [url]
+    assert report.broken_external == [(url, "HTTP 404", ["/"])]

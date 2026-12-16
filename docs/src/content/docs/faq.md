@@ -20,7 +20,7 @@ In a nutshell, UltraPlot is intended to *unify the convenience of seaborn, panda
 
 Since UltraPlot is built right into the matplotlib API, you might be wondering why we didn't contribute to the matplotlib project directly.
 
-* Certain features directly conflict with matplotlib. For example, UltraPlot's tight layout algorithm conflicts with matplotlib's [tight layout](https://matplotlib.org/tutorials/intermediate/tight_layout_guide.html) by permitting *fluid figure dimensions*, and the new [`GridSpec`](/api/ultraplot.gridspec.GridSpec) class permits *variable spacing* between rows and columns and uses *physical units* rather than figure-relative and axes-relative units.
+* Certain features directly conflict with matplotlib. For example, UltraPlot's tight layout algorithm conflicts with matplotlib's [tight layout](https://matplotlib.org/stable/users/explain/axes/tight_layout_guide.html) by permitting *fluid figure dimensions*, and the new [`GridSpec`](/api/ultraplot.gridspec.GridSpec) class permits *variable spacing* between rows and columns and uses *physical units* rather than figure-relative and axes-relative units.
 * Certain features are arguably too redundant. For example, [`format`](/api/ultraplot.axes.Axes#format) is convenient, but the same tasks can be accomplished with existing axes and axis "setter" methods. Also, some of the functionality of [`subplots`](/api/ultraplot.ui.subplots) can be replicated with [axes_grid1](https://matplotlib.org/mpl_toolkits/axes_grid1/index.html). Following [TOOWTDI](https://wiki.python.org/moin/TOOWTDI) philosophy, these features should probably not be integrated.
 
 ## Why do my inline figures look different?

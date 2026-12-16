@@ -34,6 +34,7 @@ from env_setup import (
     DOCS_DIR,
     GENERATED_DATA_DIR,
     GENERATED_PUBLIC_DIR,
+    GITHUB_BLOB_BASE,
     PUBLIC_DIR,
     REPO_ROOT,
     configure_transparent_plotting,
@@ -765,7 +766,7 @@ def build_cheatsheets() -> dict[str, Any]:
 
     has_webp = features.check("webp")
     ext = "webp" if has_webp else "png"
-    source_url = "https://github.com/Ultraplot/UltraPlot/blob/main/tools/cheatsheet/ultraplot_cheatsheet.drawio"
+    source_url = f"{GITHUB_BLOB_BASE}/tools/cheatsheet/ultraplot_cheatsheet.drawio"
 
     pages_out: list[dict[str, Any]] = []
     for spec in CHEATSHEET_PAGES:
@@ -1379,6 +1380,12 @@ def clean_release_markdown(text: str | None) -> str:
     """Clean GitHub release Markdown: strip PR author handles, demote headings, and normalize arrows."""
     cleaned = _PR_ATTRIBUTION.sub(r" (\1)", text or "")
     cleaned = cleaned.replace("→", "->")
+    # The v1.57.1 resolver URL returns 404. Keep the DOI text and link the
+    # archived release record directly, as in the offline release snapshot.
+    cleaned = cleaned.replace(
+        "](https://doi.org/10.5281/zenodo.15733565)",
+        "](https://zenodo.org/records/15733565)",
+    )
     cleaned = _downgrade_release_headings(cleaned)
     return cleaned.strip()
 

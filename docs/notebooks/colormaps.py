@@ -20,7 +20,7 @@
 #
 # .. _brewer: http://colorbrewer2.org/
 #
-# .. _sciviscolor: https://sciviscolor.org/home/colormoves/
+# .. _sciviscolor: https://sciviscolor.org/colormoves/overview/
 #
 # .. _matplotlib: https://matplotlib.org/stable/tutorials/colors/colormaps.html
 #
@@ -260,7 +260,7 @@ fig, axs = uplt.show_channels(cmap3, cmap4, refwidth=1.5, rgb=False)
 # argument can be a colormap name, a colormap instance, or a
 # :ref:`special argument <ug_cmaps_new>` that generates a new colormap
 # on-the-fly. This lets you create new diverging colormaps and segmented
-# `SciVisColor <https://sciviscolor.org/home/colormoves/>`__ style colormaps
+# `SciVisColor <https://sciviscolor.org/colormoves/overview/>`__ style colormaps
 # right inside UltraPlot. Segmented colormaps are often desirable for complex
 # datasets with complex statistical distributions.
 #
@@ -347,7 +347,7 @@ for ax, cmap, title in zip(axs, (cmap1, cmap2, cmap3), (title1, title2, title3))
 #   segments. ``gamma > 1`` emphasizes high luminance, low saturation colors,
 #   while ``gamma < 1`` emphasizes low luminance, high saturation colors. This
 #   is similar to the effect of the `HCL wizard
-#   <http://hclwizard.org:64230/hclwizard/>`__ "power" sliders.
+#   <https://hclwizard.org/>`__ "power" sliders.
 
 # %%
 import ultraplot as uplt
@@ -485,9 +485,9 @@ for ax, gamma in zip(axs, (0.7, 1.0, 1.4)):
 # There are several interactive online tools for generating perceptually
 # uniform colormaps, including
 # `Chroma.js <https://gka.github.io/palettes/>`__,
-# `HCLWizard <http://hclwizard.org:64230/hclwizard/>`__,
+# `HCLWizard <https://hclwizard.org/>`__,
 # `HCL picker <http://tristen.ca/hcl-picker/>`__,
-# `SciVisColor <https://sciviscolor.org/home/colormaps/>`__,
+# `SciVisColor <https://sciviscolor.org/colormaps/>`__,
 # and `CCC-tool <https://ccctool.com>`__.
 #
 # To add colormaps downloaded from any of these sources, save the color data file

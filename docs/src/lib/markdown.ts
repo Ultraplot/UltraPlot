@@ -1,5 +1,8 @@
 import { withBase } from "./url";
 
+// An external URL can itself contain a parenthesized term, e.g. Em_(typography).
+const inlineLink = /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g;
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -14,7 +17,7 @@ function escapeHtml(text: string): string {
 export function stripMarkdownToPlain(md: string): string {
   if (!md) return "";
   return md
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(inlineLink, "$1")
     .replace(/``([^`]+)``|`([^`]+)`/g, (_m, a, b) => a ?? b ?? "")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, "$1")
@@ -62,7 +65,7 @@ export function renderInlineMarkdown(md: string, options?: { allowLinks?: boolea
   text = text.replace(/ -- /g, " — ");
 
   // Markdown links `[label](href)` (including links whose label contains a code token)
-  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label, href) => {
+  text = text.replace(inlineLink, (_m, label, href) => {
     if (!allowLinks) return label;
     const resolved = withBase(href);
     const isExt = /^https?:\/\//i.test(resolved);

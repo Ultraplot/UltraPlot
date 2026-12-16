@@ -61,7 +61,7 @@ image = np.outer(np.sin(x / 2), np.cos(x / 3))
 # format this two-panel figure using standard Matplotlib.
 #
 # For a deep dive into this approach, see the `Matplotlib subplots tutorial
-# <https://matplotlib.org/stable/plot_types/subplots.html>`__.
+# <https://matplotlib.org/stable/gallery/subplots_axes_and_figures/subplots_demo.html>`__.
 
 # %%
 import matplotlib.pyplot as plt

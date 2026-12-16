@@ -23,13 +23,80 @@ EXTERNAL_DOCS: dict[str, str] = {
     "scipy": "https://docs.scipy.org/doc/scipy/reference/",
     "pandas": "https://pandas.pydata.org/pandas-docs/stable/reference/api/",
     "xarray": "https://docs.xarray.dev/en/stable/generated/",
-    "cartopy": "https://scitools.org.uk/cartopy/docs/latest/reference/",
+    "cartopy": "https://cartopy.readthedocs.io/stable/reference/",
     "basemap": "https://matplotlib.org/basemap/stable/",
     "pint": "https://pint.readthedocs.io/en/stable/",
     "networkx": "https://networkx.org/documentation/stable/reference/",
     "cycler": "https://matplotlib.org/cycler/",
     "python": "https://docs.python.org/3/library/",
 }
+
+
+def _matplotlib_url(name: str) -> str:
+    """Follow Matplotlib's stable Sphinx inventory without a network fetch."""
+    base = EXTERNAL_DOCS["matplotlib"]
+    name = {
+        "matplotlib.artist.Artists": "matplotlib.artist.Artist",
+        "matplotlib.axes._axes.Axes": "matplotlib.axes.Axes",
+        "matplotlib.axes.set_aspect": "matplotlib.axes.Axes.set_aspect",
+        "matplotlib.colorbar.ColorbarBase.minorticks_on": "matplotlib.colorbar.Colorbar.minorticks_on",
+        "matplotlib.projections.PolarAxes": "matplotlib.projections.polar.PolarAxes",
+    }.get(name, name)
+    if name == "matplotlib":
+        return base
+    if name in {"matplotlib.rcParams", "matplotlib.RcParams"}:
+        return f"{base}matplotlib_configuration_api.html#{name}"
+    if name == "matplotlib.pyplot":
+        return f"{base}pyplot_summary.html"
+    if name in {
+        "matplotlib.figure.Figure.transFigure",
+        "matplotlib.figure.Figure.transSubfigure",
+    }:
+        return "https://matplotlib.org/stable/users/explain/artists/transforms_tutorial.html"
+
+    # Some modules put objects on a single page. Others generate a page
+    # per class or method (including most Axes, Axis and Artist methods).
+    for module, page in (
+        ("matplotlib.projections.polar", "projections/polar"),
+        ("matplotlib.transforms", "transformations"),
+        ("matplotlib.backends.backend_pdf", "backend_pdf_api"),
+    ):
+        if name == module or name.startswith(module + "."):
+            fragment = "" if name == module else f"#{name}"
+            return f"{base}{page}.html{fragment}"
+    parts = name.split(".")
+    mod = parts[1]
+    if len(parts) == 2:
+        return f"{base}{mod}_api.html"
+    if mod in {
+        "backend_bases",
+        "cm",
+        "collections",
+        "colorbar",
+        "colorizer",
+        "container",
+        "contour",
+        "dates",
+        "font_manager",
+        "image",
+        "legend",
+        "mlab",
+        "path",
+        "rcsetup",
+        "sankey",
+        "scale",
+        "spines",
+        "style",
+        "text",
+        "ticker",
+        "tri",
+        "units",
+    } or (mod in {"artist", "axis"} and len(parts) == 3):
+        return f"{base}{mod}_api.html#{name}"
+    if len(parts) == 4 and mod in {"animation", "colors"}:
+        return f"{base}_as_gen/{name.rsplit('.', 1)[0]}.html#{name}"
+    return f"{base}_as_gen/{name}.html"
+
 
 # Canonical doc slug -> Astro route mapping
 DOC_ROUTES: dict[str, str] = {
@@ -262,23 +329,17 @@ class LinkContext:
         # External packages
         root = qualname.split(".")[0]
         if root == "matplotlib":
-            if qualname == "matplotlib.rcParams":
-                return (
-                    "https://matplotlib.org/stable/api/matplotlib_configuration_api.html#matplotlib.rcParams",
-                    display,
-                )
-            if qualname == "matplotlib.pyplot":
-                return "https://matplotlib.org/stable/api/pyplot_summary.html", display
-            parts = qualname.split(".")
-            if len(parts) >= 2:
-                mod = parts[1]
-                if len(parts) == 2:
-                    return f"https://matplotlib.org/stable/api/{mod}_api.html", display
-                return (
-                    f"https://matplotlib.org/stable/api/_as_gen/{qualname}.html",
-                    display,
-                )
-        elif root == "numpy":
+            return _matplotlib_url(qualname), display
+        if qualname == "numpy.pi":
+            return (
+                "https://numpy.org/doc/stable/reference/constants.html#numpy.pi",
+                display,
+            )
+        if qualname == "pandas":
+            return "https://pandas.pydata.org/pandas-docs/stable/", display
+        if qualname == "xarray":
+            return "https://docs.xarray.dev/en/stable/", display
+        if root == "numpy":
             return (
                 f"https://numpy.org/doc/stable/reference/generated/{qualname}.html",
                 display,
@@ -295,7 +356,7 @@ class LinkContext:
             )
         elif root == "cartopy":
             return (
-                "https://scitools.org.uk/cartopy/docs/latest/reference/projections.html",
+                EXTERNAL_DOCS["cartopy"] + "projections.html",
                 display,
             )
         elif root == "scipy":

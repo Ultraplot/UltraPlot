@@ -235,13 +235,15 @@ def _parse_numpy_sections(doc: str) -> dict[str, str]:
             target.append("")
             i += 3
             continue
+        # A singular Note after See Also must not become a list of symbols.
+        heading = line.strip().lower()
+        heading = {"note": "notes", "example": "examples"}.get(heading, heading)
         if (
             i + 1 < len(lines)
-            and line.strip()
             and re.match(r"^\s*-{3,}\s*$", lines[i + 1])
-            and line.strip().lower() in NUMPY_SECTIONS
+            and heading in NUMPY_SECTIONS
         ):
-            current = line.strip().lower()
+            current = heading
             target = sections.setdefault(current, [])
             if target and target[-1].strip():
                 target.append("")
@@ -860,6 +862,7 @@ def build_api(
 
     api_index = {
         "version": getattr(uplt, "__version__", "dev"),
+        "source_base": GITHUB_BLOB_BASE,
         "total_symbols": total_symbols,
         "groups": api_index_groups,
     }

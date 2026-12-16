@@ -190,3 +190,11 @@ def test_format_release_body_strips_bot_attribution():
     assert "@cvanelteren" not in rendered
     assert "https://github.com/Ultraplot/UltraPlot/pull/671" in rendered
     assert "https://github.com/Ultraplot/UltraPlot/pull/696" in rendered
+
+
+def test_archived_release_links_to_the_versioned_record():
+    module = _load_module()
+    doi = "https://doi.org/10.5281/zenodo.15733565"
+    assert module.clean_release_markdown(f"[{doi}]({doi})") == (
+        f"[{doi}](https://zenodo.org/records/15733565)"
+    )

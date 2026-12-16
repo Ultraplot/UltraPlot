@@ -201,7 +201,7 @@ obj = ax.plot(
 #
 # There are several interactive online tools for generating perceptually
 # distinct color cycles, including
-# `i want hue <http://tools.medialab.sciences-po.fr/iwanthue/index.php>`__,
+# `i want hue <https://medialab.github.io/iwanthue/>`__,
 # `Color Cycle Picker <https://colorcyclepicker.mpetroff.net/>`__,
 # `Colorgorical <http://vrl.cs.brown.edu/color>`__,
 # `Adobe Color <https://color.adobe.com/explore>`__,

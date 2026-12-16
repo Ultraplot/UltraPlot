@@ -312,9 +312,13 @@ def check_site(
 
     # Optional external HTTP/HTTPS check
     ignore_res = [re.compile(pat) for pat in (ignore_external_patterns or [])]
-    urls_to_check = sorted(
-        url for url in external_urls if not any(r.search(url) for r in ignore_res)
-    )
+    # Fragments never go over HTTP. Check each page once, including source
+    # files referenced by hundreds of different line-number anchors.
+    by_page: dict[str, set[str]] = defaultdict(set)
+    for url, routes in external_urls.items():
+        if not any(r.search(url) for r in ignore_res):
+            by_page[url.split("#", 1)[0]].update(routes)
+    urls_to_check = sorted(by_page)
     report.total_external_urls = len(urls_to_check)
 
     if check_external and urls_to_check:
@@ -329,9 +333,7 @@ def check_site(
                 url = future_map[fut]
                 ok, reason = fut.result()
                 if not ok:
-                    report.broken_external.append(
-                        (url, reason, sorted(external_urls[url]))
-                    )
+                    report.broken_external.append((url, reason, sorted(by_page[url])))
         report.broken_external.sort(key=lambda item: item[0])
 
     return report
