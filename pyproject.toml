@@ -37,6 +37,7 @@ dynamic = ["version"]
 "Source Code" = "https://github.com/ultraplot/ultraplot"
 
 [project.scripts]
+ultraplot-codemode = "ultraplot.mcp:main"
 ultraplot-mcp = "ultraplot.mcp:main"
 
 [project.optional-dependencies]
@@ -48,6 +49,9 @@ astro = [
 ]
 circos = [
   "pycirclize>=1.10.1",
+]
+codemode = [
+  "mcp>=2.1,<3",
 ]
 docs = [
   "astropy",
@@ -80,6 +84,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.basedpyright]
 exclude = ["**/*.ipynb"]
+
+[tool.coverage.report]
+# Keep demo tests and their per-test coverage data in the CI test map.
+omit = ["ultraplot/demos.py"]
 
 [tool.pytest.ini_options]
 filterwarnings = [

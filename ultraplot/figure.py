@@ -207,7 +207,7 @@ https://www.overleaf.com/latex/templates/latex-template-for-science-family-journ
     .. _agu: \
 https://www.agu.org/-/media/Files/Publications/Author_Image_Guidance_Final.pdf
     .. _ams: \
-https://www.ametsoc.org/ams/index.cfm/publications/authors/journal-and-bams-authors/figure-information-for-authors/
+https://www.ametsoc.org/ams/publications/author-information/figure-information-for-authors/figure-sizing/
     .. _cop: \
 https://publications.copernicus.org/for_authors/manuscript_preparation.html#figurestables
     .. _nat: \

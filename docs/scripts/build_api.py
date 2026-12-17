@@ -199,8 +199,13 @@ def _source_github_url(obj: Any) -> tuple[str | None, str | None]:
     except Exception:
         pass
     try:
-        file_path = Path(inspect.getsourcefile(target) or "").resolve()
+        source_file = inspect.getsourcefile(target)
+        if not source_file:
+            return None, None
+        file_path = Path(source_file).resolve()
         rel = file_path.relative_to(REPO_ROOT.resolve())
+        if not rel.parts or rel.parts[0] != "ultraplot":
+            return None, None
         _, lineno = inspect.getsourcelines(target)
         rel_str = rel.as_posix()
         return f"{GITHUB_BLOB_BASE}/{rel_str}#L{lineno}", f"{rel_str}:{lineno}"

@@ -4,16 +4,15 @@ version: 2
 
 build:
   os: ubuntu-24.04
-  apt_packages:
-    - xvfb
-    - librsvg2-bin
   tools:
-    python: "mambaforge-latest"
-    nodejs: "22"
+    python: "3.12"
+    nodejs: "24"
   commands:
-    - mamba env create --file environment.yml --name rtd || mamba env update --file environment.yml --name rtd
-    - mamba run -n rtd pip install --no-deps --no-build-isolation -e .
-    - mamba run -n rtd python docs/scripts/build_all.py --execute --fetch-releases
+    - python -m pip install -q uv
+    - uv venv "$READTHEDOCS_VIRTUALENV_PATH"
+    - VIRTUAL_ENV="$READTHEDOCS_VIRTUALENV_PATH" uv pip install -r docs/requirements.txt
+    - VIRTUAL_ENV="$READTHEDOCS_VIRTUALENV_PATH" uv pip install --no-deps -e .
+    - '"$READTHEDOCS_VIRTUALENV_PATH/bin/python" docs/scripts/build_all.py --execute --fetch-releases --jobs 2'
     - npm --prefix docs ci
     - npm --prefix docs run build
     - mkdir -p "$READTHEDOCS_OUTPUT/html"

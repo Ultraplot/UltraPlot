@@ -13,6 +13,7 @@ Covers:
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import contextlib
 import hashlib
 import io
@@ -40,6 +41,7 @@ from env_setup import (
     configure_transparent_plotting,
     ensure_dirs,
     ensure_writable_config_env,
+    resolve_jobs,
 )
 from rst_to_md import (
     LinkContext,
@@ -457,7 +459,16 @@ DARK_SVG_EXACT_MAP: dict[str, str] = {
     "#47535f": "#b5c7bf",
     "#7e8c99": "#95aba2",
     "#c9d2dc": "#566e66",
-    "#3b638c": "#6ca8dc",
+    # Sanzo Wada 300 for the dark cards. Preserve the printed cheatsheet's
+    # original cycle and leave sequential and diverging data scales intact.
+    "#3b638c": "#fdbf68",
+    "#0072b2": "#f48067",
+    "#d55e00": "#fdbf68",
+    "#009e73": "#78cdd0",
+    "#cc79a7": "#9a72aa",  # Additional violet for pie slices from Wada 128.
+    "#f0e442": "#b5decc",
+    "#f03e3e": "#f48067",
+    "#1c7ed6": "#78cdd0",
 }
 
 
@@ -509,7 +520,7 @@ def _write_transparent_dark_svg(src_svg: Path, dest: Path) -> None:
             r"stroke:\s*#fff(?:fff|efc|df8|cf5)\b", "stroke: none", svg, flags=re.I
         )
 
-    # Lift dark neutral ink and dark-steel icon stroke for dark mineral-slate surfaces
+    # Adapt icon colours to the dark card background.
     dark_svg = re.sub(r"#[0-9a-fA-F]{6}\b", _map_svg_hex_for_dark, svg)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(dark_svg, encoding="utf-8")
@@ -552,41 +563,24 @@ def _render_highdpi_transparent_icon(
 
     try:
         import ultraplot as uplt
-        from common import ICON_MARGIN, bare, use_style
-        from icons import ICONS, SIZE
+        from common import use_style
+        from icons import draw_icon
 
-        if name not in ICONS:
-            return False
-        draw, proj, _kind, _mpl, _group = ICONS[name]
         use_style(fontsize=5)
-        edge = "0.9mm" if proj is not None else "0.6mm"
-        fig, ax = uplt.subplots(
-            figwidth=SIZE,
-            figheight=SIZE,
-            proj=proj,
-            tight=False,
-            left=edge,
-            right=edge,
-            top=edge,
-            bottom=edge,
-        )
-        draw(ax)
-        if proj is None:
-            bare(ax, linewidth=0)
-            ax.margins(ICON_MARGIN)
-        else:
-            ax.format(grid=False, labelsize=0, ticklabelsize=0, title="")
         tmp_png = CACHE_DIR / "plot_types" / f"_hidpi_{dest.name}"
         tmp_png.parent.mkdir(parents=True, exist_ok=True)
-        fig.save(str(tmp_png), dpi=520, transparent=True)
-        uplt.close(fig)
+        fig = draw_icon(name)
+        try:
+            fig.save(str(tmp_png), dpi=640 / fig.get_figwidth(), transparent=True)
+        finally:
+            uplt.close(fig)
         _write_transparent_dark_icon(tmp_png, dest, flood_only=flood_only)
         return True
     except Exception:
         return False
 
 
-def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
+def build_plot_types(*, execute: bool = True, strict: bool = False) -> dict[str, Any]:
     """Build visual plot-type index directly from ``tools/cheatsheet/docs_index.py``."""
     ensure_writable_config_env()
     ensure_dirs()
@@ -624,6 +618,10 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
         try:
             docs_index.ensure_icons()
         except Exception as exc:
+            if strict:
+                raise RuntimeError(
+                    f"Failed to render missing plot-type icons: {exc}"
+                ) from exc
             print(f"[plot-types] Warning: could not render missing icons ({exc})")
 
     copied_svg = 0
@@ -647,7 +645,7 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
             copied_svg += 1
             continue
 
-        # Multi-MB map SVG (e.g. proj-robin): rasterize cleanly to 640x640 transparent PNG
+        # Keep the transparent 640x640 fallback for oversized SVGs.
         fn = f"{stem}.png"
         if execute and _render_highdpi_transparent_icon(
             orig_name, svg_cand, out_dir / fn, flood_only=flood_only
@@ -1135,8 +1133,16 @@ def _parse_why_rst(path: Path) -> list[dict[str, Any]]:
     return structured
 
 
-def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
-    """Execute a ``why.rst`` plot snippet, or fall back to pre-rendered image."""
+def _render_why_plot_result(
+    code: str,
+    plot_index: int,
+    out_dir: Path,
+    *,
+    force_execute: bool = False,
+    allow_fallback: bool = True,
+) -> tuple[str, str | None]:
+    """Execute a ``why.rst`` plot snippet, returning ``(image_url, error)``."""
+    ensure_writable_config_env()
     import matplotlib.pyplot as plt
     import ultraplot as uplt
 
@@ -1150,18 +1156,18 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
     cached_png = CACHE_DIR / "why" / f"why_{plot_index:02d}_{digest}.png"
     cached_svg = CACHE_DIR / "why" / f"why_{plot_index:02d}_{digest}.svg"
 
-    if cached_svg.is_file():
+    if not force_execute and cached_svg.is_file():
         fname = f"why_{plot_index:02d}.svg"
         shutil.copy2(cached_svg, out_dir / fname)
-        return f"/generated/why/{fname}"
-    if cached_png.is_file():
+        return f"/generated/why/{fname}", None
+    if not force_execute and cached_png.is_file():
         fname = f"why_{plot_index:02d}.png"
         shutil.copy2(cached_png, out_dir / fname)
-        return f"/generated/why/{fname}"
+        return f"/generated/why/{fname}", None
 
     ns: dict[str, Any] = {"__name__": "__main__"}
     buf = io.StringIO()
-    ok = False
+    err: str | None = None
     try:
         with contextlib.redirect_stdout(buf):
             exec(compile(code, f"why_plot_{plot_index}.py", "exec"), ns)
@@ -1177,7 +1183,7 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
                 (out_dir / fname).write_bytes(svg_bytes)
                 cached_svg.write_bytes(svg_bytes)
                 plt.close("all")
-                return f"/generated/why/{fname}"
+                return f"/generated/why/{fname}", None
             else:
                 fname = f"why_{plot_index:02d}.png"
                 fig.savefig(
@@ -1189,12 +1195,13 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
                 )
                 shutil.copy2(out_dir / fname, cached_png)
                 plt.close("all")
-                return f"/generated/why/{fname}"
-    except Exception:
+                return f"/generated/why/{fname}", None
+        err = "Snippet produced no matplotlib figures"
+    except Exception as exc:
         plt.close("all")
-        ok = False
+        err = f"{type(exc).__name__}: {exc}"
 
-    if not ok:
+    if allow_fallback:
         # Fallback to existing rendered image from _build/html/_images if present
         legacy_dir = DOCS_DIR / "_build" / "html" / "_images"
         legacy_svg = legacy_dir / f"why-{plot_index}.svg"
@@ -1204,16 +1211,44 @@ def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
             fname = f"why_{plot_index:02d}.svg"
             shutil.copy2(legacy_svg, out_dir / fname)
             shutil.copy2(legacy_svg, cached_svg)
-            return f"/generated/why/{fname}"
+            return f"/generated/why/{fname}", None
         if legacy_png.is_file():
             fname = f"why_{plot_index:02d}.png"
             shutil.copy2(legacy_png, out_dir / fname)
             shutil.copy2(legacy_png, cached_png)
-            return f"/generated/why/{fname}"
-    return ""
+            return f"/generated/why/{fname}", None
+    return "", err
 
 
-def build_why_comparisons(ctx: LinkContext, *, execute: bool = True) -> dict[str, Any]:
+def _render_why_plot(code: str, plot_index: int, out_dir: Path) -> str:
+    """Execute a ``why.rst`` plot snippet, or fall back to pre-rendered image."""
+    img_url, _ = _render_why_plot_result(code, plot_index, out_dir)
+    return img_url
+
+
+def _render_why_plot_worker(
+    task: tuple[int, str, str, int, Path, bool, bool],
+) -> tuple[int, str, str, str | None]:
+    sec_idx, side, code, plot_index, out_dir, force_execute, allow_fallback = task
+    img_url, err = _render_why_plot_result(
+        code,
+        plot_index,
+        out_dir,
+        force_execute=force_execute,
+        allow_fallback=allow_fallback,
+    )
+    return sec_idx, side, img_url, err
+
+
+def build_why_comparisons(
+    ctx: LinkContext,
+    *,
+    execute: bool = True,
+    force_execute: bool = False,
+    allow_fallback: bool = True,
+    jobs: int = 1,
+    strict: bool = False,
+) -> dict[str, Any]:
     """Build structured Matplotlib vs UltraPlot comparisons for ``/why``."""
     ensure_writable_config_env()
     ensure_dirs()
@@ -1232,8 +1267,48 @@ def build_why_comparisons(ctx: LinkContext, *, execute: bool = True) -> dict[str
     out_dir = GENERATED_PUBLIC_DIR / "why"
     sections_out: list[dict[str, Any]] = []
     intro_md = ""
+    errors: list[str] = []
 
-    for sec in raw_sections:
+    render_results: dict[tuple[int, str], tuple[str, str | None]] = {}
+    if execute:
+        render_tasks: list[tuple[int, str, str, int, Path, bool, bool]] = []
+        for sec_idx, sec in enumerate(raw_sections):
+            if sec["title"] == "__intro__" or not sec.get("comparison"):
+                continue
+            for side in ("matplotlib", "ultraplot"):
+                card = sec["comparison"][side]
+                render_tasks.append(
+                    (
+                        sec_idx,
+                        side,
+                        card["code"],
+                        card["plot_index"],
+                        out_dir,
+                        force_execute,
+                        allow_fallback,
+                    )
+                )
+
+        worker_count = resolve_jobs(jobs)
+        if worker_count > 1 and len(render_tasks) > 1:
+            max_workers = min(worker_count, len(render_tasks))
+            print(
+                f"[why] Rendering {len(render_tasks)} comparison plots in parallel ({max_workers} workers)...",
+                flush=True,
+            )
+            with concurrent.futures.ProcessPoolExecutor(
+                max_workers=max_workers
+            ) as executor:
+                for sec_idx, side, img_url, err in executor.map(
+                    _render_why_plot_worker, render_tasks
+                ):
+                    render_results[(sec_idx, side)] = (img_url, err)
+        else:
+            for task in render_tasks:
+                sec_idx, side, img_url, err = _render_why_plot_worker(task)
+                render_results[(sec_idx, side)] = (img_url, err)
+
+    for sec_idx, sec in enumerate(raw_sections):
         ext_defs = sec.get("ext_defs", "")
         before_raw = (
             (ext_defs + "\n\n" + sec["before_rst"]).strip() if sec["before_rst"] else ""
@@ -1259,11 +1334,13 @@ def build_why_comparisons(ctx: LinkContext, *, execute: bool = True) -> dict[str
             comp_out = {}
             for side in ("matplotlib", "ultraplot"):
                 card = sec["comparison"][side]
-                img_url = (
-                    _render_why_plot(card["code"], card["plot_index"], out_dir)
-                    if execute
-                    else ""
-                )
+                img_url = ""
+                if execute:
+                    img_url, err = render_results.get((sec_idx, side), ("", None))
+                    if err:
+                        msg = f"{sec['title']} ({side}): {err}"
+                        errors.append(msg)
+                        print(f"[why] ERROR: {msg}", flush=True)
                 cap_raw = (
                     (ext_defs + "\n\n" + card["caption_rst"]).strip()
                     if card["caption_rst"]
@@ -1297,6 +1374,11 @@ def build_why_comparisons(ctx: LinkContext, *, execute: bool = True) -> dict[str
         encoding="utf-8",
     )
     print(f"[why] Built {len(sections_out)} comparison sections")
+    if strict and errors:
+        raise RuntimeError(
+            "Why-comparison plot rendering failed in strict mode:\n  - "
+            + "\n  - ".join(errors)
+        )
     return payload
 
 

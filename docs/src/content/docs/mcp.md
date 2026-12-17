@@ -1,22 +1,34 @@
 ---
-title: "MCP server installation"
-description: "Connect AI coding assistants to UltraPlot's docs, live Python API, and source via MCP."
+title: "Code Mode MCP server"
+description: "Connect an assistant to UltraPlot to find plotting commands and run short Python examples."
 section: "Getting started"
 order: 8
 ---
-UltraPlot includes a Model Context Protocol (MCP) server that lets AI assistants search documentation and examples, inspect the live Python API, and read source code and release notes.
+<span id="mcp_install"></span>
+UltraPlot's Model Context Protocol (MCP) server gives an assistant two tools. `search` finds documentation, examples, API signatures and plotting settings. `execute` runs a short Python script and returns its result, printed output, warnings and figure details.
+
+If your client used the earlier six tools, refresh its tool list after updating. To check the connection, call `search()`. Use the corresponding `api` methods inside `execute` for operations such as `api.get_source("subplots")` or `api.read_doc(path)`.
+
+## Install from a checkout
+
+From the repository root, install the `mcp` extra and check the available commands.
+
+```bash
+python -m pip install -e '.[mcp]'
+ultraplot-mcp --help
+```
+
+The `codemode` extra installs the same dependency. Both `ultraplot-mcp` and `ultraplot-codemode` start the server over standard input and output when called without arguments.
 
 ## Run directly with uvx
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, your MCP client can launch the server with `uvx`. uv installs the package and its dependencies in an isolated environment automatically, so you do not need to create a virtual environment or install UltraPlot separately.
-
-For a PyPI release containing the MCP server, the launch command is:
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) installed, use the following command for a release that includes Code Mode.
 
 ```bash
 uvx --from 'ultraplot[mcp]' ultraplot-mcp
 ```
 
-For clients that use an `mcpServers` configuration, add:
+For clients that use an `mcpServers` configuration, add this entry.
 
 ```json
 {
@@ -29,51 +41,44 @@ For clients that use an `mcpServers` configuration, add:
 }
 ```
 
-The client starts the server when needed and communicates with it over stdio. Other clients may use a different configuration format; use the same command and arguments. `uvx` is equivalent to `uv tool run`.
-
-Until the MCP server is released on PyPI, run it directly from the feature branch instead:
-
-```bash
-uvx --from 'ultraplot[mcp] @ git+https://github.com/ultraplot/ultraplot.git@feat/mcp' ultraplot-mcp
-```
-
-For this development version, replace `ultraplot[mcp]` in the client configuration with `ultraplot[mcp] @ git+https://github.com/ultraplot/ultraplot.git@feat/mcp`.
-
 ## Install persistently with uv
 
-Alternatively, keep the executable on your `PATH` by installing it as a uv tool. For a PyPI release containing the MCP server:
+For a release that includes Code Mode, use `uv tool install` to keep the executable on your `PATH`.
 
 ```bash
 uv tool install 'ultraplot[mcp]'
 ultraplot-mcp --help
 ```
 
-Before that release, install from the feature branch:
-
-```bash
-uv tool install 'ultraplot[mcp] @ git+https://github.com/ultraplot/ultraplot.git@feat/mcp'
-```
-
-Then configure your client to launch `ultraplot-mcp` with no arguments. If uv reports that its executable directory is missing from `PATH`, run `uv tool update-shell` and restart your shell.
-
-## Install from a checkout
-
-From a checkout containing the MCP implementation, install the optional `mcp` extra in the Python environment you want the server to use:
-
-```bash
-pip install -e '.[mcp]'
-```
-
 ## Connect an MCP client
 
-After installing persistently with uv or pip, register the server with an installed Codex CLI:
+After installing with uv or pip, configure your client to launch `ultraplot-mcp` as a stdio server with no arguments. Use the absolute path if the client does not inherit your shell's `PATH`. If you use Codex, run this command and restart Codex.
 
 ```bash
 ultraplot-mcp install codex
 ```
 
-Restart Codex after registration. Try asking it to search the UltraPlot examples for shared colorbars or inspect `ultraplot.subplots`.
+Documentation and release searches use the checkout's `docs` directory. For a wheel or uvx installation, set `ULTRAPLOT_CODEMODE_DOCS` or `ULTRAPLOT_MCP_DOCS` to the absolute path of a separate checkout's `docs` directory in the server environment. API and plotting helpers use the installed UltraPlot version.
 
-For other MCP clients, configure a stdio server with `ultraplot-mcp` as the command and no arguments. Use the executable's absolute path if the client does not inherit your Python environment's `PATH`. Running `ultraplot-mcp` starts the server; `ultraplot-mcp --help` lists the available commands.
+## Find a command and try it
 
-Documentation tools read the checkout's `docs` directory. Direct uvx and uv tool installations require a separate documentation checkout for these tools. If documentation lives elsewhere, set `ULTRAPLOT_MCP_DOCS` to its absolute path in the MCP client's server environment. Documentation is not currently bundled in the Python package; API and source inspection use the installed UltraPlot version.
+Use `search()` to list the available `api` helpers. To narrow a search, pass a query and a category such as `docs`, `api`, `rc`, `aliases`, `colormaps` or `release_notes`. You can try the same tools from the command line.
+
+```bash
+ultraplot-mcp search "shared colorbar" --category docs --limit 3
+ultraplot-mcp execute "api.get_api('subplots')['signature']"
+```
+
+Only run code you trust. Each `execute` call starts a separate Python process with a timeout. The worker restricts imports and socket creation. Use an isolated environment if you need operating system controls.
+
+Inside `execute`, `api` provides the lookup and rendering helpers. UltraPlot, NumPy and Matplotlib's pyplot are already available as `uplt`, `np` and `plt`. This example returns the axis labels and line count alongside the plot diagnostics.
+
+```python
+fig, ax = uplt.subplot(refwidth=2.5, refheight=2.5)
+x = np.linspace(0, 4, 101)
+ax.plot(x, x**2)
+ax.format(xlabel="Time (s)", ylabel="Distance (m)", xlocator=1, ylocator=4)
+api.inspect_figures()
+```
+
+Pass `include_images=True` to `execute` to include PNGs, or call `api.render_figure(fig, fmt="svg")` inside the script for SVG output. The last expression or a variable named `result` supplies the return value. The default timeout is 15 seconds.
