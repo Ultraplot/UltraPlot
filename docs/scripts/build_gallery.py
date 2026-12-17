@@ -8,6 +8,7 @@ and outputs ``docs/src/data/generated/gallery.json`` plus static images.
 from __future__ import annotations
 
 import ast
+import concurrent.futures
 import contextlib
 import hashlib
 import io
@@ -27,6 +28,7 @@ from env_setup import (
     configure_transparent_plotting,
     ensure_dirs,
     ensure_writable_config_env,
+    resolve_jobs,
 )
 from rst_to_md import LinkContext, rst_to_markdown
 
@@ -254,12 +256,77 @@ def _execute_example(
     return figures, None
 
 
+def _process_gallery_execution(
+    task: tuple[str, Path, Path, Path, bool, bool, bool],
+) -> tuple[str, str, list[dict[str, str]], str, str | None]:
+    """Execute (or restore from cache) a single gallery example script."""
+    (
+        cat_id,
+        script_path,
+        out_dir,
+        cache_dir,
+        force_execute,
+        execute,
+        allow_legacy_fallback,
+    ) = task
+    ensure_writable_config_env()
+
+    stem = script_path.stem
+    digest = hashlib.sha256(
+        GALLERY_RENDER_VERSION.encode("utf-8") + script_path.read_bytes()
+    ).hexdigest()[:16]
+    cache_meta = cache_dir / "gallery" / cat_id / f"{stem}_{digest}.json"
+    cache_assets = cache_dir / "gallery" / cat_id / f"{stem}_{digest}"
+
+    figures: list[dict[str, str]] = []
+    mode = "live"
+    err: str | None = None
+
+    if not force_execute and cache_meta.is_file():
+        figures = json.loads(cache_meta.read_text(encoding="utf-8"))
+        out_dir.mkdir(parents=True, exist_ok=True)
+        if cache_assets.is_dir():
+            for f in cache_assets.iterdir():
+                if f.is_file():
+                    shutil.copy2(f, out_dir / f.name)
+        mode = "cached"
+    elif not execute:
+        mode = "skipped"
+    else:
+        figures, err = _execute_example(script_path, cat_id, stem, out_dir)
+        if figures:
+            err = None
+        elif allow_legacy_fallback:
+            figures = _harvest_existing_gallery(cat_id, stem, out_dir)
+            if figures:
+                mode = "harvested"
+                err = None
+            else:
+                mode = "failed"
+        else:
+            mode = "failed"
+
+        if figures:
+            cache_assets.mkdir(parents=True, exist_ok=True)
+            for fig in figures:
+                fname = Path(fig["src"]).name
+                src_f = out_dir / fname
+                if src_f.is_file():
+                    shutil.copy2(src_f, cache_assets / fname)
+            cache_meta.parent.mkdir(parents=True, exist_ok=True)
+            cache_meta.write_text(json.dumps(figures, indent=2), encoding="utf-8")
+
+    return cat_id, stem, figures, mode, err
+
+
 def build_gallery(
     ctx: LinkContext,
     *,
     force_execute: bool = False,
     execute: bool = True,
     allow_legacy_fallback: bool = True,
+    jobs: int = 1,
+    strict: bool = False,
 ) -> dict[str, Any]:
     """Build all gallery categories, figures, and metadata JSON."""
     ensure_writable_config_env()
@@ -270,17 +337,67 @@ def build_gallery(
     live_count = 0
     harvest_count = 0
     cached_count = 0
+    failed_examples: list[str] = []
 
+    category_scripts: list[tuple[dict[str, str], list[Path]]] = []
+    tasks: list[tuple[str, Path, Path, Path, bool, bool, bool]] = []
     for cat in GALLERY_CATEGORIES:
         cat_id = cat["id"]
         cat_dir = EXAMPLES_DIR / cat_id
         if not cat_dir.is_dir():
             continue
+        scripts = [p for p in sorted(cat_dir.glob("*.py")) if "sgskip" not in p.name]
+        category_scripts.append((cat, scripts))
+        for script_path in scripts:
+            out_dir = GENERATED_PUBLIC_DIR / "gallery" / cat_id / script_path.stem
+            tasks.append(
+                (
+                    cat_id,
+                    script_path,
+                    out_dir,
+                    CACHE_DIR,
+                    force_execute,
+                    execute,
+                    allow_legacy_fallback,
+                )
+            )
 
+    worker_count = resolve_jobs(jobs)
+    use_parallel = worker_count > 1 and len(tasks) > 1 and (execute or force_execute)
+    results: dict[tuple[str, str], tuple[list[dict[str, str]], str, str | None]] = {}
+
+    if use_parallel:
+        max_workers = min(worker_count, len(tasks))
+        print(
+            f"[gallery] Building {len(tasks)} examples in parallel ({max_workers} workers)...",
+            flush=True,
+        )
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=max_workers
+        ) as executor:
+            future_to_key = {
+                executor.submit(_process_gallery_execution, task): (
+                    task[0],
+                    task[1].stem,
+                )
+                for task in tasks
+            }
+            for future in concurrent.futures.as_completed(future_to_key):
+                cat_id, stem, figures, mode, err = future.result()
+                results[(cat_id, stem)] = (figures, mode, err)
+                print(
+                    f"[gallery] {cat_id}/{stem:30s} -> {len(figures)} fig ({mode})",
+                    flush=True,
+                )
+    else:
+        for task in tasks:
+            cat_id, stem, figures, mode, err = _process_gallery_execution(task)
+            results[(cat_id, stem)] = (figures, mode, err)
+
+    for cat, scripts in category_scripts:
+        cat_id = cat["id"]
         cat_items: list[dict[str, Any]] = []
-        for script_path in sorted(cat_dir.glob("*.py")):
-            if "sgskip" in script_path.name:
-                continue
+        for script_path in scripts:
             stem = script_path.stem
             title, desc_rst, code = _extract_docstring_and_code(script_path)
             desc_md, _ = (
@@ -289,55 +406,18 @@ def build_gallery(
                 else ("", None)
             )
             summary = _extract_summary(desc_md)
+            figures, mode, err = results[(cat_id, stem)]
 
-            digest = hashlib.sha256(
-                GALLERY_RENDER_VERSION.encode("utf-8") + script_path.read_bytes()
-            ).hexdigest()[:16]
-            cache_meta = CACHE_DIR / "gallery" / cat_id / f"{stem}_{digest}.json"
-            cache_assets = CACHE_DIR / "gallery" / cat_id / f"{stem}_{digest}"
-            out_dir = GENERATED_PUBLIC_DIR / "gallery" / cat_id / stem
-
-            figures: list[dict[str, str]] = []
-            mode = "live"
-
-            if not force_execute and cache_meta.is_file():
-                figures = json.loads(cache_meta.read_text(encoding="utf-8"))
-                out_dir.mkdir(parents=True, exist_ok=True)
-                if cache_assets.is_dir():
-                    for f in cache_assets.iterdir():
-                        if f.is_file():
-                            shutil.copy2(f, out_dir / f.name)
-                mode = "cached"
+            if mode == "cached":
                 cached_count += 1
-            elif not execute:
-                mode = "skipped"
-            else:
-                figures, err = _execute_example(script_path, cat_id, stem, out_dir)
-                if figures:
-                    live_count += 1
-                elif allow_legacy_fallback:
-                    figures = _harvest_existing_gallery(cat_id, stem, out_dir)
-                    if figures:
-                        mode = "harvested"
-                        harvest_count += 1
-                    else:
-                        mode = "failed"
-                        print(f"[gallery] {cat_id}/{stem}: skipped ({err})")
-                else:
-                    mode = "failed"
-                    print(f"[gallery] {cat_id}/{stem}: failed ({err})")
-
-                if figures:
-                    cache_assets.mkdir(parents=True, exist_ok=True)
-                    for fig in figures:
-                        fname = Path(fig["src"]).name
-                        src_f = out_dir / fname
-                        if src_f.is_file():
-                            shutil.copy2(src_f, cache_assets / fname)
-                    cache_meta.parent.mkdir(parents=True, exist_ok=True)
-                    cache_meta.write_text(
-                        json.dumps(figures, indent=2), encoding="utf-8"
-                    )
+            elif mode == "live":
+                live_count += 1
+            elif mode == "harvested":
+                harvest_count += 1
+            elif mode == "failed":
+                msg = f"{cat_id}/{stem}: {err or 'unknown execution error'}"
+                failed_examples.append(msg)
+                print(f"[gallery] ERROR: {msg}", flush=True)
 
             # Extract API methods referenced in code or docstring for badges
             referenced_apis = sorted(
@@ -366,7 +446,11 @@ def build_gallery(
             }
             cat_items.append(item)
             all_items.append(item)
-            print(f"[gallery] {cat_id}/{stem:30s} -> {len(figures)} fig ({mode})")
+            if not use_parallel:
+                print(
+                    f"[gallery] {cat_id}/{stem:30s} -> {len(figures)} fig ({mode})",
+                    flush=True,
+                )
 
         categories_out.append(
             {
@@ -389,4 +473,9 @@ def build_gallery(
         f"[gallery] Built {len(all_items)} examples across {len(categories_out)} categories "
         f"(live={live_count}, harvested={harvest_count}, cached={cached_count})"
     )
+    if strict and failed_examples:
+        raise RuntimeError(
+            "Gallery execution failed in strict mode:\n  - "
+            + "\n  - ".join(failed_examples)
+        )
     return payload

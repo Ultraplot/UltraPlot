@@ -8,6 +8,8 @@ on:
       - "ultraplot/**"
       - "tools/cheatsheet/**"
       - "INSTALL.rst"
+      - "environment.yml"
+      - "pyproject.toml"
       - ".github/workflows/docs-links.yml"
   pull_request:
     branches: [main, devel]
@@ -16,6 +18,8 @@ on:
       - "ultraplot/**"
       - "tools/cheatsheet/**"
       - "INSTALL.rst"
+      - "environment.yml"
+      - "pyproject.toml"
       - ".github/workflows/docs-links.yml"
   schedule:
     # Weekly external link audit every Monday at 06:00 UTC
@@ -94,3 +98,54 @@ jobs:
 
       - name: Check external HTTP/HTTPS links
         run: python3 docs/scripts/check_links.py --site-dir docs/dist --check-external
+
+  docs-compatibility:
+    name: Verify docs compatibility (parallel execute)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: docs/requirements.txt
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install documentation dependencies & UltraPlot
+        run: |
+          uv venv .venv-docs
+          VIRTUAL_ENV="$PWD/.venv-docs" uv pip install -r docs/requirements.txt pytest
+          VIRTUAL_ENV="$PWD/.venv-docs" uv pip install --no-deps --no-build-isolation -e .
+
+      - name: Install Astro dependencies
+        run: npm --prefix docs ci
+
+      - name: Run documentation unit tests
+        run: >-
+          .venv-docs/bin/pytest -q
+          ultraplot/tests/test_docs_bookmarks.py
+          ultraplot/tests/test_docs_search.py
+          ultraplot/tests/test_docs_fetch_releases.py
+          ultraplot/tests/test_docstrings.py
+
+      - name: Execute RST guides, gallery, and comparisons in parallel
+        run: .venv-docs/bin/python docs/scripts/build_all.py --execute --no-fallback --strict --jobs 0
+
+      - name: Run Astro typecheck
+        run: npm --prefix docs run check
+
+      - name: Build static site
+        run: npm --prefix docs run build
+
+      - name: Verify internal links, anchors, generated assets, and RST conversion
+        run: .venv-docs/bin/python docs/scripts/check_links.py --site-dir docs/dist

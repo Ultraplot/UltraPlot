@@ -92,6 +92,19 @@ def configure_transparent_plotting() -> None:
     mpl.rcParams["docstring.hardcopy"] = True
 
 
+def resolve_jobs(jobs: int | None = None) -> int:
+    """Resolve worker count for parallel documentation execution.
+
+    ``None`` or ``<= 0`` auto-detects the available CPU count (capped at 2 on
+    Read the Docs' 2-vCPU/3 GB containers, and at 8 elsewhere to avoid
+    excessive memory usage from concurrent Matplotlib workers).
+    """
+    if jobs is None or jobs <= 0:
+        cap = 2 if os.environ.get("READTHEDOCS") == "True" else 8
+        return max(1, min(os.cpu_count() or 1, cap))
+    return max(1, int(jobs))
+
+
 def ensure_dirs() -> None:
     """Create generated output directories."""
     for path in (

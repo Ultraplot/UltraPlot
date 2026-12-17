@@ -268,3 +268,183 @@ def test_external_checks_share_one_request_for_source_line_links(tmp_path, monke
     report = check_links.check_site(tmp_path, check_external=True)
     assert calls == [url]
     assert report.broken_external == [(url, "HTTP 404", ["/"])]
+
+
+def test_resolve_jobs_handles_auto_and_explicit_values(monkeypatch):
+    _import_rst_to_md()
+    import env_setup
+
+    monkeypatch.delenv("READTHEDOCS", raising=False)
+    assert env_setup.resolve_jobs(1) == 1
+    assert env_setup.resolve_jobs(4) == 4
+    auto_jobs = env_setup.resolve_jobs(0)
+    assert 1 <= auto_jobs <= 8
+    assert env_setup.resolve_jobs(None) == auto_jobs
+
+    monkeypatch.setenv("READTHEDOCS", "True")
+    assert 1 <= env_setup.resolve_jobs(0) <= 2
+    assert env_setup.resolve_jobs(4) == 4
+
+
+def test_build_guides_parallel_and_strict_mode(monkeypatch, tmp_path):
+    import pytest
+
+    rst_to_md = _import_rst_to_md()
+    import build_guides
+
+    nb_dir = tmp_path / "notebooks"
+    content_dir = tmp_path / "content_guides"
+    gen_data_dir = tmp_path / "gen_data"
+    gen_public_dir = tmp_path / "gen_public"
+    cache_dir = tmp_path / "cache"
+    for d in (nb_dir, content_dir, gen_data_dir, gen_public_dir, cache_dir):
+        d.mkdir(parents=True)
+
+    (nb_dir / "alpha.py").write_text(
+        "# %% [raw]\n"
+        "# Alpha Guide\n"
+        "# ===========\n"
+        "#\n"
+        "# Intro text.\n"
+        "# %%\n"
+        "import ultraplot as uplt\n"
+        "fig, ax = uplt.subplots()\n"
+        "ax.plot([0, 1], [0, 1])\n",
+        encoding="utf-8",
+    )
+    (nb_dir / "beta.py").write_text(
+        "# %% [raw]\n"
+        "# Beta Guide\n"
+        "# ==========\n"
+        "#\n"
+        "# Second guide.\n"
+        "# %%\n"
+        "import ultraplot as uplt\n"
+        "fig, ax = uplt.subplots()\n"
+        "ax.plot([0, 1], [1, 0])\n",
+        encoding="utf-8",
+    )
+
+    manifest = [
+        {
+            "slug": "alpha",
+            "section": "Guides",
+            "order": 10,
+            "title": "Alpha",
+            "description": "First test guide.",
+        },
+        {
+            "slug": "beta",
+            "section": "Guides",
+            "order": 20,
+            "title": "Beta",
+            "description": "Second test guide.",
+        },
+    ]
+
+    monkeypatch.setattr(build_guides, "GUIDE_MANIFEST", manifest)
+    monkeypatch.setattr(build_guides, "NOTEBOOKS_DIR", nb_dir)
+    monkeypatch.setattr(build_guides, "CONTENT_GUIDES_DIR", content_dir)
+    monkeypatch.setattr(build_guides, "GENERATED_DATA_DIR", gen_data_dir)
+    monkeypatch.setattr(build_guides, "GENERATED_PUBLIC_DIR", gen_public_dir)
+    monkeypatch.setattr(build_guides, "CACHE_DIR", cache_dir)
+    monkeypatch.setattr(build_guides, "ensure_dirs", lambda: None)
+
+    out = build_guides.build_guides(
+        rst_to_md.LinkContext(),
+        force_execute=True,
+        execute=True,
+        allow_ipynb_fallback=False,
+        jobs=2,
+        strict=True,
+    )
+    assert [entry["slug"] for entry in out] == ["alpha", "beta"]
+    assert all(entry["figure_count"] == 1 for entry in out)
+    assert (content_dir / "alpha.mdx").is_file()
+    assert (content_dir / "beta.mdx").is_file()
+
+    # Strict mode raises when a guide cell fails
+    (nb_dir / "beta.py").write_text(
+        "# %% [raw]\n"
+        "# Beta Guide\n"
+        "# ==========\n"
+        "# %%\n"
+        "raise ValueError('intentional doc failure')\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="intentional doc failure"):
+        build_guides.build_guides(
+            rst_to_md.LinkContext(),
+            force_execute=True,
+            execute=True,
+            allow_ipynb_fallback=False,
+            jobs=2,
+            strict=True,
+        )
+
+
+def test_build_gallery_parallel_and_strict_mode(monkeypatch, tmp_path):
+    import pytest
+
+    rst_to_md = _import_rst_to_md()
+    import build_gallery
+
+    examples_dir = tmp_path / "examples"
+    cat_dir = examples_dir / "layouts"
+    gen_data_dir = tmp_path / "gen_data"
+    gen_public_dir = tmp_path / "gen_public"
+    cache_dir = tmp_path / "cache"
+    for d in (cat_dir, gen_data_dir, gen_public_dir, cache_dir):
+        d.mkdir(parents=True)
+
+    (cat_dir / "01_first.py").write_text(
+        '"""\nFirst Example\n=============\n\nSummary one.\n"""\n'
+        "import ultraplot as uplt\n"
+        "fig, ax = uplt.subplots()\n"
+        "ax.plot([0, 1], [0, 1])\n",
+        encoding="utf-8",
+    )
+    (cat_dir / "02_second.py").write_text(
+        '"""\nSecond Example\n==============\n\nSummary two.\n"""\n'
+        "import ultraplot as uplt\n"
+        "fig, ax = uplt.subplots()\n"
+        "ax.plot([0, 1], [1, 0])\n",
+        encoding="utf-8",
+    )
+
+    categories = [
+        {"id": "layouts", "title": "Layouts", "description": "Test category."}
+    ]
+    monkeypatch.setattr(build_gallery, "GALLERY_CATEGORIES", categories)
+    monkeypatch.setattr(build_gallery, "EXAMPLES_DIR", examples_dir)
+    monkeypatch.setattr(build_gallery, "GENERATED_DATA_DIR", gen_data_dir)
+    monkeypatch.setattr(build_gallery, "GENERATED_PUBLIC_DIR", gen_public_dir)
+    monkeypatch.setattr(build_gallery, "CACHE_DIR", cache_dir)
+    monkeypatch.setattr(build_gallery, "ensure_dirs", lambda: None)
+
+    payload = build_gallery.build_gallery(
+        rst_to_md.LinkContext(),
+        force_execute=True,
+        execute=True,
+        allow_legacy_fallback=False,
+        jobs=2,
+        strict=True,
+    )
+    assert [item["slug"] for item in payload["items"]] == ["01_first", "02_second"]
+    assert all(len(item["figures"]) == 1 for item in payload["items"])
+
+    # Strict mode raises when an example fails
+    (cat_dir / "02_second.py").write_text(
+        '"""\nBroken Example\n==============\n"""\n'
+        "raise RuntimeError('gallery boom')\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="gallery boom"):
+        build_gallery.build_gallery(
+            rst_to_md.LinkContext(),
+            force_execute=True,
+            execute=True,
+            allow_legacy_fallback=False,
+            jobs=2,
+            strict=True,
+        )

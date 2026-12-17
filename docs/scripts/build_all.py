@@ -28,7 +28,12 @@ from build_extras import (
 )
 from build_gallery import build_gallery
 from build_guides import build_guides, collect_guide_anchors
-from env_setup import GENERATED_DATA_DIR, ensure_dirs, ensure_writable_config_env
+from env_setup import (
+    GENERATED_DATA_DIR,
+    ensure_dirs,
+    ensure_writable_config_env,
+    resolve_jobs,
+)
 from rst_to_md import LinkContext
 
 
@@ -55,6 +60,18 @@ def main() -> None:
         "--no-fallback",
         action="store_true",
         help="Disable harvesting legacy pre-executed notebook/gallery images on optional-dep failure.",
+    )
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=0,
+        help="Parallel worker processes for executing guides, gallery examples, and comparisons (0 = auto, 1 = sequential).",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail with a non-zero exit code if any guide cell, gallery example, or comparison plot fails.",
     )
     parser.add_argument(
         "--skip-api", action="store_true", help="Skip API introspection."
@@ -91,11 +108,21 @@ def main() -> None:
     )
 
     execute_plots = not args.no_execute
+    jobs = resolve_jobs(args.jobs) if execute_plots else 1
+    if execute_plots:
+        print(f"[build] Executing docs with {jobs} parallel worker(s)", flush=True)
     build_rc_settings(ctx)
-    build_plot_types(execute=execute_plots)
+    build_plot_types(execute=execute_plots, strict=args.strict)
     build_cheatsheets()
     build_aliases()
-    build_why_comparisons(ctx, execute=execute_plots)
+    build_why_comparisons(
+        ctx,
+        execute=execute_plots,
+        force_execute=args.execute,
+        allow_fallback=not args.no_fallback,
+        jobs=jobs,
+        strict=args.strict,
+    )
     build_whats_new(fetch_online=args.fetch_releases)
     build_prose_pages(ctx)
 
@@ -105,6 +132,8 @@ def main() -> None:
             force_execute=args.execute,
             execute=execute_plots,
             allow_ipynb_fallback=not args.no_fallback,
+            jobs=jobs,
+            strict=args.strict,
         )
 
     if not args.skip_gallery:
@@ -113,6 +142,8 @@ def main() -> None:
             force_execute=args.execute,
             execute=execute_plots,
             allow_legacy_fallback=not args.no_fallback,
+            jobs=jobs,
+            strict=args.strict,
         )
 
     elapsed = time.perf_counter() - t0

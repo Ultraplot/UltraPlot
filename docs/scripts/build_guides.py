@@ -11,6 +11,7 @@ absent locally), converts RST prose cells to Markdown, and emits Astro MDX pages
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import contextlib
 import hashlib
 import io
@@ -31,6 +32,7 @@ from env_setup import (
     configure_transparent_plotting,
     ensure_dirs,
     ensure_writable_config_env,
+    resolve_jobs,
 )
 from rst_to_md import (
     LinkContext,
@@ -452,10 +454,14 @@ def _guide_content_hash(cells: list[NotebookCell]) -> str:
 
 
 def _restore_cached_outputs(
-    slug: str, digest: str, cells: list[NotebookCell], out_dir: Path
+    slug: str,
+    digest: str,
+    cells: list[NotebookCell],
+    out_dir: Path,
+    cache_dir: Path = CACHE_DIR,
 ) -> bool:
-    cache_meta = CACHE_DIR / "guides" / slug / f"{digest}.json"
-    cache_assets = CACHE_DIR / "guides" / slug / digest
+    cache_meta = cache_dir / "guides" / slug / f"{digest}.json"
+    cache_assets = cache_dir / "guides" / slug / digest
     if not cache_meta.is_file():
         return False
     meta = json.loads(cache_meta.read_text(encoding="utf-8"))
@@ -473,9 +479,13 @@ def _restore_cached_outputs(
 
 
 def _save_cached_outputs(
-    slug: str, digest: str, cells: list[NotebookCell], out_dir: Path
+    slug: str,
+    digest: str,
+    cells: list[NotebookCell],
+    out_dir: Path,
+    cache_dir: Path = CACHE_DIR,
 ) -> None:
-    cache_root = CACHE_DIR / "guides" / slug
+    cache_root = cache_dir / "guides" / slug
     cache_assets = cache_root / digest
     cache_assets.mkdir(parents=True, exist_ok=True)
     meta: dict[str, Any] = {}
@@ -500,12 +510,67 @@ def _yaml_escape(val: str) -> str:
     return json.dumps(val, ensure_ascii=False)
 
 
+def _process_guide_execution(
+    task: tuple[str, Path, Path, Path, bool, bool, bool],
+) -> tuple[str, list[NotebookCell], str, list[str]]:
+    """Parse and execute (or restore from cache) a single Jupytext guide."""
+    slug, nb_path, out_dir, cache_dir, force_execute, execute, allow_ipynb_fallback = (
+        task
+    )
+    ensure_writable_config_env()
+
+    cells = parse_jupytext_percent(nb_path)
+    digest = _guide_content_hash(cells)
+    mode = "live"
+
+    if not force_execute and _restore_cached_outputs(
+        slug, digest, cells, out_dir, cache_dir=cache_dir
+    ):
+        mode = "cached"
+    elif not execute:
+        mode = "skipped"
+    else:
+        ok = _execute_guide_cells(slug, cells, out_dir)
+        if ok:
+            _save_cached_outputs(slug, digest, cells, out_dir, cache_dir=cache_dir)
+        elif allow_ipynb_fallback:
+            # Try harvesting complete outputs from pre-executed notebook when optional
+            # dependencies (cartopy, basemap, xarray, seaborn, etc.) are missing locally
+            fallback_cells = parse_jupytext_percent(nb_path)
+            if _harvest_from_ipynb(slug, fallback_cells, out_dir):
+                # Preserve any freshly executed figures where fallback had none,
+                # and fill failed cells from harvested outputs
+                for live_c, fb_c in zip(
+                    [c for c in cells if c.kind == "code"],
+                    [c for c in fallback_cells if c.kind == "code"],
+                ):
+                    if live_c.error or (not live_c.outputs and fb_c.outputs):
+                        live_c.outputs = fb_c.outputs
+                        live_c.stdout = fb_c.stdout or live_c.stdout
+                        live_c.error = None
+                _save_cached_outputs(slug, digest, cells, out_dir, cache_dir=cache_dir)
+                mode = "hybrid"
+            else:
+                mode = "partial"
+        else:
+            mode = "failed"
+
+    errors = [
+        f"{slug} (cell {cell.code_index}): {cell.error}"
+        for cell in cells
+        if cell.kind == "code" and cell.error
+    ]
+    return slug, cells, mode, errors
+
+
 def build_guides(
     ctx: LinkContext,
     *,
     force_execute: bool = False,
     execute: bool = True,
     allow_ipynb_fallback: bool = True,
+    jobs: int = 1,
+    strict: bool = False,
 ) -> list[dict[str, Any]]:
     """Build all 18 Jupytext guides into Astro MDX files and generated figure assets."""
     ensure_writable_config_env()
@@ -515,51 +580,83 @@ def build_guides(
     executed_live = 0
     harvested = 0
     cached_hits = 0
+    all_errors: list[str] = []
 
+    tasks: list[tuple[str, Path, Path, Path, bool, bool, bool]] = []
+    present_entries: list[dict[str, Any]] = []
     for entry in GUIDE_MANIFEST:
         slug = entry["slug"]
         nb_path = NOTEBOOKS_DIR / f"{slug}.py"
         if not nb_path.is_file():
-            print(f"[guides] WARNING: missing notebook {nb_path}")
+            msg = f"missing notebook {nb_path}"
+            print(f"[guides] WARNING: {msg}")
+            all_errors.append(f"{slug}: {msg}")
             continue
-
-        cells = parse_jupytext_percent(nb_path)
-        digest = _guide_content_hash(cells)
+        present_entries.append(entry)
         out_dir = GENERATED_PUBLIC_DIR / "guides" / slug
+        tasks.append(
+            (
+                slug,
+                nb_path,
+                out_dir,
+                CACHE_DIR,
+                force_execute,
+                execute,
+                allow_ipynb_fallback,
+            )
+        )
 
-        mode = "live"
-        if not force_execute and _restore_cached_outputs(slug, digest, cells, out_dir):
-            mode = "cached"
+    worker_count = resolve_jobs(jobs)
+    use_parallel = worker_count > 1 and len(tasks) > 1 and (execute or force_execute)
+    results: dict[str, tuple[list[NotebookCell], str, list[str]]] = {}
+
+    if use_parallel:
+        max_workers = min(worker_count, len(tasks))
+        print(
+            f"[guides] Building {len(tasks)} guides in parallel ({max_workers} workers)...",
+            flush=True,
+        )
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=max_workers
+        ) as executor:
+            future_to_slug = {
+                executor.submit(_process_guide_execution, task): task[0]
+                for task in tasks
+            }
+            for future in concurrent.futures.as_completed(future_to_slug):
+                slug = future_to_slug[future]
+                _, cells, mode, errors = future.result()
+                results[slug] = (cells, mode, errors)
+                fig_total = sum(
+                    len(c.outputs) for c in cells if c.kind == "code" and c.outputs
+                )
+                print(
+                    f"[guides] {slug:20s} -> {fig_total:2d} figures ({mode})",
+                    flush=True,
+                )
+    else:
+        for task in tasks:
+            slug, cells, mode, errors = _process_guide_execution(task)
+            results[slug] = (cells, mode, errors)
+
+    for entry in present_entries:
+        slug = entry["slug"]
+        cells, mode, errors = results[slug]
+
+        if mode == "cached":
             cached_hits += 1
-        elif not execute:
-            mode = "skipped"
-        else:
-            ok = _execute_guide_cells(slug, cells, out_dir)
-            if ok:
-                _save_cached_outputs(slug, digest, cells, out_dir)
-                executed_live += 1
-            elif allow_ipynb_fallback:
-                # Try harvesting complete outputs from pre-executed notebook when optional
-                # dependencies (cartopy, basemap, xarray, seaborn, etc.) are missing locally
-                fallback_cells = parse_jupytext_percent(nb_path)
-                if _harvest_from_ipynb(slug, fallback_cells, out_dir):
-                    # Preserve any freshly executed figures where fallback had none,
-                    # and fill failed cells from harvested outputs
-                    for live_c, fb_c in zip(
-                        [c for c in cells if c.kind == "code"],
-                        [c for c in fallback_cells if c.kind == "code"],
-                    ):
-                        if live_c.error or (not live_c.outputs and fb_c.outputs):
-                            live_c.outputs = fb_c.outputs
-                            live_c.stdout = fb_c.stdout or live_c.stdout
-                            live_c.error = None
-                    _save_cached_outputs(slug, digest, cells, out_dir)
-                    mode = "hybrid"
-                    harvested += 1
-                else:
-                    print(f"[guides] {slug}: partial execution (missing optional deps)")
-            else:
-                print(f"[guides] {slug}: execution errors occurred")
+        elif mode == "live":
+            executed_live += 1
+        elif mode == "hybrid":
+            harvested += 1
+        elif mode == "partial":
+            print(f"[guides] {slug}: partial execution (missing optional deps)")
+        elif mode == "failed":
+            print(f"[guides] {slug}: execution errors occurred")
+
+        for err in errors:
+            print(f"[guides] ERROR: {err}", flush=True)
+            all_errors.append(err)
 
         # Assemble MDX document (share heading hierarchy and external targets across cells)
         extracted_title: str | None = None
@@ -639,7 +736,10 @@ def build_guides(
                 "url": f"/guides/{slug}",
             }
         )
-        print(f"[guides] {slug:20s} -> {figure_count:2d} figures ({mode})", flush=True)
+        if not use_parallel:
+            print(
+                f"[guides] {slug:20s} -> {figure_count:2d} figures ({mode})", flush=True
+            )
 
     (GENERATED_DATA_DIR / "guides_index.json").write_text(
         json.dumps(manifest_out, indent=2),
@@ -649,4 +749,8 @@ def build_guides(
         f"[guides] Built {len(manifest_out)} guides "
         f"(live={executed_live}, hybrid/harvest={harvested}, cached={cached_hits})"
     )
+    if strict and all_errors:
+        raise RuntimeError(
+            "Guide execution failed in strict mode:\n  - " + "\n  - ".join(all_errors)
+        )
     return manifest_out
