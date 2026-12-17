@@ -21,7 +21,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.2.5",
     "@fontsource-variable/newsreader": "^5.2.5",
     "astro": "^5.7.10",
-    "katex": "^0.16.22",
+    "katex": "^0.18.2",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0"
   },
