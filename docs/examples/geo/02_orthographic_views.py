@@ -28,19 +28,21 @@ fig = uplt.figure(refwidth=3, share=0)
 ax1 = fig.subplot(121, proj="ortho", proj_kw={"lon0": -100, "lat0": 35})
 ax2 = fig.subplot(122, proj="ortho", proj_kw={"lon0": 80, "lat0": -15})
 
-# Sanzo Wada, combination 345.
+# Wada-inspired high-contrast archival palette.
 for ax, title in zip([ax1, ax2], ["Western Hemisphere", "Eastern Hemisphere"]):
-    ax.plot(lon, lat, transform=ccrs.PlateCarree(), lw=2, color="#793327")
+    ax.plot(lon, lat, transform=ccrs.PlateCarree(), lw=2, color="#b8292f")
     ax.format(
         lonlines=60,
         latlines=30,
         title=title,
         land=True,
         ocean=True,
-        oceancolor="#bce4e5",
-        landcolor="#62c6bf",
-        gridcolor="#6450a1",
-        gridalpha=0.25,
+        oceancolor="#27536b",
+        landcolor="#e3c598",
+        coast=True,
+        coastlinewidth=0.5,
+        gridcolor="#dce6ea",
+        gridalpha=0.28,
     )
 
 fig.format(suptitle="Orthographic views of a global track")

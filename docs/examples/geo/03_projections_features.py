@@ -27,14 +27,16 @@ fig, axs = uplt.subplots(
     share=0,
 )
 
-# Sanzo Wada, combination 339. Keep the land and ocean colours consistent.
+# Wada-inspired high-contrast archival palette. Keep land and ocean consistent.
 axs.format(
     land=True,
-    landcolor="#d8a37b",
+    landcolor="#d8b48c",
     ocean=True,
-    oceancolor="#a5c8d1",
-    gridcolor="#40456a",
-    gridalpha=0.25,
+    oceancolor="#c5dce2",
+    coast=True,
+    coastlinewidth=0.5,
+    gridcolor="#24354c",
+    gridalpha=0.28,
     labels=False,
 )
 
@@ -45,8 +47,8 @@ axs[2].format(
     lonlim=(-10, 40),
     latlim=(32, 63),
     borders=True,
-    borderscolor="#40456a",
-    borderslinewidth=0.5,
+    borderscolor="#24354c",
+    borderslinewidth=0.55,
 )
 
 fig.show()

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import HeroIconStage from "../components/HeroIconStage.astro";
+import RtdVersionSwitcher from "../components/RtdVersionSwitcher.astro";
 import { Code } from "astro:components";
 import { TOP_NAV } from "../lib/navigation";
 import { formatShortVersion } from "../lib/markdown";
@@ -233,6 +234,8 @@ const references = [
       </div>
 
       <div class="uplt-topnav-actions">
+        <RtdVersionSwitcher variant="hero" />
+
         <button
           type="button"
           class="uplt-topnav-search"
@@ -564,7 +567,7 @@ const references = [
   /* Floating Top Navigation inside Hero Stage */
   .uplt-topnav {
     position: relative;
-    z-index: 6;
+    z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;

@@ -486,3 +486,8 @@ pre:hover .uplt-code-copy,
     background: var(--accent-soft-hover);
   }
 }
+
+/* Hide native Read the Docs flyout only after the top-banner switcher mounts valid versions */
+html.uplt-rtd-switcher-ready readthedocs-flyout {
+  display: none !important;
+}

@@ -105,9 +105,9 @@
   /* Figures */
   --figure-bg: #141e1b;
   --figure-border: #25342f;
-  /* Soft sage behind transparent figures. Keep the larger view light for fine ticks. */
+  /* Soft mist plate behind transparent figures for crisp contrast on fine ticks. */
   --plot-plate-bg: #dce5df;
-  --plot-preview-bg: #becdc4;
+  --plot-preview-bg: #e9efec;
 
   color-scheme: dark;
 }
