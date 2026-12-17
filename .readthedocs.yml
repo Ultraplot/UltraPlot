@@ -11,7 +11,7 @@ build:
     - python -m pip install -q uv
     - uv venv "$READTHEDOCS_VIRTUALENV_PATH"
     - VIRTUAL_ENV="$READTHEDOCS_VIRTUALENV_PATH" uv pip install -r docs/requirements.txt
-    - VIRTUAL_ENV="$READTHEDOCS_VIRTUALENV_PATH" uv pip install --no-deps --no-build-isolation -e .
+    - VIRTUAL_ENV="$READTHEDOCS_VIRTUALENV_PATH" uv pip install --no-deps -e .
     - '"$READTHEDOCS_VIRTUALENV_PATH/bin/python" docs/scripts/build_all.py --execute --fetch-releases --jobs 2'
     - npm --prefix docs ci
     - npm --prefix docs run build

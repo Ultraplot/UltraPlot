@@ -125,7 +125,7 @@ jobs:
         run: |
           uv venv .venv-docs
           VIRTUAL_ENV="$PWD/.venv-docs" uv pip install -r docs/requirements.txt pytest
-          VIRTUAL_ENV="$PWD/.venv-docs" uv pip install --no-deps --no-build-isolation -e .
+          VIRTUAL_ENV="$PWD/.venv-docs" uv pip install --no-deps -e .
 
       - name: Install Astro dependencies
         run: npm --prefix docs ci
