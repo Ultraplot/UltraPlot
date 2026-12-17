@@ -1,0 +1,86 @@
+---
+import { Code } from "astro:components";
+import DocsLayout from "../../../layouts/DocsLayout.astro";
+import FigureOutput from "../../../components/FigureOutput.astro";
+import galleryData from "../../../data/generated/gallery.json";
+import { renderBlockMarkdown } from "../../../lib/markdown";
+import { withBase } from "../../../lib/url";
+
+export function getStaticPaths() {
+  return galleryData.items.map((item) => ({
+    params: { category: item.category, slug: item.slug },
+    props: { item },
+  }));
+}
+
+const { item } = Astro.props;
+// In --no-execute builds every figures array can be empty (inferred as never[]).
+const figures: { src: string; format: string }[] = item.figures;
+const headings = [
+  { depth: 2, slug: "rendered-output", text: "Rendered output" },
+  { depth: 2, slug: "source-code", text: "Source code" },
+];
+---
+
+<DocsLayout
+  title={item.title}
+  description={item.summary}
+  section={`Gallery — ${item.category_title}`}
+  headings={headings}
+  sourceFile={item.source_path}
+  wide={true}
+  hideLead={Boolean(item.description_md)}
+>
+  <div class="uplt-gal-detail-bar" data-pagefind-ignore>
+    <a href={withBase(`/gallery#${item.category}`)} class="uplt-btn">
+      ← Back to {item.category_title}
+    </a>
+    <a href={item.source_url} target="_blank" rel="noopener noreferrer" class="uplt-btn">
+      View on GitHub
+    </a>
+    {
+      item.apis.map((method) => (
+        <a href={withBase(`/api/ultraplot.axes.PlotAxes#${method}`)} class="uplt-gal-api-ref">
+          <code>PlotAxes.{method}()</code>
+        </a>
+      ))
+    }
+  </div>
+
+  {item.description_md && <div set:html={renderBlockMarkdown(item.description_md)} />}
+
+  <h2 id="rendered-output">Rendered output</h2>
+  {
+    figures.length > 0 ? (
+      figures.map((fig, idx) => (
+        <FigureOutput
+          src={fig.src}
+          alt={`${item.title} (Figure ${idx + 1})`}
+          format={fig.format}
+        />
+      ))
+    ) : (
+      <p class="uplt-callout uplt-callout-note">
+        This example requires optional geospatial or statistical dependencies to render locally.
+      </p>
+    )
+  }
+
+  <h2 id="source-code">Source code</h2>
+  <Code
+    code={item.code}
+    lang="python"
+    theme="github-dark-dimmed"
+  />
+</DocsLayout>
+
+<style>
+  .uplt-gal-detail-bar {
+    max-width: 100% !important;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+  }
+</style>

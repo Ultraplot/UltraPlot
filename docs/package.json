@@ -1,0 +1,33 @@
+{
+  "name": "ultraplot-docs",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scientific-editorial Astro documentation site for UltraPlot",
+  "scripts": {
+    "generate": "python3 scripts/build_all.py",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "start": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build && npx pagefind --site dist && python3 scripts/build_redirects.py --site-dir dist",
+    "build:all": "npm run generate && npm run build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "check:links": "python3 scripts/check_links.py --site-dir dist"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^4.2.5",
+    "@astrojs/sitemap": "^3.3.1",
+    "@fontsource-variable/inter": "^5.2.5",
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "@fontsource-variable/newsreader": "^5.2.5",
+    "astro": "^5.7.10",
+    "katex": "^0.16.22",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "pagefind": "^1.3.0",
+    "typescript": "^5.8.3"
+  }
+}

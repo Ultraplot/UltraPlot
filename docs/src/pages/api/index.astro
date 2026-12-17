@@ -1,0 +1,278 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import apiIndex from "../../data/generated/api_index.json";
+import { formatShortVersion, renderInlineMarkdown } from "../../lib/markdown";
+import { withBase } from "../../lib/url";
+
+const shortVersion = formatShortVersion(apiIndex.version);
+
+const headings = apiIndex.groups.map((g) => ({
+  depth: 2,
+  slug: g.id,
+  text: g.title,
+}));
+---
+
+<DocsLayout
+  title="API reference"
+  description={`Comprehensive reference for UltraPlot v${shortVersion} covering ${apiIndex.total_symbols} public classes, functions, and objects across ${apiIndex.groups.length} modules.`}
+  section="Reference"
+  headings={headings}
+  wide={true}
+>
+  <p>
+    All public objects below are imported into the top-level <code>ultraplot</code> namespace.
+    Use <code>help(uplt.object)</code> in Python to inspect combined UltraPlot and Matplotlib
+    docstrings interactively.
+  </p>
+
+  <p>
+    UltraPlot removes the associated documentation when functionality is deprecated (see{" "}
+    <a href={withBase("/whats-new")}>What's New</a>). However, UltraPlot adheres to{" "}
+    <a href="https://jacobtomlinson.dev/effver/" target="_blank" rel="noopener noreferrer">
+      effort versioning
+    </a>, so existing code using deprecated functionality continues to work and issues warnings
+    rather than errors.
+  </p>
+
+  <aside class="uplt-callout uplt-callout-important">
+    <p class="uplt-callout-title">Important</p>
+    <p>
+      The documentation for "wrapper" functions like <code>standardize_1d</code> and{" "}
+      <code>cmap_changer</code> from UltraPlot &lt; 0.8.0 can now be found under individual{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes")}><code>PlotAxes</code></a> methods like{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes#plot")}><code>plot</code></a> and{" "}
+      <a href={withBase("/api/ultraplot.axes.PlotAxes#pcolor")}><code>pcolor</code></a>. Calling{" "}
+      <code>help(ax.method)</code> in Python shows both the UltraPlot and original Matplotlib
+      documentation.
+    </p>
+  </aside>
+
+  <div class="uplt-api-toolbar" data-api-toolbar data-pagefind-ignore>
+    <svg class="uplt-api-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+    <input
+      type="search"
+      class="uplt-api-search"
+      placeholder="Filter classes, functions, or modules — Figure, subplots, Colormap, GeoAxes…"
+      aria-label="Filter API symbols"
+      data-api-search
+    />
+    <span class="uplt-api-count" data-api-count>{apiIndex.total_symbols} symbols</span>
+  </div>
+
+  {
+    apiIndex.groups.map((group) => (
+      <section class="uplt-api-group" data-api-group={group.id}>
+        <div class="uplt-api-group-head">
+          <h2 id={group.id} data-api-module={group.module}>{group.title}</h2>
+          <code class="uplt-api-mod">{group.module}</code>
+        </div>
+        <p class="uplt-api-group-desc">{group.description}</p>
+
+        <div class="uplt-api-grid">
+          {group.entries.map((entry) => (
+            <a
+              href={withBase(entry.url)}
+              class="uplt-api-card"
+              data-api-card
+              data-search={`${entry.name} ${entry.qualname} ${entry.kind} ${entry.summary} ${group.module}`.toLowerCase()}
+            >
+              <div class="uplt-api-card-top">
+                <span class="uplt-api-name">
+                  <code>{entry.name}</code>
+                </span>
+                <span class:list={["uplt-api-kind", `is-${entry.kind}`]}>{entry.kind}</span>
+              </div>
+              {entry.summary && (
+                <p
+                  class="uplt-api-summary"
+                  set:html={renderInlineMarkdown(entry.summary, { allowLinks: false })}
+                />
+              )}
+              {entry.kind === "class" && (entry.method_count > 0 || entry.property_count > 0) && (
+                <div class="uplt-api-counts">
+                  {entry.method_count > 0 && <span>{entry.method_count} methods</span>}
+                  {entry.property_count > 0 && <span>{entry.property_count} properties</span>}
+                </div>
+              )}
+            </a>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const toolbar = document.querySelector("[data-api-toolbar]");
+    if (!toolbar) return;
+    const input = toolbar.querySelector("[data-api-search]");
+    const countEl = toolbar.querySelector("[data-api-count]");
+    const cards = Array.from(document.querySelectorAll("[data-api-card]"));
+    const groups = Array.from(document.querySelectorAll("[data-api-group]"));
+
+    input.addEventListener("input", () => {
+      const q = (input.value || "").trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const visible = !q || (card.dataset.search || "").includes(q);
+        card.hidden = !visible;
+        if (visible) shown++;
+      }
+      for (const group of groups) {
+        group.hidden = group.querySelector("[data-api-card]:not([hidden])") === null;
+      }
+      countEl.textContent = `${shown} ${shown === 1 ? "symbol" : "symbols"}`;
+    });
+  })();
+</script>
+
+<style>
+  .uplt-api-toolbar {
+    max-width: 100% !important;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 1.5rem 0 2.5rem;
+    padding: 0.4rem 0.1rem 0.55rem;
+    border-bottom: 1px solid var(--border-strong);
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-api-toolbar:focus-within {
+    border-bottom-color: var(--accent);
+  }
+
+  .uplt-api-search-ico {
+    color: var(--ink-subtle);
+    flex-shrink: 0;
+  }
+
+  .uplt-api-search {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.94rem;
+    outline: none;
+  }
+
+  .uplt-api-count {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+    white-space: nowrap;
+  }
+
+  .uplt-api-group {
+    max-width: 100% !important;
+    margin-bottom: 2.75rem;
+  }
+
+  .uplt-api-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .uplt-api-group-head h2 {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  .uplt-api-mod {
+    font-size: 0.8rem !important;
+    color: var(--ink-subtle) !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  .uplt-api-group-desc {
+    color: var(--ink-muted);
+    margin: 0 0 1.1rem;
+  }
+
+  .uplt-api-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  .uplt-api-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    text-decoration: none !important;
+    color: inherit;
+    transition: border-color 130ms ease, background-color 130ms ease;
+  }
+
+  .uplt-api-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-api-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .uplt-api-name code {
+    font-size: 0.9rem !important;
+    font-weight: 700;
+    color: var(--ink) !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .uplt-api-kind {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 0.88rem;
+    color: var(--ink-subtle);
+    white-space: nowrap;
+  }
+
+  .uplt-api-kind.is-class {
+    color: var(--accent);
+  }
+
+  .uplt-api-summary {
+    margin: 0 !important;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .uplt-api-counts {
+    margin-top: auto;
+    padding-top: 0.35rem;
+    display: flex;
+    gap: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-subtle);
+  }
+</style>

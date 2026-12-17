@@ -1,4 +1,0 @@
-# Use SVG because quality of examples is highest priority
-# Tested SVG vs. PNG and speeds are comparable!
-inlineformat: svg
-docstring.hardcopy: True

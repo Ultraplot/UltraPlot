@@ -90,6 +90,16 @@ IGNORED_DOCS = {
     "changes.rst",
 }
 
+IGNORED_DOC_DIRS = {
+    "node_modules",
+    "dist",
+    ".astro",
+    ".cache",
+    "scripts",
+    "public",
+    "__pycache__",
+}
+
 STOPWORDS = {
     "a",
     "an",
@@ -141,12 +151,15 @@ def _text_files():
 
     seen: set[Path] = set()
 
-    for pattern in ("**/*.rst", "**/*.md", "**/*.py"):
+    for pattern in ("**/*.rst", "**/*.md", "**/*.mdx", "**/*.py"):
         for path in DOCS.glob(pattern):
             if path in seen:
                 continue
 
             seen.add(path)
+
+            if any(part in IGNORED_DOC_DIRS for part in path.relative_to(DOCS).parts):
+                continue
 
             if path.name.lower() in IGNORED_DOCS:
                 continue

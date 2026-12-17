@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const loader = fs.readFileSync(path.join(__dirname, "../../../docs/_ext/drawio-lazy.js"), "utf8");
+const loader = fs.readFileSync(path.join(__dirname, "../../../docs/public/scripts/drawio-lazy.js"), "utf8");
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 function element() {
