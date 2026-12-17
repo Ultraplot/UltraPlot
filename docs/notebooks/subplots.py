@@ -149,16 +149,12 @@ axs.format(
 #   like with `refwidth` and `refheight`. If both the width and height are specified
 #   (e.g., using `figsize`), then `refaspect` is ignored and the figure size is fixed.
 #   Note that `figwidth` and `figheight` always override `refwidth` and `refheight`.
-# * `journal` sets the physical dimensions of the figure to meet requirements
-#   for submission to an academic journal. For example, ``journal='nat1'`` sets
-#   `figwidth` according to the `*Nature* standard for single-column figures
-#   <https://www.nature.com/nature/for-authors/formatting-guide>`__ and
-#   ``journal='aaas2'`` sets `figwidth` according to the
-#   `*Science* standard for dual-column figures
-#   <https://www.sciencemag.org/authors/instructions-preparing-initial-manuscript>`__.
-#   See :ref:`this table <journal_table>` for the currently available journal
-#   specifications (feel free to add to this list with a :ref:`pull request
-#   <contrib_pr>`).
+# * `journal` selects a :ref:`preset figure size <journal_table>`. For example,
+#   ``journal='nat1'`` sets `figwidth` to 89 mm and ``journal='aaas2'`` sets
+#   `figwidth` to 12 cm. Compare the preset with your target layout using the
+#   `Nature formatting guide <https://www.nature.com/nature/for-authors/formatting-guide>`__
+#   or the `Science manuscript template
+#   <https://www.overleaf.com/latex/templates/latex-template-for-science-family-journals/kjytmmfyxthd>`__.
 #
 # The below examples demonstrate how different keyword arguments and
 # subplot arrangements influence the figure size algorithm.

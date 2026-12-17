@@ -67,11 +67,10 @@
 #        #. The EPS format is outdated and does not support transparent graphic
 #           elements.
 #
-#    In case you *do* need a raster format like PNG, UltraPlot increases the
-#    default :rcraw:`savefig.dpi` to 1000 dots per inch, which is
-#    `recommended <https://www.pnas.org/page/authors/format>`__ by most journals
-#    as the minimum resolution for figures containing lines and text. See the
-#    :ref:`configuration section <ug_ultraplotrc>` for how to change these settings.
+#    For raster formats like PNG, UltraPlot sets :rcraw:`savefig.dpi` to 1000
+#    dots per inch by default. Check the journal's requirements for your type
+#    of figure and adjust the resolution in the
+#    :ref:`configuration settings <ug_ultraplotrc>`.
 #
 
 # %%
