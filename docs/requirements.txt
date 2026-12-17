@@ -1,0 +1,17 @@
+# Lean wheel-based dependencies for building UltraPlot's Astro documentation.
+# Used by Read the Docs and GitHub Actions docs-compatibility with `uv` for
+# fast (~10s) environment setup instead of solving the full conda-forge dev env.
+numpy>=1.26.0
+matplotlib>=3.9,<3.11
+scipy
+pandas
+xarray
+networkx
+cftime
+astropy
+cartopy
+basemap>=2.0.0
+mpltern
+pycirclize>=1.10.1
+markdown
+pillow

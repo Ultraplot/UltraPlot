@@ -121,20 +121,13 @@ def _file_to_route(path: Path, site_dir: Path) -> str:
     return "/" + rel
 
 
-def _strip_base_path(url_path: str, base_path: str) -> str:
-    if not base_path or base_path == "/":
-        return url_path
-    norm_base = "/" + base_path.strip("/")
-    if url_path == norm_base or url_path == norm_base + "/":
-        return "/"
-    if url_path.startswith(norm_base + "/"):
-        return url_path[len(norm_base) :]
-    return url_path
-
-
 def _resolve_target(url_path: str, site_dir: Path, base_path: str = "") -> Path | None:
-    stripped = _strip_base_path(unquote(url_path), base_path)
-    clean = stripped.lstrip("/")
+    path = unquote(url_path)
+    if path != base_path and not path.startswith(base_path + "/"):
+        # A link outside the version prefix will miss the deployed site, even
+        # when a file with the same suffix happens to exist in the build.
+        return None
+    clean = path.removeprefix(base_path).lstrip("/")
     if not clean:
         candidate = site_dir / "index.html"
         return candidate if candidate.is_file() else None
@@ -219,6 +212,7 @@ def check_site(
 
     adjacency: dict[Path, set[Path]] = defaultdict(set)
     external_urls: dict[str, set[str]] = defaultdict(set)
+    base_path = ("/" + base_path.strip("/")).rstrip("/")
 
     for html_path, parser in pages.items():
         route = _file_to_route(html_path, site_dir)
@@ -226,6 +220,7 @@ def check_site(
             base_url = route if route.endswith("/") else route + "/"
         else:
             base_url = "/" + html_path.relative_to(site_dir).as_posix()
+        base_url = base_path + base_url
 
         if check_rst_leaks:
             visible = "".join(parser.text_chunks)
@@ -239,6 +234,8 @@ def check_site(
             if not val or val.startswith(("mailto:", "tel:", "javascript:", "data:")):
                 continue
 
+            if val.startswith("//"):
+                val = "https:" + val
             parsed = urlparse(val)
             if parsed.scheme in ("http", "https"):
                 if tag == "a":
@@ -430,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--base-path",
         default="",
-        help="Optional site base path prefix (e.g. /en/latest).",
+        help="Require internal URLs to stay under this site prefix (e.g. /en/latest).",
     )
     parser.add_argument(
         "--allow-orphan",
