@@ -13,6 +13,7 @@ from astropy.visualization.wcsaxes.core import WCSAxes
 from astropy.wcs.wcsapi import BaseHighLevelWCS, BaseLowLevelWCS
 
 from ..config import rc
+from ..internals import _pop_rc
 from ..utils import _not_none
 from . import base, plot
 
@@ -22,6 +23,24 @@ except ImportError:
     from typing_extensions import override
 
 ASTROPY_WCS_TYPES = (BaseLowLevelWCS, BaseHighLevelWCS)
+
+
+def _ticklabel_sides(coord):
+    """Return the requested WCS label sides, including before the first draw."""
+    if hasattr(coord, "get_ticklabel_visible"):  # Astropy 7.2+
+        visible = coord.get_ticklabel_visible()
+    else:
+        labels = (
+            coord._ticklabels if hasattr(coord, "_ticklabels") else coord.ticklabels
+        )
+        visible = labels.get_visible()
+    if not visible:
+        return ()
+    if hasattr(coord, "get_ticklabel_position"):
+        return coord.get_ticklabel_position()
+    # Astropy 6 filters get_visible_axes() down to ticks already drawn.
+    positions = coord.ticklabels._visible_axes
+    return coord.frame if positions == "all" else positions
 
 
 class AstroAxes(plot.PlotAxes, WCSAxes):
@@ -227,22 +246,15 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
             major["labelcolor"] = ticklabelcolor
         if ticklabelsize is not None:
             major["labelsize"] = ticklabelsize
+        if gridcolor is not None:
+            # Styling through tick_params preserves visibility and grid type.
+            major["grid_color"] = gridcolor
         if major:
             coord.tick_params(**major)
         if ticklabelweight is not None:
             coord.set_ticklabel(weight=ticklabelweight)
-        if grid is not None or gridcolor is not None:
-            kw = {}
-            if gridcolor is not None:
-                kw["color"] = gridcolor
-            draw_grid = (
-                bool(grid)
-                if grid is not None
-                else bool(
-                    getattr(coord, "_grid_lines_kwargs", {}).get("visible", False)
-                )
-            )
-            coord.grid(draw_grid=draw_grid, **kw)
+        if grid is not None:
+            coord.grid(draw_grid=bool(grid))
 
     def _update_axis_label(
         self,
@@ -375,36 +387,15 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         ``'r'``) or the special ``'#'`` default token. Figure-level sharing
         logic wants plain on/off state per side, so we normalize that here.
         """
-        axis = "x" if side in ("labelbottom", "labeltop") else "y"
+        token = side.removeprefix("label")[:1]
+        axis = "x" if token in ("b", "t") else "y"
         coord = self._get_coord_helper(axis)
-        if coord is None or not coord.get_ticklabel_visible():
+        if coord is None:
             return False
-        positions = coord.get_ticklabel_position()
-        tokens = {
-            "labelbottom": "b",
-            "labeltop": "t",
-            "labelleft": "l",
-            "labelright": "r",
-            "bottom": "b",
-            "top": "t",
-            "left": "l",
-            "right": "r",
-        }
-        token = tokens.get(side, side)
-        if token in positions:
-            return True
-        # These are default tokens used by Astropy to indicate sides.
-        if "#" in positions:
+        positions = _ticklabel_sides(coord)
+        if "#" in positions and len(positions) == 1:
             return token == ("b" if axis == "x" else "l")
-        return False
-
-    @override
-    def _get_ticklabel_state(self, axis: str) -> dict[str, bool]:
-        """
-        Override `base.Axes._get_ticklabel_state` for WCS ticklabel sides.
-        """
-        sides = ("top", "bottom") if axis == "x" else ("left", "right")
-        return {f"label{side}": self._is_ticklabel_on(f"label{side}") for side in sides}
+        return token in positions
 
     @override
     def _set_ticklabel_state(self, axis: str, state: dict):
@@ -472,8 +463,6 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         ylabelsize=None,
         xlabelweight=None,
         ylabelweight=None,
-        grid=None,
-        gridcolor=None,
         xgrid=None,
         ygrid=None,
         xgridcolor=None,
@@ -491,8 +480,13 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         """
         if aspect is not None:
             self.set_aspect(aspect)
-        xgrid = _not_none(xgrid, grid)
-        ygrid = _not_none(ygrid, grid)
+        # Keep shared grid options out of the WCS signature. Otherwise
+        # Figure.format routes them only to AstroAxes after registration.
+        rc_kw, rc_mode = _pop_rc(kwargs)
+        with rc.context(rc_kw, mode=rc_mode):
+            xgrid = rc._get_gridline_bool(xgrid, axis="x")
+            ygrid = rc._get_gridline_bool(ygrid, axis="y")
+            gridcolor = rc.find("grid.color", context=True)
         xgridcolor = _not_none(xgridcolor, gridcolor)
         ygridcolor = _not_none(ygridcolor, gridcolor)
         self._update_limits("x", lim=xlim, min_=xmin, max_=xmax, reverse=xreverse)
@@ -547,7 +541,7 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
             labelweight=ylabelweight,
             label_kw=ylabel_kw,
         )
-        return base.Axes.format(self, **kwargs)
+        return base.Axes.format(self, rc_kw=rc_kw, rc_mode=rc_mode, **kwargs)
 
 
 AstroAxes._format_signatures[AstroAxes] = inspect.signature(AstroAxes.format)

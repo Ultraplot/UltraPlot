@@ -10,6 +10,32 @@ pytest.importorskip("astropy.visualization.wcsaxes")
 from astropy.wcs import WCS
 
 
+def _ticklabels_visible(coord):
+    if hasattr(coord, "get_ticklabel_visible"):
+        return coord.get_ticklabel_visible()
+    labels = coord._ticklabels if hasattr(coord, "_ticklabels") else coord.ticklabels
+    return labels.get_visible()
+
+
+def _ticklabel_position(coord):
+    if hasattr(coord, "get_ticklabel_position"):
+        return coord.get_ticklabel_position()
+    return list(coord.ticklabels._visible_axes)
+
+
+def _axislabel_position(coord):
+    if hasattr(coord, "get_axislabel_position"):
+        return coord.get_axislabel_position()
+    return coord.axislabels.get_visible_axes()
+
+
+def _grid_style(coord):
+    # WCSAxes has no public getter for the grid settings.
+    if hasattr(coord, "_grid_lines_kwargs"):
+        return coord._grid_lines_kwargs
+    return coord.grid_lines_kwargs
+
+
 def _make_test_wcs():
     wcs = WCS(naxis=2)
     wcs.wcs.crpix = [50.0, 50.0]
@@ -77,6 +103,24 @@ def test_string_wcs_projection_uses_native_astro_axes():
     assert isinstance(ax, paxes.AstroAxes)
 
 
+def test_astro_registration_keeps_grid_style_global():
+    """A WCS subplot must not claim a shared keyword in Figure.format."""
+    fig, axs = uplt.subplots(ncols=2, proj=["cartesian", _make_test_wcs()], share=0)
+    for visible in (False, True):
+        axs.format(grid=visible)
+        fig.canvas.draw()
+        assert any(line.get_visible() for line in axs[0].get_xgridlines()) == visible
+        assert _grid_style(axs[1].coords[0])["visible"] == visible
+    uplt.close(fig)
+
+    fig, ax = uplt.subplot()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", uplt.internals.UltraPlotWarning)
+        fig.format(grid=False)
+    assert not any(line.get_visible() for line in ax.get_xgridlines())
+    uplt.close(fig)
+
+
 def test_same_family_astro_axes_can_share_without_warning():
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -140,10 +184,10 @@ def test_astro_axes_share_ticklabels_without_hiding_outer_wcs_labels():
 
     fig.canvas.draw()
 
-    assert axs[0].coords[1].get_ticklabel_visible()
-    assert axs[0].coords[1].get_axislabel_position()
-    assert not axs[1].coords[1].get_ticklabel_visible()
-    assert not axs[1].coords[1].get_axislabel_position()
+    assert _ticklabels_visible(axs[0].coords[1])
+    assert _axislabel_position(axs[0].coords[1])
+    assert not _ticklabels_visible(axs[1].coords[1])
+    assert not _axislabel_position(axs[1].coords[1])
 
 
 def test_astro_axes_preserve_shared_top_labels():
@@ -158,10 +202,10 @@ def test_astro_axes_preserve_shared_top_labels():
 
     fig.canvas.draw()
 
-    assert axs[0].coords[0].get_ticklabel_position() == ["t"]
-    assert axs[0].coords[0].get_axislabel_position() == ["t"]
-    assert not axs[1].coords[0].get_ticklabel_position()
-    assert not axs[1].coords[0].get_axislabel_position()
+    assert _ticklabel_position(axs[0].coords[0]) == ["t"]
+    assert _axislabel_position(axs[0].coords[0]) == ["t"]
+    assert not _ticklabel_position(axs[1].coords[0])
+    assert not _axislabel_position(axs[1].coords[0])
 
 
 def test_astro_axes_preserve_shared_right_labels():
@@ -176,10 +220,10 @@ def test_astro_axes_preserve_shared_right_labels():
 
     fig.canvas.draw()
 
-    assert not axs[0].coords[1].get_ticklabel_position()
-    assert not axs[0].coords[1].get_axislabel_position()
-    assert axs[1].coords[1].get_ticklabel_position() == ["r"]
-    assert axs[1].coords[1].get_axislabel_position() == ["r"]
+    assert not _ticklabel_position(axs[0].coords[1])
+    assert not _axislabel_position(axs[0].coords[1])
+    assert _ticklabel_position(axs[1].coords[1]) == ["r"]
+    assert _axislabel_position(axs[1].coords[1]) == ["r"]
 
 
 def test_astro_axes_panels_preserve_explicit_top_right_labels():
@@ -199,13 +243,13 @@ def test_astro_axes_panels_preserve_explicit_top_right_labels():
     pax_right = axs[1].panel("right")
     fig.canvas.draw()
 
-    assert not axs[0].coords[0].get_ticklabel_position()
-    assert not axs[0].coords[0].get_axislabel_position()
+    assert not _ticklabel_position(axs[0].coords[0])
+    assert not _axislabel_position(axs[0].coords[0])
     assert pax_top._is_ticklabel_on("labeltop")
     assert not pax_top._is_ticklabel_on("labelbottom")
 
-    assert not axs[1].coords[1].get_ticklabel_position()
-    assert not axs[1].coords[1].get_axislabel_position()
+    assert not _ticklabel_position(axs[1].coords[1])
+    assert not _axislabel_position(axs[1].coords[1])
     assert pax_right._is_ticklabel_on("labelright")
     assert not pax_right._is_ticklabel_on("labelleft")
 
@@ -239,8 +283,8 @@ def test_grid_and_figure_format_and_add_subplot_kwargs():
     assert axs[0].get_xlabel() == "RA"
     assert axs[0].get_ylabel() == "Dec"
     assert axs[0].get_xlim() == (0.0, 20.0)
-    assert axs[0].coords[0]._grid_lines_kwargs["visible"] is True
-    assert axs[0].coords[1]._grid_lines_kwargs["visible"] is True
+    assert _grid_style(axs[0].coords[0])["visible"] is True
+    assert _grid_style(axs[0].coords[1])["visible"] is True
     assert ax2.get_xlabel() == "RA direct"
     uplt.close(fig)
     uplt.close(fig2)
@@ -263,8 +307,8 @@ def test_proj_kw_forwarding_slices_frame_and_aliases():
     assert ax2[0]._get_coord_helper("x") is ax2[0].coords[1]
     assert ax2[0]._get_coord_helper("y") is ax2[0].coords[0]
     ax2[0].format(xgrid=True, ygrid=False)
-    assert ax2[0].coords[1]._grid_lines_kwargs["visible"] is True
-    assert ax2[0].coords[0]._grid_lines_kwargs["visible"] is False
+    assert _grid_style(ax2[0].coords[1])["visible"] is True
+    assert _grid_style(ax2[0].coords[0])["visible"] is False
     uplt.close(fig2)
 
     fig3, ax3 = uplt.subplots(proj=wcs2, proj_kw={"frame_class": EllipticalFrame})
@@ -307,21 +351,31 @@ def test_grid_label_kw_frame_and_locator_formatting():
 
     # Setting xgridcolor without xgrid must NOT turn gridlines on.
     ax.format(xgrid=False)
-    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
+    assert _grid_style(ax.coords[0])["visible"] is False
     ax.format(xgridcolor="red")
-    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
-    assert ax.coords[0]._grid_lines_kwargs["edgecolor"] == "red"
+    assert _grid_style(ax.coords[0])["visible"] is False
+    assert _grid_style(ax.coords[0])["edgecolor"] == "red"
 
     # Unified grid and gridcolor apply to both axes.
     ax.format(grid=True, gridcolor="blue")
-    assert ax.coords[0]._grid_lines_kwargs["visible"] is True
-    assert ax.coords[1]._grid_lines_kwargs["visible"] is True
-    assert ax.coords[0]._grid_lines_kwargs["edgecolor"] == "blue"
-    assert ax.coords[1]._grid_lines_kwargs["edgecolor"] == "blue"
+    assert _grid_style(ax.coords[0])["visible"] is True
+    assert _grid_style(ax.coords[1])["visible"] is True
+    assert _grid_style(ax.coords[0])["edgecolor"] == "blue"
+    assert _grid_style(ax.coords[1])["edgecolor"] == "blue"
+
+    # A style-only update preserves an existing grid on every Astropy version.
+    ax.format(xgridcolor="green")
+    assert _grid_style(ax.coords[0])["visible"] is True
+    assert _grid_style(ax.coords[0])["edgecolor"] == "green"
+    assert _grid_style(ax.coords[1])["edgecolor"] == "blue"
+
+    ax.format(grid=False, xgrid=True)
+    assert _grid_style(ax.coords[0])["visible"] is True
+    assert _grid_style(ax.coords[1])["visible"] is False
 
     ax.format(grid=False)
-    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
-    assert ax.coords[1]._grid_lines_kwargs["visible"] is False
+    assert _grid_style(ax.coords[0])["visible"] is False
+    assert _grid_style(ax.coords[1])["visible"] is False
 
     # xlabel_kw without xlabel still applies styling.
     ax.set_xlabel("Initial RA")
@@ -426,8 +480,8 @@ def test_different_sky_fields_and_scales_do_not_share():
         fig.canvas.draw()
 
         assert not axs[0].get_shared_y_axes().joined(axs[0], axs[1])
-        assert axs[0].coords[1].get_ticklabel_visible()
-        assert axs[1].coords[1].get_ticklabel_visible()
+        assert _ticklabels_visible(axs[0].coords[1])
+        assert _ticklabels_visible(axs[1].coords[1])
         assert axs[0].get_ylim() != axs[1].get_ylim()
         uplt.close(fig)
 
@@ -438,11 +492,11 @@ def test_set_axis_sharing_restores_astro_ticklabels():
     axs.imshow(np.zeros((16, 16)))
     fig.canvas.draw()
 
-    assert not axs[1].coords[1].get_ticklabel_visible()
+    assert not _ticklabels_visible(axs[1].coords[1])
     fig.set_axis_sharing("y", ticklabels=False)
     fig.canvas.draw()
 
-    assert axs[1].coords[1].get_ticklabel_visible()
+    assert _ticklabels_visible(axs[1].coords[1])
     assert not axs[1].yaxis.get_tick_params().get(axs[1]._label_key("labelleft"), False)
     uplt.close(fig)
 
@@ -456,3 +510,72 @@ def test_grid_command_result_length_mismatch_raises():
         axs3.plot([0, 1], [0, 1], transform=transforms_2)
     uplt.close(fig1)
     uplt.close(fig2)
+
+
+def test_wcs_tick_and_label_styles_survive_draw():
+    wcs = _make_test_wcs()
+    wcs.wcs.crval = [180, -10]
+    fig, ax = uplt.subplot(proj=wcs)
+    ax.format(
+        xlim=(0, 100),
+        ylim=(0, 100),
+        xlocator=4,
+        xformatter="hh:mm",
+        xtickminor=True,
+        xticklen=6,
+        xtickwidth=1.5,
+        xtickcolor="purple",
+        xtickdir="out",
+        xticklabelpad=3,
+        xticklabelcolor="red",
+        xticklabelsize=9,
+        xticklabelweight="bold",
+        xlabel="Right ascension",
+        xlabelpad=8,
+        xlabelcolor="green",
+        xlabelsize=12,
+        xlabelweight="bold",
+    )
+    fig.canvas.draw()
+
+    ra = ax.coords[0]
+    # Astropy 7 moved the underlying artists to private attributes.
+    ticks = ra._ticks if hasattr(ra, "_ticks") else ra.ticks
+    labels = ra._ticklabels if hasattr(ra, "_ticklabels") else ra.ticklabels
+    title = ra._axislabels if hasattr(ra, "_axislabels") else ra.axislabels
+    assert ra.format_coord(180).startswith("12")
+    assert ticks.get_ticksize() == 6
+    assert ticks.get_linewidth() == 1.5
+    assert ticks.get_color() == "purple"
+    assert ticks.get_tick_out()
+    assert ticks._display_minor_ticks
+    assert labels.get_pad() == 3
+    assert labels.get_color() == "red"
+    assert labels.get_fontsize() == 9
+    assert labels.get_weight() == "bold"
+    assert ax.get_xlabel() == "Right ascension"
+    assert title.get_color() == "green"
+    assert title.get_fontsize() == 12
+    assert title.get_weight() == "bold"
+    uplt.close(fig)
+
+
+def test_wcs_reversing_pixel_limits_is_idempotent():
+    fig, ax = uplt.subplot(proj=_make_test_wcs())
+    ax.format(xmin=10, xmax=40, ylim=(-5, 5), xreverse=True)
+    ax.format(xreverse=True)
+    assert ax.get_xlim() == (40, 10)
+    assert ax.get_ylim() == (-5, 5)
+    ax.format(xreverse=False, yreverse=True)
+    assert ax.get_xlim() == (10, 40)
+    assert ax.get_ylim() == (5, -5)
+    uplt.close(fig)
+
+
+def test_wcs_unsupported_tick_specs_explain_the_coordinate_api():
+    fig, ax = uplt.subplot(proj=_make_test_wcs())
+    with pytest.raises(TypeError, match="numeric or iterable tick locators"):
+        ax.format(xlocator="auto")
+    with pytest.raises(TypeError, match="string or callable tick formatters"):
+        ax.format(yformatter=3)
+    uplt.close(fig)
