@@ -9,7 +9,7 @@ build:
     - librsvg2-bin
   tools:
     python: "mambaforge-latest"
-    nodejs: "22"
+    nodejs: "24"
   commands:
     - mamba env create --file environment.yml --name rtd || mamba env update --file environment.yml --name rtd
     - mamba run -n rtd pip install --no-deps --no-build-isolation -e .
