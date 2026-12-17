@@ -6,7 +6,7 @@ build:
   os: ubuntu-24.04
   tools:
     python: "3.12"
-    nodejs: "22"
+    nodejs: "24"
   commands:
     - python -m pip install -q uv
     - uv venv "$READTHEDOCS_VIRTUALENV_PATH"

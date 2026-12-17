@@ -8,6 +8,7 @@ pandas
 xarray
 networkx
 cftime
+astropy
 cartopy
 basemap>=2.0.0
 mpltern

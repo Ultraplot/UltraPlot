@@ -448,3 +448,108 @@ def test_build_gallery_parallel_and_strict_mode(monkeypatch, tmp_path):
             jobs=2,
             strict=True,
         )
+
+
+def test_guide_reuses_only_available_notebook_outputs(tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.syspath_prepend(str(DOCS_SCRIPTS))
+    import build_guides as guides
+
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(guides, "DOCS_DIR", tmp_path)
+    monkeypatch.setattr(guides, "CACHE_DIR", cache)
+    source = tmp_path / "example.py"
+    code = "raise ImportError('optional dependency')"
+    source.write_text(f"# %%\n{code}\n", encoding="utf-8")
+    dest = tmp_path / "plots"
+    task = ("example", source, dest, cache, False)
+    run = guides._process_guide_execution
+    assert run((*task, False, True))[2] == "skipped"
+    assert run((*task, True, True))[2] == "partial"
+
+    output = {"output_type": "display_data", "data": {"image/svg+xml": "<svg/>"}}
+    cell = {"cell_type": "code", "source": code, "outputs": [output]}
+    notebook = cache / "ipynb" / "example.ipynb"
+    notebook.parent.mkdir(parents=True)
+    notebook.write_text(json.dumps({"cells": [cell]}), encoding="utf-8")
+    _, cells, mode, errors = run((*task, True, True))
+    assert mode == "hybrid" and not errors
+    image = dest / Path(cells[0].outputs[0]["src"]).name
+    assert image.read_text(encoding="utf-8") == "<svg/>"
+    image.unlink()
+    assert run((*task, False, False))[2] == "cached"
+    assert image.read_text(encoding="utf-8") == "<svg/>"
+
+    # One restored cell cannot resolve an unrelated failure.
+    source.write_text(f"# %%\n{code}\n# %%\nraise ValueError('second cell')\n")
+    _, _, mode, errors = run((*task, True, True))
+    assert mode == "partial" and len(errors) == 1
+    assert "second cell" in errors[0]
+    assert run((*task, False, False))[2] == "skipped"
+
+    # Moving the failed cell to the first position must not attach the old plot.
+    source.write_text("# %%\nraise ValueError('second cell')\n")
+    _, cells, mode, errors = run((*task, True, True))
+    assert mode == "partial" and errors and not cells[0].outputs
+
+    # A plot produced before a notebook error is not a successful rerun.
+    cell["outputs"].append({"output_type": "error"})
+    notebook.write_text(json.dumps({"cells": [cell]}), encoding="utf-8")
+    source.write_text(f"# %%\n{code}\n")
+    _, cells, mode, errors = run(("example", source, dest, cache, True, True, True))
+    assert mode == "partial" and errors and not cells[0].outputs
+
+
+def test_gallery_fallback_distinguishes_skipped_failed_and_harvested(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend(str(DOCS_SCRIPTS))
+    import build_gallery as gallery
+
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(gallery, "DOCS_DIR", tmp_path)
+    monkeypatch.setattr(gallery, "CACHE_DIR", cache)
+    source = tmp_path / "example.py"
+    source.write_text("raise ImportError('missing module')\n")
+    dest = tmp_path / "plots"
+    task = ("geo", source, dest, cache, False)
+    run = gallery._process_gallery_execution
+    assert run((*task, False, True))[3:] == ("skipped", None)
+    assert run((*task, True, True))[3:] == ("failed", "ImportError: missing module")
+
+    legacy = tmp_path / "gallery" / "geo" / "images"
+    legacy.mkdir(parents=True)
+    (legacy / "sphx_glr_example_001.png").write_bytes(b"example")
+    _, _, figures, mode, err = run((*task, True, True))
+    assert mode == "harvested" and err is None
+    image = dest / Path(figures[0]["src"]).name
+    image.unlink()
+    assert run((*task, False, False))[3:] == ("cached", None)
+    assert image.read_bytes() == b"example"
+
+
+def test_comparison_plot_fallback_respects_errors_and_forced_reruns(
+    tmp_path, monkeypatch
+):
+    monkeypatch.syspath_prepend(str(DOCS_SCRIPTS))
+    import build_extras as extras
+
+    monkeypatch.setattr(extras, "DOCS_DIR", tmp_path)
+    monkeypatch.setattr(extras, "CACHE_DIR", tmp_path / "cache")
+    dest = tmp_path / "plots"
+    render = extras._render_why_plot_result
+    code = "raise ValueError('bad plot')"
+    assert render(code, 1, dest) == ("", "ValueError: bad plot")
+    assert render("pass", 2, dest) == ("", "Snippet produced no matplotlib figures")
+
+    legacy = tmp_path / "_build" / "html" / "_images"
+    legacy.mkdir(parents=True)
+    (legacy / "why-1.svg").write_text("<svg/>")
+    url, error = render(code, 1, dest)
+    assert url.endswith("why_01.svg") and error is None
+    assert (dest / Path(url).name).read_text() == "<svg/>"
+    assert render(code, 1, dest, force_execute=True, allow_fallback=False) == (
+        "",
+        "ValueError: bad plot",
+    )

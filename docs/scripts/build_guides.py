@@ -292,10 +292,10 @@ def _harvest_from_ipynb(slug: str, cells: list[NotebookCell], out_dir: Path) -> 
     nb_code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
     code_cells = [c for c in cells if c.kind == "code"]
 
-    # Map by normalized source hash first, fallback to positional index
+    # Matching by position can attach a figure to a different cell after edits.
     def _norm(src: Any) -> str:
         text = "".join(src) if isinstance(src, list) else str(src)
-        return re.sub(r"\s+", "", text)
+        return text.strip()
 
     nb_by_src: dict[str, list[dict[str, Any]]] = {}
     for nb_c in nb_code_cells:
@@ -304,14 +304,14 @@ def _harvest_from_ipynb(slug: str, cells: list[NotebookCell], out_dir: Path) -> 
     out_dir.mkdir(parents=True, exist_ok=True)
     harvested_any = False
 
-    for pos, cell in enumerate(code_cells):
-        key = _norm(cell.source)
-        nb_cell = None
-        if nb_by_src.get(key):
-            nb_cell = nb_by_src[key].pop(0)
-        elif pos < len(nb_code_cells):
-            nb_cell = nb_code_cells[pos]
-        if nb_cell is None:
+    for cell in code_cells:
+        matches = nb_by_src.get(_norm(cell.source))
+        if not matches:
+            continue
+        nb_cell = matches.pop(0)
+        if cell.outputs or any(
+            item.get("output_type") == "error" for item in nb_cell.get("outputs", [])
+        ):
             continue
 
         stdout_parts: list[str] = []
@@ -357,8 +357,10 @@ def _harvest_from_ipynb(slug: str, cells: list[NotebookCell], out_dir: Path) -> 
                     if txt and not txt.startswith("<"):
                         stdout_parts.append(txt)
 
-        cell.outputs = figures
-        cell.stdout = "\n".join(stdout_parts).strip()
+        if figures:
+            cell.outputs = figures
+            cell.stdout = "\n".join(stdout_parts).strip() or cell.stdout
+            cell.error = None
 
     return harvested_any
 
@@ -445,7 +447,8 @@ def _execute_guide_cells(slug: str, cells: list[NotebookCell], out_dir: Path) ->
 
 
 def _guide_content_hash(cells: list[NotebookCell]) -> str:
-    h = hashlib.sha256()
+    # Older caches could mark a partly restored guide as complete.
+    h = hashlib.sha256(b"guide-v2")
     for c in cells:
         if c.kind == "code":
             h.update(c.source.encode("utf-8"))
@@ -530,30 +533,13 @@ def _process_guide_execution(
     elif not execute:
         mode = "skipped"
     else:
-        ok = _execute_guide_cells(slug, cells, out_dir)
-        if ok:
-            _save_cached_outputs(slug, digest, cells, out_dir, cache_dir=cache_dir)
-        elif allow_ipynb_fallback:
-            # Try harvesting complete outputs from pre-executed notebook when optional
-            # dependencies (cartopy, basemap, xarray, seaborn, etc.) are missing locally
-            fallback_cells = parse_jupytext_percent(nb_path)
-            if _harvest_from_ipynb(slug, fallback_cells, out_dir):
-                # Preserve any freshly executed figures where fallback had none,
-                # and fill failed cells from harvested outputs
-                for live_c, fb_c in zip(
-                    [c for c in cells if c.kind == "code"],
-                    [c for c in fallback_cells if c.kind == "code"],
-                ):
-                    if live_c.error or (not live_c.outputs and fb_c.outputs):
-                        live_c.outputs = fb_c.outputs
-                        live_c.stdout = fb_c.stdout or live_c.stdout
-                        live_c.error = None
-                _save_cached_outputs(slug, digest, cells, out_dir, cache_dir=cache_dir)
-                mode = "hybrid"
-            else:
-                mode = "partial"
-        else:
+        if not _execute_guide_cells(slug, cells, out_dir):
             mode = "failed"
+            if allow_ipynb_fallback:
+                _harvest_from_ipynb(slug, cells, out_dir)
+                mode = "partial" if any(c.error for c in cells) else "hybrid"
+        if mode in {"live", "hybrid"}:
+            _save_cached_outputs(slug, digest, cells, out_dir, cache_dir=cache_dir)
 
     errors = [
         f"{slug} (cell {cell.code_index}): {cell.error}"
