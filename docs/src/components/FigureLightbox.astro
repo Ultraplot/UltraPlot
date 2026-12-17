@@ -1,0 +1,120 @@
+---
+---
+
+<dialog class="uplt-lightbox" id="uplt-lightbox" aria-label="Fullscreen figure viewer">
+  <div class="uplt-lightbox-toolbar">
+    <span class="uplt-lightbox-caption" id="uplt-lightbox-caption"></span>
+    <button type="button" class="uplt-lightbox-close" id="uplt-lightbox-close" aria-label="Close figure viewer">
+      Close <kbd>Esc</kbd>
+    </button>
+  </div>
+  <div class="uplt-lightbox-stage">
+    <img id="uplt-lightbox-img" alt="" hidden />
+  </div>
+</dialog>
+
+<script is:inline>
+  (() => {
+    const dialog = document.getElementById("uplt-lightbox");
+    const img = document.getElementById("uplt-lightbox-img");
+    const caption = document.getElementById("uplt-lightbox-caption");
+    const closeBtn = document.getElementById("uplt-lightbox-close");
+    if (!dialog || !img || !caption || !closeBtn) return;
+
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-lightbox-src]");
+      if (!trigger) return;
+      const src = trigger.getAttribute("data-lightbox-src");
+      const alt = trigger.getAttribute("data-lightbox-alt") || "";
+      if (!src) return;
+      img.src = src;
+      img.alt = alt;
+      img.hidden = false;
+      caption.textContent = alt;
+      dialog.showModal();
+    });
+
+    const resetImg = () => {
+      img.hidden = true;
+      img.removeAttribute("src");
+    };
+    dialog.addEventListener("close", resetImg);
+    closeBtn.addEventListener("click", () => {
+      resetImg();
+      dialog.close();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  })();
+</script>
+
+<style>
+  .uplt-lightbox {
+    padding: 0;
+    margin: auto;
+    width: min(94vw, 82rem);
+    max-height: 92vh;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--ink);
+    overflow: hidden;
+  }
+
+  .uplt-lightbox::backdrop {
+    background: rgba(14, 25, 23, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  .uplt-lightbox-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-lightbox-caption {
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .uplt-lightbox-close {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    color: var(--ink);
+    font-size: 0.8rem;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .uplt-lightbox-stage {
+    padding: 1.5rem;
+    background: var(--plot-plate-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-height: calc(92vh - 3.5rem);
+    overflow: auto;
+  }
+
+  .uplt-lightbox-stage img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(86vh - 5rem);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+</style>

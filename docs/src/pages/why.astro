@@ -1,0 +1,168 @@
+---
+import { Code } from "astro:components";
+import DocsLayout from "../layouts/DocsLayout.astro";
+import whyData from "../data/generated/why_comparisons.json";
+import { renderBlockMarkdown } from "../lib/markdown";
+import { withBase } from "../lib/url";
+
+const headings = whyData.sections.map((sec) => ({
+  depth: 2,
+  slug: sec.anchor,
+  text: sec.title,
+}));
+---
+
+<DocsLayout
+  title="Why UltraPlot?"
+  description="Side-by-side comparisons pairing plain Matplotlib with UltraPlot across layout, formatting, colorbars, colormaps, and projections."
+  section="Getting started"
+  headings={headings}
+  wide={true}
+>
+  {whyData.intro_md && <div set:html={renderBlockMarkdown(whyData.intro_md)} />}
+
+  {
+    whyData.sections.map((sec) => (
+      <section class="uplt-why-section">
+        <h2 id={sec.anchor}>{sec.title}</h2>
+        {sec.before_md && <div set:html={renderBlockMarkdown(sec.before_md)} />}
+
+        {sec.comparison && (
+          <div class="uplt-why-grid uplt-wide">
+            {(["matplotlib", "ultraplot"] as const).map((side) => {
+              const card = sec.comparison[side];
+              const isUplt = side === "ultraplot";
+              return (
+                <div class:list={["uplt-why-card", { "is-uplt": isUplt }]}>
+                  <div class="uplt-why-card-head">
+                    <span class="uplt-why-card-badge">{card.label}</span>
+                  </div>
+                  {card.image && (
+                    <button
+                      type="button"
+                      class="uplt-why-plate"
+                      data-lightbox-src={withBase(card.image)}
+                      data-lightbox-alt={`${sec.title}: ${card.label}`}
+                    >
+                      <img src={withBase(card.image)} alt={`${sec.title}: ${card.label}`} loading="lazy" />
+                    </button>
+                  )}
+                  {card.code && (
+                    <div class="uplt-why-code">
+                      <Code
+                        code={card.code}
+                        lang="python"
+                        theme="github-dark-dimmed"
+                      />
+                    </div>
+                  )}
+                  {card.caption_md && (
+                    <div class="uplt-why-caption" set:html={renderBlockMarkdown(card.caption_md)} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {sec.after_md && <div set:html={renderBlockMarkdown(sec.after_md)} />}
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<style>
+  .uplt-why-section {
+    max-width: 100% !important;
+  }
+
+  .uplt-why-section > div:not(.uplt-why-grid) {
+    max-width: var(--measure);
+  }
+
+  .uplt-why-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin: 1.5rem 0 2rem;
+  }
+
+  .uplt-why-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    overflow: hidden;
+  }
+
+  .uplt-why-card.is-uplt {
+    border-color: var(--accent-border);
+  }
+
+  .uplt-why-card-head {
+    padding: 0.58rem 1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-why-card.is-uplt .uplt-why-card-head {
+    background: var(--accent-soft);
+  }
+
+  .uplt-why-card-badge {
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .uplt-why-card.is-uplt .uplt-why-card-badge {
+    color: var(--accent);
+  }
+
+  .uplt-why-plate {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--plot-plate-bg);
+    cursor: zoom-in;
+    min-height: 13rem;
+  }
+
+  .uplt-why-plate img {
+    max-width: 100%;
+    max-height: 22rem;
+    object-fit: contain;
+  }
+
+  .uplt-why-code :global(pre.astro-code) {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    font-size: 0.78rem;
+    max-height: 22rem;
+  }
+
+  .uplt-why-caption {
+    padding: 0.9rem 1rem 1rem;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    color: var(--ink-muted);
+  }
+
+  .uplt-why-caption :global(p:last-child) {
+    margin-bottom: 0;
+  }
+
+  @media (max-width: 900px) {
+    .uplt-why-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
