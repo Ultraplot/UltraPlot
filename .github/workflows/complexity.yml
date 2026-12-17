@@ -30,6 +30,5 @@ jobs:
       - name: Test the reporter
         run: python -m unittest discover -s tools/ci -p 'test_complexity_report.py'
       - name: Report changes in McCabe complexity
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python tools/ci/complexity_report.py "$BASE_SHA"
+        # The PR event can name an older base outside this shallow checkout.
+        run: python tools/ci/complexity_report.py 'HEAD^1'
