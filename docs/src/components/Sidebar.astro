@@ -1,0 +1,165 @@
+---
+import { SIDEBAR_SECTIONS } from "../lib/navigation";
+import { stripBase, withBase } from "../lib/url";
+
+const current = stripBase(Astro.url.pathname);
+---
+
+<aside class="uplt-sidebar" aria-label="Documentation navigation" data-sidebar>
+  <div class="uplt-sidebar-scroll">
+    {
+      SIDEBAR_SECTIONS.map((section) => (
+        <div class="uplt-sidebar-group" data-tone={section.tone}>
+          <div class="uplt-sidebar-heading">{section.title}</div>
+          <ul class="uplt-sidebar-list">
+            {section.items.map((item) => {
+              const active =
+                current === item.href ||
+                (item.href !== "/" && current.startsWith(`${item.href}/`));
+              return (
+                <li>
+                  <a
+                    href={withBase(item.href)}
+                    class:list={["uplt-sidebar-link", { "is-active": active }]}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+</aside>
+
+<div class="uplt-sidebar-backdrop" data-sidebar-backdrop hidden></div>
+
+<style>
+  .uplt-sidebar {
+    position: sticky;
+    top: var(--header-height);
+    height: calc(100vh - var(--header-height));
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    background: var(--bg);
+  }
+
+  .uplt-sidebar-scroll {
+    height: 100%;
+    overflow-y: auto;
+    padding: 1.5rem 1rem 3rem 1.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+
+  .uplt-sidebar-scroll:hover {
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .uplt-sidebar-scroll::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  .uplt-sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .uplt-sidebar-scroll::-webkit-scrollbar-thumb {
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .uplt-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+  }
+
+  .uplt-sidebar-group {
+    margin-bottom: 1.7rem;
+  }
+
+  .uplt-sidebar-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.65rem 0.45rem;
+    margin-bottom: 0.45rem;
+    border-bottom: 1px solid var(--page-accent-border);
+    font-size: 0.71rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--page-accent);
+  }
+
+  .uplt-sidebar-heading::before {
+    content: "";
+    width: 8px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: var(--page-accent);
+    flex-shrink: 0;
+  }
+
+  .uplt-sidebar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .uplt-sidebar-link {
+    display: block;
+    padding: 0.36rem 0.65rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.87rem;
+    font-weight: 450;
+    color: var(--ink-muted);
+    line-height: 1.38;
+  }
+
+  .uplt-sidebar-link:hover {
+    color: var(--ink);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-sidebar-link.is-active {
+    color: var(--page-accent);
+    background: var(--page-accent-soft);
+    font-weight: 550;
+  }
+
+  .uplt-sidebar-backdrop {
+    display: none;
+  }
+
+  @media (max-width: 1024px) {
+    .uplt-sidebar {
+      position: fixed;
+      left: 0;
+      top: var(--header-height);
+      z-index: 55;
+      width: min(18.5rem, 84vw);
+      transform: translateX(-100%);
+      transition: transform 180ms ease;
+      border-right: 1px solid var(--border-strong);
+    }
+
+    .uplt-sidebar[data-open="true"] {
+      transform: translateX(0);
+    }
+
+    .uplt-sidebar-backdrop:not([hidden]) {
+      display: block;
+      position: fixed;
+      inset: var(--header-height) 0 0 0;
+      z-index: 50;
+      background: rgba(14, 25, 23, 0.5);
+      backdrop-filter: blur(2px);
+    }
+  }
+</style>

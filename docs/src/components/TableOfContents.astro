@@ -1,0 +1,145 @@
+---
+export interface TocHeading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: TocHeading[];
+}
+
+const { headings } = Astro.props;
+const visible = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+{
+  visible.length > 0 && (
+    <aside class="uplt-toc" aria-label="On this page">
+      <div class="uplt-toc-inner">
+        <div class="uplt-toc-title">On this page</div>
+        <ul class="uplt-toc-list">
+          {visible.map((h) => (
+            <li class:list={["uplt-toc-item", { "is-sub": h.depth === 3 }]}>
+              <a href={`#${h.slug}`} class="uplt-toc-link" data-toc-link={h.slug}>
+                {h.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  )
+}
+
+<script is:inline>
+  (() => {
+    const links = Array.from(document.querySelectorAll("[data-toc-link]"));
+    if (!links.length) return;
+    const targets = links
+      .map((link) => ({
+        link,
+        el: document.getElementById(link.getAttribute("data-toc-link") || ""),
+      }))
+      .filter((item) => item.el);
+
+    if (!targets.length) return;
+
+    const setActive = (slug) => {
+      for (const item of targets) {
+        item.link.classList.toggle(
+          "is-active",
+          item.link.getAttribute("data-toc-link") === slug
+        );
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActive(entry.target.id);
+            break;
+          }
+        }
+      },
+      { rootMargin: "-80px 0px -70% 0px", threshold: 0 }
+    );
+
+    targets.forEach((item) => observer.observe(item.el));
+  })();
+</script>
+
+<style>
+  .uplt-toc {
+    width: var(--toc-width);
+    flex-shrink: 0;
+  }
+
+  .uplt-toc-inner {
+    position: sticky;
+    top: calc(var(--header-height) + 2rem);
+    max-height: calc(100vh - var(--header-height) - 3rem);
+    overflow-y: auto;
+  }
+
+  .uplt-toc-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-sans);
+    font-size: 0.71rem;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--page-accent);
+    padding-bottom: 0.45rem;
+    margin-bottom: 0.7rem;
+    border-bottom: 1px solid var(--page-accent-border);
+  }
+
+  .uplt-toc-title::before {
+    content: "";
+    width: 8px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: var(--page-accent);
+    flex-shrink: 0;
+  }
+
+  .uplt-toc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+  }
+
+  .uplt-toc-item.is-sub {
+    padding-left: 0.7rem;
+  }
+
+  .uplt-toc-link {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    line-height: 1.42;
+    color: var(--ink-muted);
+  }
+
+  .uplt-toc-link:hover {
+    color: var(--ink);
+  }
+
+  .uplt-toc-link.is-active {
+    color: var(--page-accent);
+    font-weight: 550;
+  }
+
+  @media (max-width: 1260px) {
+    .uplt-toc {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,315 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+import plotTypes from "../data/generated/plot_types.json";
+import { withBase } from "../lib/url";
+
+const TAB_LABELS: Record<string, string> = {
+  relational: "Relational",
+  distribution: "Distributions",
+  field: "Fields",
+  vector: "Vectors",
+  network: "Networks",
+  maps: "Maps",
+  keyword: "Keywords",
+  swapped: "Swapped",
+};
+
+const headings = plotTypes.groups.map((g) => ({
+  depth: 2,
+  slug: g.id,
+  text: g.title,
+}));
+---
+
+<DocsLayout
+  title="Plot types"
+  description="Every thumbnail below is rendered live by the UltraPlot command it names. Click any card to inspect its API reference or gallery example."
+  section="User guide"
+  headings={headings}
+  wide={true}
+>
+  <div class="uplt-pt-toolbar" data-pt-toolbar data-pagefind-ignore>
+    <div class="uplt-pt-search-row">
+      <svg class="uplt-pt-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        class="uplt-pt-search"
+        placeholder={`Filter ${plotTypes.total} plot types — contour, raincloud, violin, map…`}
+        aria-label="Filter plot types"
+        data-pt-search
+      />
+    </div>
+    <div class="uplt-pt-pills" role="tablist" aria-label="Filter by category">
+      <button type="button" role="tab" aria-selected="true" class="uplt-pill is-active" data-pt-cat="">
+        All
+      </button>
+      {
+        plotTypes.groups.map((g) => (
+          <button type="button" role="tab" aria-selected="false" class="uplt-pill" data-pt-cat={g.id}>
+            {TAB_LABELS[g.id] || g.title}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  {
+    plotTypes.groups.map((group) => (
+      <section class="uplt-pt-group" data-pt-group={group.id}>
+        <h2 id={group.id}>{group.title}</h2>
+        <p class="uplt-pt-blurb">{group.description}</p>
+
+        <div class="uplt-pt-grid">
+          {group.items.map((item) => (
+            <div
+              class="uplt-pt-card"
+              data-pt-card
+              data-group={group.id}
+              data-search={`${item.name} ${item.method} ${group.title}`.toLowerCase()}
+            >
+              <a href={withBase(item.api_url)} class="uplt-pt-thumb" aria-label={`API documentation for ${item.name}`}>
+                {item.icon ? (
+                  <img src={withBase(item.icon)} alt={item.name} loading="lazy" />
+                ) : (
+                  <span class="uplt-pt-placeholder">{item.display}</span>
+                )}
+              </a>
+              <div class="uplt-pt-meta">
+                <a href={withBase(item.api_url)} class="uplt-pt-cmd">
+                  <code>{item.display}</code>
+                </a>
+                <div class="uplt-pt-links">
+                  {item.is_variant && item.method && (
+                    <a href={withBase(item.api_url)} class="uplt-pt-sub">
+                      {item.method}()
+                    </a>
+                  )}
+                  {item.gallery_url && (
+                    <a href={withBase(item.gallery_url)} class="uplt-pt-example">
+                      Example →
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const toolbar = document.querySelector("[data-pt-toolbar]");
+    if (!toolbar) return;
+    const input = toolbar.querySelector("[data-pt-search]");
+    const pills = Array.from(toolbar.querySelectorAll("[data-pt-cat]"));
+    const cards = Array.from(document.querySelectorAll("[data-pt-card]"));
+    const groups = Array.from(document.querySelectorAll("[data-pt-group]"));
+    let activeCat = "";
+
+    function update() {
+      const q = (input.value || "").trim().toLowerCase();
+      for (const card of cards) {
+        const okCat = !activeCat || card.dataset.group === activeCat;
+        const okQ = !q || (card.dataset.search || "").includes(q);
+        card.hidden = !(okCat && okQ);
+      }
+      for (const group of groups) {
+        const hasVisible = group.querySelector("[data-pt-card]:not([hidden])") !== null;
+        group.hidden = !hasVisible;
+      }
+    }
+
+    pills.forEach((pill) => {
+      pill.addEventListener("click", () => {
+        activeCat = pill.dataset.ptCat || "";
+        pills.forEach((p) => {
+          const on = p === pill;
+          p.classList.toggle("is-active", on);
+          p.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        update();
+      });
+    });
+    input.addEventListener("input", update);
+  })();
+</script>
+
+<style>
+  .uplt-pt-toolbar {
+    max-width: 100% !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin: 0 0 2.25rem;
+  }
+
+  .uplt-pt-search-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border-bottom: 1px solid var(--border-strong);
+    padding: 0.35rem 0.1rem 0.5rem;
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-pt-search-row:focus-within {
+    border-bottom-color: var(--accent);
+  }
+
+  .uplt-pt-search-ico {
+    color: var(--ink-subtle);
+    flex-shrink: 0;
+  }
+
+  .uplt-pt-search {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.94rem;
+    outline: none;
+  }
+
+  .uplt-pt-pills {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 1.2rem;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+
+  .uplt-pt-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .uplt-pill {
+    position: relative;
+    padding: 0.45rem 0 0.6rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    font-weight: 450;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 140ms ease;
+  }
+
+  .uplt-pill:hover {
+    color: var(--ink);
+  }
+
+  .uplt-pill.is-active {
+    color: var(--ink);
+    font-weight: 550;
+  }
+
+  .uplt-pill.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--page-accent);
+  }
+
+  .uplt-pt-group {
+    max-width: 100% !important;
+    margin-bottom: 2.75rem;
+  }
+
+  .uplt-pt-group:first-of-type h2 {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .uplt-pt-blurb {
+    color: var(--ink-muted);
+    margin-bottom: 1.15rem;
+  }
+
+  .uplt-pt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  .uplt-pt-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    overflow: hidden;
+    transition: border-color 130ms ease, background-color 130ms ease;
+  }
+
+  .uplt-pt-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-pt-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
+    padding: 0.55rem;
+    background: transparent;
+    border-bottom: 1px solid var(--border-subtle);
+    text-decoration: none !important;
+  }
+
+  .uplt-pt-thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .uplt-pt-meta {
+    padding: 0.6rem 0.65rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    text-align: center;
+  }
+
+  .uplt-pt-cmd {
+    text-decoration: none !important;
+  }
+
+  .uplt-pt-cmd code {
+    font-size: 0.78rem !important;
+    overflow-wrap: anywhere;
+  }
+
+  .uplt-pt-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+  }
+
+  .uplt-pt-sub {
+    color: var(--ink-muted) !important;
+  }
+
+  .uplt-pt-example {
+    color: var(--accent) !important;
+    font-weight: 400;
+  }
+</style>

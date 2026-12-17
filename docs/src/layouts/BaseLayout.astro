@@ -1,0 +1,114 @@
+---
+import "@fontsource-variable/newsreader";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "katex/dist/katex.min.css";
+import "../styles/tokens.css";
+import "../styles/global.css";
+
+import Header from "../components/Header.astro";
+import Footer from "../components/Footer.astro";
+import SearchModal from "../components/SearchModal.astro";
+import FigureLightbox from "../components/FigureLightbox.astro";
+import { withBase } from "../lib/url";
+import type { SectionTone } from "../lib/navigation";
+
+interface Props {
+  title: string;
+  description?: string;
+  showSidebarToggle?: boolean;
+  hideHeader?: boolean;
+  hideFooter?: boolean;
+  tone?: SectionTone;
+}
+
+const {
+  title,
+  description = "UltraPlot is a Matplotlib wrapper for multi-panel scientific figures, automatic layout, and concise formatting.",
+  showSidebarToggle = false,
+  hideHeader = false,
+  hideFooter = false,
+  tone = "start",
+} = Astro.props;
+
+const fullTitle =
+  title === "UltraPlot" ? "UltraPlot — Publication-quality graphics in Python" : `${title} — UltraPlot`;
+---
+
+<!doctype html>
+<html lang="en" data-tone={tone}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0e1513" />
+    <meta name="google-site-verification" content="jrFbkSQGBUPSYP5LERld7DDSm1UtbMY9O5o3CdzHJzU" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={withBase("/images/logo_social.png")} />
+    <link rel="icon" type="image/svg+xml" href={withBase("/images/logo_blank.svg")} />
+    <title>{fullTitle}</title>
+  </head>
+  <body>
+    {!hideHeader && <Header showSidebarToggle={showSidebarToggle} />}
+    <slot />
+    {!hideFooter && <Footer />}
+    <SearchModal />
+    <FigureLightbox />
+
+    <script is:inline>
+      (() => {
+        // Mobile sidebar drawer
+        const sidebar = document.querySelector("[data-sidebar]");
+        const backdrop = document.querySelector("[data-sidebar-backdrop]");
+        const toggles = document.querySelectorAll("[data-sidebar-toggle]");
+
+        function setSidebar(open) {
+          if (!sidebar || !backdrop) return;
+          sidebar.setAttribute("data-open", open ? "true" : "false");
+          backdrop.hidden = !open;
+          toggles.forEach((b) => b.setAttribute("aria-expanded", open ? "true" : "false"));
+        }
+
+        toggles.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const isOpen = sidebar?.getAttribute("data-open") === "true";
+            setSidebar(!isOpen);
+          });
+        });
+        backdrop?.addEventListener("click", () => setSidebar(false));
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") setSidebar(false);
+        });
+
+        // Inject copy buttons onto every rendered code block
+        document
+          .querySelectorAll("pre.astro-code, pre.uplt-inline-codeblock, .uplt-prose pre")
+          .forEach((pre) => {
+            if (pre.querySelector(".uplt-code-copy")) return;
+            if (pre.closest(".uplt-cell-stdout")) return;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "uplt-code-copy";
+            btn.textContent = "Copy";
+            btn.addEventListener("click", async () => {
+              const code = pre.querySelector("code")?.innerText ?? pre.innerText;
+              try {
+                await navigator.clipboard.writeText(code.trimEnd());
+                btn.textContent = "Copied";
+                btn.dataset.copied = "true";
+                setTimeout(() => {
+                  btn.textContent = "Copy";
+                  delete btn.dataset.copied;
+                }, 1600);
+              } catch {
+                btn.textContent = "Failed";
+              }
+            });
+            pre.appendChild(btn);
+          });
+      })();
+    </script>
+  </body>
+</html>

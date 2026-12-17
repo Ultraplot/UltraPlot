@@ -1,0 +1,172 @@
+---
+import { withBase } from "../lib/url";
+import { formatShortVersion } from "../lib/markdown";
+import apiIndex from "../data/generated/api_index.json";
+
+const year = new Date().getFullYear();
+const version = formatShortVersion(apiIndex?.version);
+---
+
+<footer class="uplt-footer">
+  <div class="uplt-footer-inner">
+    <div class="uplt-footer-brand">
+      <div class="uplt-footer-title">
+        <strong>UltraPlot</strong>
+        <span class="uplt-footer-ver">v{version}</span>
+      </div>
+      <p class="uplt-footer-tagline">
+        A succinct Matplotlib wrapper for publication-quality multi-panel scientific graphics.
+      </p>
+    </div>
+
+    <div class="uplt-footer-cols">
+      <div>
+        <h4>Learn</h4>
+        <ul>
+          <li><a href={withBase("/install")}>Installation</a></li>
+          <li><a href={withBase("/guides/first_figure")}>First figure</a></li>
+          <li><a href={withBase("/why")}>Why UltraPlot?</a></li>
+          <li><a href={withBase("/plot-types")}>Plot types</a></li>
+          <li><a href={withBase("/gallery")}>Gallery</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Reference</h4>
+        <ul>
+          <li><a href={withBase("/api")}>API reference</a></li>
+          <li><a href={withBase("/aliases")}>Alias explorer</a></li>
+          <li><a href={withBase("/configuration")}>Configuration (rc)</a></li>
+          <li><a href={withBase("/cheatsheet")}>Cheat sheet</a></li>
+          <li><a href={withBase("/whats-new")}>What's new</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/Ultraplot/UltraPlot" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          <li><a href="https://github.com/Ultraplot/UltraPlot/discussions" target="_blank" rel="noopener noreferrer">Discussions</a></li>
+          <li><a href={withBase("/contributing")}>Contributing</a></li>
+          <li><a href={withBase("/mcp")}>MCP server</a></li>
+          <li><a href={withBase("/about")}>About</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="uplt-footer-bottom">
+    <span>© {year} UltraPlot Contributors — MIT License</span>
+    <a href="https://github.com/Ultraplot/UltraPlot/issues" target="_blank" rel="noopener noreferrer">
+      Report an issue
+    </a>
+  </div>
+</footer>
+
+<style>
+  .uplt-footer {
+    background: var(--stage);
+    color: var(--stage-mist);
+    margin-top: 4.5rem;
+    border-top: 1px solid var(--stage-line);
+  }
+
+  .uplt-footer-inner {
+    max-width: var(--container-max);
+    margin: 0 auto;
+    padding: 3rem 1.5rem 2.25rem;
+    display: grid;
+    grid-template-columns: minmax(220px, 1.2fr) 2fr;
+    gap: 2.5rem;
+  }
+
+  .uplt-footer-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    font-family: var(--font-serif);
+    font-size: 1.22rem;
+    color: var(--stage-ink);
+  }
+
+  .uplt-footer-title strong {
+    font-weight: 400;
+  }
+
+  .uplt-footer-ver {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--stage-dim);
+  }
+
+  .uplt-footer-tagline {
+    margin: 0.65rem 0 0;
+    max-width: 24rem;
+    font-size: 0.9rem;
+    color: var(--stage-dim);
+    line-height: 1.6;
+  }
+
+  .uplt-footer-cols {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .uplt-footer-cols h4 {
+    margin: 0 0 0.75rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--stage-accent);
+  }
+
+  .uplt-footer-cols ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+  }
+
+  .uplt-footer-cols a {
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    color: var(--stage-mist);
+  }
+
+  .uplt-footer-cols a:hover {
+    color: var(--stage-ink);
+  }
+
+  .uplt-footer-bottom {
+    max-width: var(--container-max);
+    margin: 0 auto;
+    padding: 1.15rem 1.5rem 1.75rem;
+    border-top: 1px solid var(--stage-line);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.82rem;
+    color: var(--stage-dim);
+  }
+
+  .uplt-footer-bottom a {
+    color: var(--stage-dim);
+  }
+
+  .uplt-footer-bottom a:hover {
+    color: var(--stage-ink);
+  }
+
+  @media (max-width: 780px) {
+    .uplt-footer-inner {
+      grid-template-columns: 1fr;
+    }
+    .uplt-footer-cols {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>

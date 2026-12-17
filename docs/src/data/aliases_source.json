@@ -1,0 +1,4843 @@
+[
+  {
+    "id": "function-keyword-aliases",
+    "title": "Function keyword aliases",
+    "description": "These mappings apply only in the listed call context.",
+    "rows": [
+      {
+        "context": "figure.init",
+        "accepted": "ref",
+        "canonical": "refnum"
+      },
+      {
+        "context": "figure.init",
+        "accepted": "aspect",
+        "canonical": "refaspect"
+      },
+      {
+        "context": "figure.init",
+        "accepted": "axwidth",
+        "canonical": "refwidth"
+      },
+      {
+        "context": "figure.init",
+        "accepted": "axheight",
+        "canonical": "refheight"
+      },
+      {
+        "context": "figure.init",
+        "accepted": "width",
+        "canonical": "figwidth"
+      },
+      {
+        "context": "figure.init",
+        "accepted": "height",
+        "canonical": "figheight"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "ltitle",
+        "canonical": "lefttitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "ctitle",
+        "canonical": "centertitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "rtitle",
+        "canonical": "righttitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "ultitle",
+        "canonical": "upperlefttitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "uctitle",
+        "canonical": "uppercentertitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "urtitle",
+        "canonical": "upperrighttitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "lltitle",
+        "canonical": "lowerlefttitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "lctitle",
+        "canonical": "lowercentertitle"
+      },
+      {
+        "context": "axes.format",
+        "accepted": "lrtitle",
+        "canonical": "lowerrighttitle"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "xloc",
+        "canonical": "xspineloc"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "yloc",
+        "canonical": "yspineloc"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "xticklabels",
+        "canonical": "xformatter"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "yticklabels",
+        "canonical": "yformatter"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "xticks",
+        "canonical": "xlocator"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "yticks",
+        "canonical": "ylocator"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "xminorticks",
+        "canonical": "xminorlocator"
+      },
+      {
+        "context": "cartesian.format",
+        "accepted": "yminorticks",
+        "canonical": "yminorlocator"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "lonlines",
+        "canonical": "lonlocator"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "latlines",
+        "canonical": "latlocator"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "lonminorlines",
+        "canonical": "lonminorlocator"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "latminorlines",
+        "canonical": "latminorlocator"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "lonlines_kw",
+        "canonical": "lonlocator_kw"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "latlines_kw",
+        "canonical": "latlocator_kw"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "lonminorlines_kw",
+        "canonical": "lonminorlocator_kw"
+      },
+      {
+        "context": "geo.format",
+        "accepted": "latminorlines_kw",
+        "canonical": "latminorlocator_kw"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "thetalines",
+        "canonical": "thetalocator"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "rlines",
+        "canonical": "rlocator"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "thetaminorlines",
+        "canonical": "thetaminorlocator"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "rminorlines",
+        "canonical": "rminorlocator"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "thetalabels",
+        "canonical": "thetaformatter"
+      },
+      {
+        "context": "polar.format",
+        "accepted": "rlabels",
+        "canonical": "rformatter"
+      },
+      {
+        "context": "taylor.format",
+        "accepted": "corrlines",
+        "canonical": "corrlocator"
+      },
+      {
+        "context": "taylor.format",
+        "accepted": "corrticks",
+        "canonical": "corrlocator"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "figtitle",
+        "canonical": "suptitle"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "llabels",
+        "canonical": "leftlabels"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "rowlabels",
+        "canonical": "leftlabels"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "rlabels",
+        "canonical": "rightlabels"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "blabels",
+        "canonical": "bottomlabels"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "tlabels",
+        "canonical": "toplabels"
+      },
+      {
+        "context": "figure.format",
+        "accepted": "collabels",
+        "canonical": "toplabels"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "location",
+        "canonical": "loc"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "grid",
+        "canonical": "drawedges"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "edges",
+        "canonical": "drawedges"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "shrink",
+        "canonical": "length"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "title",
+        "canonical": "label"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "labelloc",
+        "canonical": "labellocation"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "locator",
+        "canonical": "ticks"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "formatter",
+        "canonical": "format"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "ticklabels",
+        "canonical": "format"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "minorlocator",
+        "canonical": "minorticks"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "c",
+        "canonical": "color"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "lw",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "tickdir",
+        "canonical": "tickdirection"
+      },
+      {
+        "context": "colorbar",
+        "accepted": "frame",
+        "canonical": "frameon"
+      },
+      {
+        "context": "legend",
+        "accepted": "location",
+        "canonical": "loc"
+      },
+      {
+        "context": "legend",
+        "accepted": "ncol",
+        "canonical": "ncols"
+      },
+      {
+        "context": "legend",
+        "accepted": "frame",
+        "canonical": "frameon"
+      },
+      {
+        "context": "gridspec",
+        "accepted": "wratios",
+        "canonical": "width_ratios"
+      },
+      {
+        "context": "gridspec",
+        "accepted": "hratios",
+        "canonical": "height_ratios"
+      },
+      {
+        "context": "subplot",
+        "accepted": "proj",
+        "canonical": "projection"
+      },
+      {
+        "context": "subplot",
+        "accepted": "proj_kw",
+        "canonical": "projection_kw"
+      },
+      {
+        "context": "inset",
+        "accepted": "proj",
+        "canonical": "projection"
+      },
+      {
+        "context": "cycle",
+        "accepted": "N",
+        "canonical": "samples"
+      },
+      {
+        "context": "projection",
+        "accepted": "lon_0",
+        "canonical": "lon0"
+      },
+      {
+        "context": "projection",
+        "accepted": "lat_0",
+        "canonical": "lat0"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "basex",
+        "canonical": "base"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "basey",
+        "canonical": "base"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "nonposx",
+        "canonical": "nonpos"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "nonposy",
+        "canonical": "nonpos"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "subsx",
+        "canonical": "subs"
+      },
+      {
+        "context": "scale.log",
+        "accepted": "subsy",
+        "canonical": "subs"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "basex",
+        "canonical": "base"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "basey",
+        "canonical": "base"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "linthreshx",
+        "canonical": "linthresh"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "linthreshy",
+        "canonical": "linthresh"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "linscalex",
+        "canonical": "linscale"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "linscaley",
+        "canonical": "linscale"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "subsx",
+        "canonical": "subs"
+      },
+      {
+        "context": "scale.symlog",
+        "accepted": "subsy",
+        "canonical": "subs"
+      },
+      {
+        "context": "plot.labels",
+        "accepted": "fmt",
+        "canonical": "formatter"
+      },
+      {
+        "context": "plot.text",
+        "accepted": "c",
+        "canonical": "color"
+      },
+      {
+        "context": "plot.text",
+        "accepted": "colors",
+        "canonical": "color"
+      },
+      {
+        "context": "plot.text",
+        "accepted": "size",
+        "canonical": "fontsize"
+      },
+      {
+        "context": "plot.contour_labels",
+        "accepted": "c",
+        "canonical": "colors"
+      },
+      {
+        "context": "plot.contour_labels",
+        "accepted": "color",
+        "canonical": "colors"
+      },
+      {
+        "context": "plot.contour_labels",
+        "accepted": "size",
+        "canonical": "fontsize"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "bars",
+        "canonical": "barstds"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "barstd",
+        "canonical": "barstds"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "barpctile",
+        "canonical": "barpctiles"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "boxes",
+        "canonical": "boxstds"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "boxstd",
+        "canonical": "boxstds"
+      },
+      {
+        "context": "plot.error_bars",
+        "accepted": "boxpctile",
+        "canonical": "boxpctiles"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "shade",
+        "canonical": "shadestds"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "shadestd",
+        "canonical": "shadestds"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "shadepctile",
+        "canonical": "shadepctiles"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "fade",
+        "canonical": "fadestds"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "fadestd",
+        "canonical": "fadestds"
+      },
+      {
+        "context": "plot.error_shading",
+        "accepted": "fadepctile",
+        "canonical": "fadepctiles"
+      },
+      {
+        "context": "plot.colormap",
+        "accepted": "c",
+        "canonical": "colors"
+      },
+      {
+        "context": "plot.colormap",
+        "accepted": "color",
+        "canonical": "colors"
+      },
+      {
+        "context": "plot.levels",
+        "accepted": "N",
+        "canonical": "levels"
+      },
+      {
+        "context": "plot.stacked",
+        "accepted": "stack",
+        "canonical": "stacked"
+      },
+      {
+        "context": "plot.statistics",
+        "accepted": "mean",
+        "canonical": "means"
+      },
+      {
+        "context": "plot.statistics",
+        "accepted": "median",
+        "canonical": "medians"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "showmeans",
+        "canonical": "means"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "filled",
+        "canonical": "fill"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "m",
+        "canonical": "marker"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "markers",
+        "canonical": "marker"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "s",
+        "canonical": "markersize"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "ms",
+        "canonical": "markersize"
+      },
+      {
+        "context": "plot.boxplot",
+        "accepted": "markersizes",
+        "canonical": "markersize"
+      },
+      {
+        "context": "plot.violinplot",
+        "accepted": "showmeans",
+        "canonical": "means"
+      },
+      {
+        "context": "plot.violinplot",
+        "accepted": "showmedians",
+        "canonical": "medians"
+      },
+      {
+        "context": "plot.hist",
+        "accepted": "width",
+        "canonical": "rwidth"
+      },
+      {
+        "context": "plot.hist",
+        "accepted": "stack",
+        "canonical": "stacked"
+      },
+      {
+        "context": "plot.hist",
+        "accepted": "filled",
+        "canonical": "fill"
+      },
+      {
+        "context": "plot.pie",
+        "accepted": "labelpad",
+        "canonical": "labeldistance"
+      }
+    ]
+  },
+  {
+    "id": "artist-property-aliases",
+    "title": "Artist property aliases",
+    "description": "Matplotlib artist styling shorthands accepted across plotting methods.",
+    "rows": [
+      {
+        "context": "style.rgba",
+        "accepted": "r",
+        "canonical": "red"
+      },
+      {
+        "context": "style.rgba",
+        "accepted": "g",
+        "canonical": "green"
+      },
+      {
+        "context": "style.rgba",
+        "accepted": "b",
+        "canonical": "blue"
+      },
+      {
+        "context": "style.rgba",
+        "accepted": "a",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "h",
+        "canonical": "hue"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "s",
+        "canonical": "saturation"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "c",
+        "canonical": "saturation"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "chroma",
+        "canonical": "saturation"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "l",
+        "canonical": "luminance"
+      },
+      {
+        "context": "style.hsla",
+        "accepted": "a",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "a",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "alphas",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fa",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "facealpha",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "facealphas",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fillalpha",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fillalphas",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "c",
+        "canonical": "color"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "colors",
+        "canonical": "color"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "ec",
+        "canonical": "edgecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "edgecolors",
+        "canonical": "edgecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fc",
+        "canonical": "facecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "facecolors",
+        "canonical": "facecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fillcolor",
+        "canonical": "facecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "fillcolors",
+        "canonical": "facecolor"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "h",
+        "canonical": "hatch"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "hatching",
+        "canonical": "hatch"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "ls",
+        "canonical": "linestyle"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "linestyles",
+        "canonical": "linestyle"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "lw",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "linewidths",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "ew",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "edgewidth",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "edgewidths",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "z",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.patch",
+        "accepted": "zorders",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.line",
+        "accepted": "a",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.line",
+        "accepted": "alphas",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.line",
+        "accepted": "c",
+        "canonical": "color"
+      },
+      {
+        "context": "style.line",
+        "accepted": "colors",
+        "canonical": "color"
+      },
+      {
+        "context": "style.line",
+        "accepted": "d",
+        "canonical": "dashes"
+      },
+      {
+        "context": "style.line",
+        "accepted": "dash",
+        "canonical": "dashes"
+      },
+      {
+        "context": "style.line",
+        "accepted": "ds",
+        "canonical": "drawstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "drawstyles",
+        "canonical": "drawstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "fs",
+        "canonical": "fillstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "fillstyles",
+        "canonical": "fillstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "mfs",
+        "canonical": "fillstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markerfillstyle",
+        "canonical": "fillstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markerfillstyles",
+        "canonical": "fillstyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "ls",
+        "canonical": "linestyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "linestyles",
+        "canonical": "linestyle"
+      },
+      {
+        "context": "style.line",
+        "accepted": "lw",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "linewidths",
+        "canonical": "linewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "m",
+        "canonical": "marker"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markers",
+        "canonical": "marker"
+      },
+      {
+        "context": "style.line",
+        "accepted": "s",
+        "canonical": "markersize"
+      },
+      {
+        "context": "style.line",
+        "accepted": "ms",
+        "canonical": "markersize"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markersizes",
+        "canonical": "markersize"
+      },
+      {
+        "context": "style.line",
+        "accepted": "ew",
+        "canonical": "markeredgewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "edgewidth",
+        "canonical": "markeredgewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "edgewidths",
+        "canonical": "markeredgewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "mew",
+        "canonical": "markeredgewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markeredgewidths",
+        "canonical": "markeredgewidth"
+      },
+      {
+        "context": "style.line",
+        "accepted": "ec",
+        "canonical": "markeredgecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "edgecolor",
+        "canonical": "markeredgecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "edgecolors",
+        "canonical": "markeredgecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "mec",
+        "canonical": "markeredgecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markeredgecolors",
+        "canonical": "markeredgecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "fc",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "facecolor",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "facecolors",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "fillcolor",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "fillcolors",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "mc",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markercolor",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markercolors",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "mfc",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "markerfacecolors",
+        "canonical": "markerfacecolor"
+      },
+      {
+        "context": "style.line",
+        "accepted": "z",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.line",
+        "accepted": "zorders",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "a",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "alphas",
+        "canonical": "alpha"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "c",
+        "canonical": "colors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "color",
+        "canonical": "colors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "ec",
+        "canonical": "edgecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "edgecolor",
+        "canonical": "edgecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "mec",
+        "canonical": "edgecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markeredgecolor",
+        "canonical": "edgecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markeredgecolors",
+        "canonical": "edgecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "fc",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "facecolor",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "fillcolor",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "fillcolors",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "mc",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markercolor",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markercolors",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "mfc",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markerfacecolor",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markerfacecolors",
+        "canonical": "facecolors"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "ls",
+        "canonical": "linestyles"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "linestyle",
+        "canonical": "linestyles"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "lw",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "linewidth",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "ew",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "edgewidth",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "edgewidths",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "mew",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markeredgewidth",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markeredgewidths",
+        "canonical": "linewidths"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "m",
+        "canonical": "marker"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markers",
+        "canonical": "marker"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "s",
+        "canonical": "sizes"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "ms",
+        "canonical": "sizes"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markersize",
+        "canonical": "sizes"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "markersizes",
+        "canonical": "sizes"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "z",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.collection",
+        "accepted": "zorders",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.text",
+        "accepted": "c",
+        "canonical": "color"
+      },
+      {
+        "context": "style.text",
+        "accepted": "fontcolor",
+        "canonical": "color"
+      },
+      {
+        "context": "style.text",
+        "accepted": "family",
+        "canonical": "fontfamily"
+      },
+      {
+        "context": "style.text",
+        "accepted": "name",
+        "canonical": "fontfamily"
+      },
+      {
+        "context": "style.text",
+        "accepted": "fontname",
+        "canonical": "fontfamily"
+      },
+      {
+        "context": "style.text",
+        "accepted": "size",
+        "canonical": "fontsize"
+      },
+      {
+        "context": "style.text",
+        "accepted": "stretch",
+        "canonical": "fontstretch"
+      },
+      {
+        "context": "style.text",
+        "accepted": "style",
+        "canonical": "fontstyle"
+      },
+      {
+        "context": "style.text",
+        "accepted": "variant",
+        "canonical": "fontvariant"
+      },
+      {
+        "context": "style.text",
+        "accepted": "weight",
+        "canonical": "fontweight"
+      },
+      {
+        "context": "style.text",
+        "accepted": "fp",
+        "canonical": "fontproperties"
+      },
+      {
+        "context": "style.text",
+        "accepted": "font",
+        "canonical": "fontproperties"
+      },
+      {
+        "context": "style.text",
+        "accepted": "font_properties",
+        "canonical": "fontproperties"
+      },
+      {
+        "context": "style.text",
+        "accepted": "z",
+        "canonical": "zorder"
+      },
+      {
+        "context": "style.text",
+        "accepted": "zorders",
+        "canonical": "zorder"
+      }
+    ]
+  },
+  {
+    "id": "dotless-rc-aliases",
+    "title": "Dotless rc aliases",
+    "description": "Shorthand configuration keywords equivalent to dotted rc settings.",
+    "rows": [
+      {
+        "context": "rc (dotless)",
+        "accepted": "_internalclassic_mode",
+        "canonical": "_internal.classic_mode"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcbbox",
+        "canonical": "abc.bbox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcbboxalpha",
+        "canonical": "abc.bboxalpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcbboxcolor",
+        "canonical": "abc.bboxcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcbboxpad",
+        "canonical": "abc.bboxpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcbboxstyle",
+        "canonical": "abc.bboxstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcborder",
+        "canonical": "abc.border"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcborderwidth",
+        "canonical": "abc.borderwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abccolor",
+        "canonical": "abc.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcformat",
+        "canonical": "abc.format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcloc",
+        "canonical": "abc.loc"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcsize",
+        "canonical": "abc.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcstyle",
+        "canonical": "abc.style"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abctitlepad",
+        "canonical": "abc.titlepad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "abcweight",
+        "canonical": "abc.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "aggpathchunksize",
+        "canonical": "agg.path.chunksize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationbitrate",
+        "canonical": "animation.bitrate"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationcodec",
+        "canonical": "animation.codec"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationconvert_args",
+        "canonical": "animation.convert_args"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationconvert_path",
+        "canonical": "animation.convert_path"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationembed_limit",
+        "canonical": "animation.embed_limit"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationffmpeg_args",
+        "canonical": "animation.ffmpeg_args"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationffmpeg_path",
+        "canonical": "animation.ffmpeg_path"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationframe_format",
+        "canonical": "animation.frame_format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationhtml",
+        "canonical": "animation.html"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "animationwriter",
+        "canonical": "animation.writer"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dautomargin",
+        "canonical": "axes3d.automargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dgrid",
+        "canonical": "axes3d.grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dmouserotationstyle",
+        "canonical": "axes3d.mouserotationstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dtrackballborder",
+        "canonical": "axes3d.trackballborder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dtrackballsize",
+        "canonical": "axes3d.trackballsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dxaxispanecolor",
+        "canonical": "axes3d.xaxis.panecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dyaxispanecolor",
+        "canonical": "axes3d.yaxis.panecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axes3dzaxispanecolor",
+        "canonical": "axes3d.zaxis.panecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesalpha",
+        "canonical": "axes.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesautolimit_mode",
+        "canonical": "axes.autolimit_mode"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesaxisbelow",
+        "canonical": "axes.axisbelow"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesedgecolor",
+        "canonical": "axes.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesfacealpha",
+        "canonical": "axes.facealpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesfacecolor",
+        "canonical": "axes.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatterlimits",
+        "canonical": "axes.formatter.limits"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformattermin_exponent",
+        "canonical": "axes.formatter.min_exponent"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatteroffset_threshold",
+        "canonical": "axes.formatter.offset_threshold"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformattertimerotation",
+        "canonical": "axes.formatter.timerotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatteruse_locale",
+        "canonical": "axes.formatter.use_locale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatteruse_mathtext",
+        "canonical": "axes.formatter.use_mathtext"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatteruseoffset",
+        "canonical": "axes.formatter.useoffset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesformatterzerotrim",
+        "canonical": "axes.formatter.zerotrim"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesgrid",
+        "canonical": "axes.grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesgridaxis",
+        "canonical": "axes.grid.axis"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesgridwhich",
+        "canonical": "axes.grid.which"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesinbounds",
+        "canonical": "axes.inbounds"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeslabelcolor",
+        "canonical": "axes.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeslabelpad",
+        "canonical": "axes.labelpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeslabelsize",
+        "canonical": "axes.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeslabelweight",
+        "canonical": "axes.labelweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeslinewidth",
+        "canonical": "axes.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesmargin",
+        "canonical": "axes.margin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesprop_cycle",
+        "canonical": "axes.prop_cycle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesspinesbottom",
+        "canonical": "axes.spines.bottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesspinesleft",
+        "canonical": "axes.spines.left"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesspinesright",
+        "canonical": "axes.spines.right"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesspinestop",
+        "canonical": "axes.spines.top"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axessticky_edges",
+        "canonical": "axes.sticky_edges"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitlecolor",
+        "canonical": "axes.titlecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitlelocation",
+        "canonical": "axes.titlelocation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitlepad",
+        "canonical": "axes.titlepad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitlesize",
+        "canonical": "axes.titlesize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitleweight",
+        "canonical": "axes.titleweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axestitley",
+        "canonical": "axes.titley"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesunicode_minus",
+        "canonical": "axes.unicode_minus"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesxmargin",
+        "canonical": "axes.xmargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axesymargin",
+        "canonical": "axes.ymargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "axeszmargin",
+        "canonical": "axes.zmargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "barbar_labels",
+        "canonical": "bar.bar_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bordersalpha",
+        "canonical": "borders.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "borderscolor",
+        "canonical": "borders.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "borderslinewidth",
+        "canonical": "borders.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bordersrasterized",
+        "canonical": "borders.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "borderszorder",
+        "canonical": "borders.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelcolor",
+        "canonical": "bottomlabel.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelpad",
+        "canonical": "bottomlabel.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelrotation",
+        "canonical": "bottomlabel.rotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelsharedpad",
+        "canonical": "bottomlabel.sharedpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelsize",
+        "canonical": "bottomlabel.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "bottomlabelweight",
+        "canonical": "bottomlabel.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotbootstrap",
+        "canonical": "boxplot.bootstrap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotboxpropscolor",
+        "canonical": "boxplot.boxprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotboxpropslinestyle",
+        "canonical": "boxplot.boxprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotboxpropslinewidth",
+        "canonical": "boxplot.boxprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotcappropscolor",
+        "canonical": "boxplot.capprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotcappropslinestyle",
+        "canonical": "boxplot.capprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotcappropslinewidth",
+        "canonical": "boxplot.capprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropscolor",
+        "canonical": "boxplot.flierprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropslinestyle",
+        "canonical": "boxplot.flierprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropslinewidth",
+        "canonical": "boxplot.flierprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropsmarker",
+        "canonical": "boxplot.flierprops.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropsmarkeredgecolor",
+        "canonical": "boxplot.flierprops.markeredgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropsmarkeredgewidth",
+        "canonical": "boxplot.flierprops.markeredgewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropsmarkerfacecolor",
+        "canonical": "boxplot.flierprops.markerfacecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotflierpropsmarkersize",
+        "canonical": "boxplot.flierprops.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanline",
+        "canonical": "boxplot.meanline"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropscolor",
+        "canonical": "boxplot.meanprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropslinestyle",
+        "canonical": "boxplot.meanprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropslinewidth",
+        "canonical": "boxplot.meanprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropsmarker",
+        "canonical": "boxplot.meanprops.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropsmarkeredgecolor",
+        "canonical": "boxplot.meanprops.markeredgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropsmarkerfacecolor",
+        "canonical": "boxplot.meanprops.markerfacecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmeanpropsmarkersize",
+        "canonical": "boxplot.meanprops.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmedianpropscolor",
+        "canonical": "boxplot.medianprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmedianpropslinestyle",
+        "canonical": "boxplot.medianprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotmedianpropslinewidth",
+        "canonical": "boxplot.medianprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotnotch",
+        "canonical": "boxplot.notch"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotpatchartist",
+        "canonical": "boxplot.patchartist"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotshowbox",
+        "canonical": "boxplot.showbox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotshowcaps",
+        "canonical": "boxplot.showcaps"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotshowfliers",
+        "canonical": "boxplot.showfliers"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotshowmeans",
+        "canonical": "boxplot.showmeans"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotvertical",
+        "canonical": "boxplot.vertical"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotwhiskerpropscolor",
+        "canonical": "boxplot.whiskerprops.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotwhiskerpropslinestyle",
+        "canonical": "boxplot.whiskerprops.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotwhiskerpropslinewidth",
+        "canonical": "boxplot.whiskerprops.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "boxplotwhiskers",
+        "canonical": "boxplot.whiskers"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cartopyautoextent",
+        "canonical": "cartopy.autoextent"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cartopycircular",
+        "canonical": "cartopy.circular"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cftimemax_display_ticks",
+        "canonical": "cftime.max_display_ticks"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cftimeresolution",
+        "canonical": "cftime.resolution"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cftimetime_resolution_format",
+        "canonical": "cftime.time_resolution_format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cftimetime_unit",
+        "canonical": "cftime.time_unit"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordend",
+        "canonical": "chord.end"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordendspace",
+        "canonical": "chord.endspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordorder",
+        "canonical": "chord.order"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordr_lim",
+        "canonical": "chord.r_lim"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordspace",
+        "canonical": "chord.space"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordstart",
+        "canonical": "chord.start"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "chordticks_interval",
+        "canonical": "chord.ticks_interval"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapautodiverging",
+        "canonical": "cmap.autodiverging"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapcyclic",
+        "canonical": "cmap.cyclic"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapdiscrete",
+        "canonical": "cmap.discrete"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapdiverging",
+        "canonical": "cmap.diverging"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapedgefix",
+        "canonical": "cmap.edgefix"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapinbounds",
+        "canonical": "cmap.inbounds"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmaplevels",
+        "canonical": "cmap.levels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmaplistedthresh",
+        "canonical": "cmap.listedthresh"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmaplut",
+        "canonical": "cmap.lut"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapqualitative",
+        "canonical": "cmap.qualitative"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmaprobust",
+        "canonical": "cmap.robust"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "cmapsequential",
+        "canonical": "cmap.sequential"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "coastalpha",
+        "canonical": "coast.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "coastcolor",
+        "canonical": "coast.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "coastlinewidth",
+        "canonical": "coast.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "coastrasterized",
+        "canonical": "coast.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "coastzorder",
+        "canonical": "coast.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarcenter_levels",
+        "canonical": "colorbar.center_levels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbaredgecolor",
+        "canonical": "colorbar.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarextend",
+        "canonical": "colorbar.extend"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarfacecolor",
+        "canonical": "colorbar.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarfancybox",
+        "canonical": "colorbar.fancybox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarframealpha",
+        "canonical": "colorbar.framealpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarframeon",
+        "canonical": "colorbar.frameon"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbargrid",
+        "canonical": "colorbar.grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarinsetextend",
+        "canonical": "colorbar.insetextend"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarinsetlength",
+        "canonical": "colorbar.insetlength"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarinsetpad",
+        "canonical": "colorbar.insetpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarinsetwidth",
+        "canonical": "colorbar.insetwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarlabelrotation",
+        "canonical": "colorbar.labelrotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarlength",
+        "canonical": "colorbar.length"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarloc",
+        "canonical": "colorbar.loc"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbaroutline",
+        "canonical": "colorbar.outline"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarrasterize",
+        "canonical": "colorbar.rasterize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarrasterized",
+        "canonical": "colorbar.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarshadow",
+        "canonical": "colorbar.shadow"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "colorbarwidth",
+        "canonical": "colorbar.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "contouralgorithm",
+        "canonical": "contour.algorithm"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "contourcorner_mask",
+        "canonical": "contour.corner_mask"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "contourlinewidth",
+        "canonical": "contour.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "contournegative_linestyle",
+        "canonical": "contour.negative_linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quiverarrows_at_end",
+        "canonical": "curved_quiver.arrows_at_end"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quiverarrowsize",
+        "canonical": "curved_quiver.arrowsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quiverarrowstyle",
+        "canonical": "curved_quiver.arrowstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quiverdensity",
+        "canonical": "curved_quiver.density"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quivergrains",
+        "canonical": "curved_quiver.grains"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "curved_quiverscale",
+        "canonical": "curved_quiver.scale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformatterday",
+        "canonical": "date.autoformatter.day"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformatterhour",
+        "canonical": "date.autoformatter.hour"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformattermicrosecond",
+        "canonical": "date.autoformatter.microsecond"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformatterminute",
+        "canonical": "date.autoformatter.minute"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformattermonth",
+        "canonical": "date.autoformatter.month"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformattersecond",
+        "canonical": "date.autoformatter.second"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateautoformatteryear",
+        "canonical": "date.autoformatter.year"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateconverter",
+        "canonical": "date.converter"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateepoch",
+        "canonical": "date.epoch"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "dateinterval_multiples",
+        "canonical": "date.interval_multiples"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "docstringhardcopy",
+        "canonical": "docstring.hardcopy"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "errorbarcapsize",
+        "canonical": "errorbar.capsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "externalshrink",
+        "canonical": "external.shrink"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureautolayout",
+        "canonical": "figure.autolayout"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureconstrained_layouth_pad",
+        "canonical": "figure.constrained_layout.h_pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureconstrained_layouthspace",
+        "canonical": "figure.constrained_layout.hspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureconstrained_layoutuse",
+        "canonical": "figure.constrained_layout.use"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureconstrained_layoutw_pad",
+        "canonical": "figure.constrained_layout.w_pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureconstrained_layoutwspace",
+        "canonical": "figure.constrained_layout.wspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuredpi",
+        "canonical": "figure.dpi"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureedgecolor",
+        "canonical": "figure.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figurefacecolor",
+        "canonical": "figure.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figurefigsize",
+        "canonical": "figure.figsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureframeon",
+        "canonical": "figure.frameon"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figurehooks",
+        "canonical": "figure.hooks"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figurelabelsize",
+        "canonical": "figure.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figurelabelweight",
+        "canonical": "figure.labelweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuremax_open_warning",
+        "canonical": "figure.max_open_warning"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figureraise_window",
+        "canonical": "figure.raise_window"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplotbottom",
+        "canonical": "figure.subplot.bottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplothspace",
+        "canonical": "figure.subplot.hspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplotleft",
+        "canonical": "figure.subplot.left"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplotright",
+        "canonical": "figure.subplot.right"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplottop",
+        "canonical": "figure.subplot.top"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuresubplotwspace",
+        "canonical": "figure.subplot.wspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuretitlesize",
+        "canonical": "figure.titlesize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "figuretitleweight",
+        "canonical": "figure.titleweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontcursive",
+        "canonical": "font.cursive"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontfamily",
+        "canonical": "font.family"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontfantasy",
+        "canonical": "font.fantasy"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontlarge",
+        "canonical": "font.large"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontlargesize",
+        "canonical": "font.largesize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontmonospace",
+        "canonical": "font.monospace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontname",
+        "canonical": "font.name"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontsans-serif",
+        "canonical": "font.sans-serif"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontserif",
+        "canonical": "font.serif"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontsize",
+        "canonical": "font.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontsmall",
+        "canonical": "font.small"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontsmallsize",
+        "canonical": "font.smallsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontstretch",
+        "canonical": "font.stretch"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontstyle",
+        "canonical": "font.style"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontvariant",
+        "canonical": "font.variant"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "fontweight",
+        "canonical": "font.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatterlimits",
+        "canonical": "formatter.limits"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatterlog",
+        "canonical": "formatter.log"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formattermin_exponent",
+        "canonical": "formatter.min_exponent"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatteroffset_threshold",
+        "canonical": "formatter.offset_threshold"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formattertimerotation",
+        "canonical": "formatter.timerotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatteruse_locale",
+        "canonical": "formatter.use_locale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatteruse_mathtext",
+        "canonical": "formatter.use_mathtext"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatteruse_offset",
+        "canonical": "formatter.use_offset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "formatterzerotrim",
+        "canonical": "formatter.zerotrim"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geoaxesedgecolor",
+        "canonical": "geoaxes.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geoaxesfacealpha",
+        "canonical": "geoaxes.facealpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geoaxesfacecolor",
+        "canonical": "geoaxes.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geoaxeslinewidth",
+        "canonical": "geoaxes.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geobackend",
+        "canonical": "geo.backend"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geochoroplethcountry_reso",
+        "canonical": "geo.choropleth.country_reso"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geochoroplethcountry_territories",
+        "canonical": "geo.choropleth.country_territories"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geochoroplethzorder",
+        "canonical": "geo.choropleth.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geoextent",
+        "canonical": "geo.extent"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridalpha",
+        "canonical": "geogrid.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridcolor",
+        "canonical": "geogrid.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlabelpad",
+        "canonical": "geogrid.labelpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlabels",
+        "canonical": "geogrid.labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlabelsize",
+        "canonical": "geogrid.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlatmax",
+        "canonical": "geogrid.latmax"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlatstep",
+        "canonical": "geogrid.latstep"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlinestyle",
+        "canonical": "geogrid.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlinewidth",
+        "canonical": "geogrid.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "geogridlonstep",
+        "canonical": "geogrid.lonstep"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "georound",
+        "canonical": "geo.round"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphaspect",
+        "canonical": "graph.aspect"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphdraw_edges",
+        "canonical": "graph.draw_edges"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphdraw_grid",
+        "canonical": "graph.draw_grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphdraw_labels",
+        "canonical": "graph.draw_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphdraw_nodes",
+        "canonical": "graph.draw_nodes"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphdraw_spines",
+        "canonical": "graph.draw_spines"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphfacecolor",
+        "canonical": "graph.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "graphrescale",
+        "canonical": "graph.rescale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridalpha",
+        "canonical": "grid.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridbelow",
+        "canonical": "grid.below"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridcheckoverlap",
+        "canonical": "grid.checkoverlap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridcolor",
+        "canonical": "grid.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "griddmslabels",
+        "canonical": "grid.dmslabels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridgeolabels",
+        "canonical": "grid.geolabels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridinlinelabels",
+        "canonical": "grid.inlinelabels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlabelcolor",
+        "canonical": "grid.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlabelpad",
+        "canonical": "grid.labelpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlabels",
+        "canonical": "grid.labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlabelsize",
+        "canonical": "grid.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlabelweight",
+        "canonical": "grid.labelweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlatinline",
+        "canonical": "grid.latinline"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlinestyle",
+        "canonical": "grid.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridlinewidth",
+        "canonical": "grid.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridloninline",
+        "canonical": "grid.loninline"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminoralpha",
+        "canonical": "gridminor.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorcolor",
+        "canonical": "gridminor.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorlatstep",
+        "canonical": "gridminor.latstep"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorlinestyle",
+        "canonical": "gridminor.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorlinewidth",
+        "canonical": "gridminor.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorlonstep",
+        "canonical": "gridminor.lonstep"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorstyle",
+        "canonical": "gridminor.style"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridminorwidth",
+        "canonical": "gridminor.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridnsteps",
+        "canonical": "grid.nsteps"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridpad",
+        "canonical": "grid.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridratio",
+        "canonical": "grid.ratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridrotatelabels",
+        "canonical": "grid.rotatelabels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridstyle",
+        "canonical": "grid.style"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridwidth",
+        "canonical": "grid.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "gridwidthratio",
+        "canonical": "grid.widthratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "hatchcolor",
+        "canonical": "hatch.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "hatchlinewidth",
+        "canonical": "hatch.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "histbins",
+        "canonical": "hist.bins"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageaspect",
+        "canonical": "image.aspect"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imagecmap",
+        "canonical": "image.cmap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imagecomposite_image",
+        "canonical": "image.composite_image"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imagediscrete",
+        "canonical": "image.discrete"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageedgefix",
+        "canonical": "image.edgefix"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageinbounds",
+        "canonical": "image.inbounds"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageinterpolation",
+        "canonical": "image.interpolation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageinterpolation_stage",
+        "canonical": "image.interpolation_stage"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imagelevels",
+        "canonical": "image.levels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imagelut",
+        "canonical": "image.lut"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageorigin",
+        "canonical": "image.origin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "imageresample",
+        "canonical": "image.resample"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "innerbordersalpha",
+        "canonical": "innerborders.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "innerborderscolor",
+        "canonical": "innerborders.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "innerborderslinewidth",
+        "canonical": "innerborders.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "innerborderszorder",
+        "canonical": "innerborders.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "kdepoints",
+        "canonical": "kde.points"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapback",
+        "canonical": "keymap.back"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapcopy",
+        "canonical": "keymap.copy"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapforward",
+        "canonical": "keymap.forward"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapfullscreen",
+        "canonical": "keymap.fullscreen"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapgrid",
+        "canonical": "keymap.grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapgrid_minor",
+        "canonical": "keymap.grid_minor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymaphelp",
+        "canonical": "keymap.help"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymaphome",
+        "canonical": "keymap.home"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymappan",
+        "canonical": "keymap.pan"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapquit",
+        "canonical": "keymap.quit"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapquit_all",
+        "canonical": "keymap.quit_all"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapsave",
+        "canonical": "keymap.save"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapxscale",
+        "canonical": "keymap.xscale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapyscale",
+        "canonical": "keymap.yscale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "keymapzoom",
+        "canonical": "keymap.zoom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "labelcolor",
+        "canonical": "label.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "labelpad",
+        "canonical": "label.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "labelsize",
+        "canonical": "label.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "labelweight",
+        "canonical": "label.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lakesalpha",
+        "canonical": "lakes.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lakescolor",
+        "canonical": "lakes.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lakesrasterized",
+        "canonical": "lakes.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lakeszorder",
+        "canonical": "lakes.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "landalpha",
+        "canonical": "land.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "landcolor",
+        "canonical": "land.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "landrasterized",
+        "canonical": "land.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "landzorder",
+        "canonical": "land.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelcolor",
+        "canonical": "leftlabel.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelpad",
+        "canonical": "leftlabel.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelrotation",
+        "canonical": "leftlabel.rotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelsharedpad",
+        "canonical": "leftlabel.sharedpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelsize",
+        "canonical": "leftlabel.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "leftlabelweight",
+        "canonical": "leftlabel.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendborderaxespad",
+        "canonical": "legend.borderaxespad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendborderpad",
+        "canonical": "legend.borderpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatalpha",
+        "canonical": "legend.cat.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatline",
+        "canonical": "legend.cat.line"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatlinestyle",
+        "canonical": "legend.cat.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatlinewidth",
+        "canonical": "legend.cat.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatmarker",
+        "canonical": "legend.cat.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatmarkeredgecolor",
+        "canonical": "legend.cat.markeredgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatmarkeredgewidth",
+        "canonical": "legend.cat.markeredgewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcatmarkersize",
+        "canonical": "legend.cat.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendcolumnspacing",
+        "canonical": "legend.columnspacing"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendedgecolor",
+        "canonical": "legend.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendfacecolor",
+        "canonical": "legend.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendfancybox",
+        "canonical": "legend.fancybox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendfontsize",
+        "canonical": "legend.fontsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendframealpha",
+        "canonical": "legend.framealpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendframeon",
+        "canonical": "legend.frameon"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeoalpha",
+        "canonical": "legend.geo.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeocountry_proj",
+        "canonical": "legend.geo.country_proj"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeocountry_reso",
+        "canonical": "legend.geo.country_reso"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeocountry_territories",
+        "canonical": "legend.geo.country_territories"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeoedgecolor",
+        "canonical": "legend.geo.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeofacecolor",
+        "canonical": "legend.geo.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeofill",
+        "canonical": "legend.geo.fill"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeohandlesize",
+        "canonical": "legend.geo.handlesize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendgeolinewidth",
+        "canonical": "legend.geo.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendhandleheight",
+        "canonical": "legend.handleheight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendhandlelength",
+        "canonical": "legend.handlelength"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendhandletextpad",
+        "canonical": "legend.handletextpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendlabelcolor",
+        "canonical": "legend.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendlabelspacing",
+        "canonical": "legend.labelspacing"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendloc",
+        "canonical": "legend.loc"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendmarkerscale",
+        "canonical": "legend.markerscale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumalpha",
+        "canonical": "legend.num.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumcmap",
+        "canonical": "legend.num.cmap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumedgecolor",
+        "canonical": "legend.num.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumformat",
+        "canonical": "legend.num.format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumlinewidth",
+        "canonical": "legend.num.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumn",
+        "canonical": "legend.num.n"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendnumpoints",
+        "canonical": "legend.numpoints"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendscatterpoints",
+        "canonical": "legend.scatterpoints"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendshadow",
+        "canonical": "legend.shadow"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizealpha",
+        "canonical": "legend.size.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizearea",
+        "canonical": "legend.size.area"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizecolor",
+        "canonical": "legend.size.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizeformat",
+        "canonical": "legend.size.format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizemarker",
+        "canonical": "legend.size.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizemarkeredgecolor",
+        "canonical": "legend.size.markeredgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizemarkeredgewidth",
+        "canonical": "legend.size.markeredgewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizeminsize",
+        "canonical": "legend.size.minsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendsizescale",
+        "canonical": "legend.size.scale"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "legendtitle_fontsize",
+        "canonical": "legend.title_fontsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesantialiased",
+        "canonical": "lines.antialiased"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linescolor",
+        "canonical": "lines.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesdash_capstyle",
+        "canonical": "lines.dash_capstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesdash_joinstyle",
+        "canonical": "lines.dash_joinstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesdashdot_pattern",
+        "canonical": "lines.dashdot_pattern"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesdashed_pattern",
+        "canonical": "lines.dashed_pattern"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesdotted_pattern",
+        "canonical": "lines.dotted_pattern"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lineslinestyle",
+        "canonical": "lines.linestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lineslinewidth",
+        "canonical": "lines.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesmarker",
+        "canonical": "lines.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesmarkeredgecolor",
+        "canonical": "lines.markeredgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesmarkeredgewidth",
+        "canonical": "lines.markeredgewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesmarkerfacecolor",
+        "canonical": "lines.markerfacecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesmarkersize",
+        "canonical": "lines.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linesscale_dashes",
+        "canonical": "lines.scale_dashes"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linessolid_capstyle",
+        "canonical": "lines.solid_capstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "linessolid_joinstyle",
+        "canonical": "lines.solid_joinstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lollipopmarkersize",
+        "canonical": "lollipop.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lollipopstemcolor",
+        "canonical": "lollipop.stemcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lollipopstemlinestyle",
+        "canonical": "lollipop.stemlinestyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "lollipopstemwidth",
+        "canonical": "lollipop.stemwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "macosxwindow_mode",
+        "canonical": "macosx.window_mode"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "markersfillstyle",
+        "canonical": "markers.fillstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextbf",
+        "canonical": "mathtext.bf"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextbfit",
+        "canonical": "mathtext.bfit"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextcal",
+        "canonical": "mathtext.cal"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextcm_symbols",
+        "canonical": "mathtext.cm_symbols"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextdefault",
+        "canonical": "mathtext.default"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextfallback",
+        "canonical": "mathtext.fallback"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextfontset",
+        "canonical": "mathtext.fontset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextit",
+        "canonical": "mathtext.it"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextrm",
+        "canonical": "mathtext.rm"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtextsf",
+        "canonical": "mathtext.sf"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "mathtexttt",
+        "canonical": "mathtext.tt"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "metacolor",
+        "canonical": "meta.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "metaedgecolor",
+        "canonical": "meta.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "metalinewidth",
+        "canonical": "meta.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "metawidth",
+        "canonical": "meta.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "navigationpreview",
+        "canonical": "navigation.preview"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "oceanalpha",
+        "canonical": "ocean.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "oceancolor",
+        "canonical": "ocean.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "oceanrasterized",
+        "canonical": "ocean.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "oceanzorder",
+        "canonical": "ocean.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patchantialiased",
+        "canonical": "patch.antialiased"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patchedgecolor",
+        "canonical": "patch.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patchfacecolor",
+        "canonical": "patch.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patchforce_edgecolor",
+        "canonical": "patch.force_edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patchlinewidth",
+        "canonical": "patch.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "patheffects",
+        "canonical": "path.effects"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pathsimplify",
+        "canonical": "path.simplify"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pathsimplify_threshold",
+        "canonical": "path.simplify_threshold"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pathsketch",
+        "canonical": "path.sketch"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pathsnap",
+        "canonical": "path.snap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pcolormeshsnap",
+        "canonical": "pcolormesh.snap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pcolorshading",
+        "canonical": "pcolor.shading"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pdfcompression",
+        "canonical": "pdf.compression"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pdffonttype",
+        "canonical": "pdf.fonttype"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pdfinheritcolor",
+        "canonical": "pdf.inheritcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pdfuse14corefonts",
+        "canonical": "pdf.use14corefonts"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pgfpreamble",
+        "canonical": "pgf.preamble"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pgfrcfonts",
+        "canonical": "pgf.rcfonts"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pgftexsystem",
+        "canonical": "pgf.texsystem"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyalign_leaf_label",
+        "canonical": "phylogeny.align_leaf_label"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyend",
+        "canonical": "phylogeny.end"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyformat",
+        "canonical": "phylogeny.format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyignore_branch_length",
+        "canonical": "phylogeny.ignore_branch_length"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyladderize",
+        "canonical": "phylogeny.ladderize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyleaf_label_rmargin",
+        "canonical": "phylogeny.leaf_label_rmargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyleaf_label_size",
+        "canonical": "phylogeny.leaf_label_size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyouter",
+        "canonical": "phylogeny.outer"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyr_lim",
+        "canonical": "phylogeny.r_lim"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenyreverse",
+        "canonical": "phylogeny.reverse"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "phylogenystart",
+        "canonical": "phylogeny.start"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "polaraxesgrid",
+        "canonical": "polaraxes.grid"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "psdistillerres",
+        "canonical": "ps.distiller.res"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "psfonttype",
+        "canonical": "ps.fonttype"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "pspapersize",
+        "canonical": "ps.papersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "psuseafm",
+        "canonical": "ps.useafm"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "psusedistiller",
+        "canonical": "ps.usedistiller"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarbg_color",
+        "canonical": "radar.bg_color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarcircular",
+        "canonical": "radar.circular"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarfill",
+        "canonical": "radar.fill"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radargrid_interval_ratio",
+        "canonical": "radar.grid_interval_ratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarmarker_size",
+        "canonical": "radar.marker_size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarr_lim",
+        "canonical": "radar.r_lim"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarshow_grid_label",
+        "canonical": "radar.show_grid_label"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarvmax",
+        "canonical": "radar.vmax"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "radarvmin",
+        "canonical": "radar.vmin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudbox",
+        "canonical": "raincloud.box"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxfill",
+        "canonical": "raincloud.box.fill"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxshowfliers",
+        "canonical": "raincloud.box.showfliers"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxwidth",
+        "canonical": "raincloud.box.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudboxzorder",
+        "canonical": "raincloud.box.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloud",
+        "canonical": "raincloud.cloud"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloudalpha",
+        "canonical": "raincloud.cloud.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudcloudwidth",
+        "canonical": "raincloud.cloud.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudjitter",
+        "canonical": "raincloud.jitter"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudoffset",
+        "canonical": "raincloud.offset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudorientation",
+        "canonical": "raincloud.orientation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrain",
+        "canonical": "raincloud.rain"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainalpha",
+        "canonical": "raincloud.rain.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainlinewidth",
+        "canonical": "raincloud.rain.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudrainmarkersize",
+        "canonical": "raincloud.rain.markersize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudseed",
+        "canonical": "raincloud.seed"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "raincloudside",
+        "canonical": "raincloud.side"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonflowalpha",
+        "canonical": "ribbon.flow.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonflowcurvature",
+        "canonical": "ribbon.flow.curvature"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonnodewidth",
+        "canonical": "ribbon.nodewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonrowheightratio",
+        "canonical": "ribbon.rowheightratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbontopic_label_box",
+        "canonical": "ribbon.topic_label_box"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbontopic_label_offset",
+        "canonical": "ribbon.topic_label_offset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbontopic_label_size",
+        "canonical": "ribbon.topic_label_size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbontopic_labels",
+        "canonical": "ribbon.topic_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonxmargin",
+        "canonical": "ribbon.xmargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ribbonymargin",
+        "canonical": "ribbon.ymargin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelcolor",
+        "canonical": "rightlabel.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelpad",
+        "canonical": "rightlabel.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelrotation",
+        "canonical": "rightlabel.rotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelsharedpad",
+        "canonical": "rightlabel.sharedpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelsize",
+        "canonical": "rightlabel.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "rightlabelweight",
+        "canonical": "rightlabel.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "riversalpha",
+        "canonical": "rivers.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "riverscolor",
+        "canonical": "rivers.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "riverslinewidth",
+        "canonical": "rivers.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "riversrasterized",
+        "canonical": "rivers.rasterized"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "riverszorder",
+        "canonical": "rivers.zorder"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyalign",
+        "canonical": "sankey.align"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyconnect",
+        "canonical": "sankey.connect"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyflow_label_pos",
+        "canonical": "sankey.flow_label_pos"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyflow_labels",
+        "canonical": "sankey.flow_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyflow_sort",
+        "canonical": "sankey.flow_sort"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyflowalpha",
+        "canonical": "sankey.flow.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyflowcurvature",
+        "canonical": "sankey.flow.curvature"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeymargin",
+        "canonical": "sankey.margin"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynode_label_offset",
+        "canonical": "sankey.node_label_offset"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynode_label_outside",
+        "canonical": "sankey.node_label_outside"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynode_labels",
+        "canonical": "sankey.node_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynodefacecolor",
+        "canonical": "sankey.node.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynodepad",
+        "canonical": "sankey.nodepad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeynodewidth",
+        "canonical": "sankey.nodewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyother_label",
+        "canonical": "sankey.other_label"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeypathlabel",
+        "canonical": "sankey.pathlabel"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeypathlengths",
+        "canonical": "sankey.pathlengths"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeyrotation",
+        "canonical": "sankey.rotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "sankeytrunklength",
+        "canonical": "sankey.trunklength"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigbbox",
+        "canonical": "savefig.bbox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigdirectory",
+        "canonical": "savefig.directory"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigdpi",
+        "canonical": "savefig.dpi"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigedgecolor",
+        "canonical": "savefig.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigfacecolor",
+        "canonical": "savefig.facecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigformat",
+        "canonical": "savefig.format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigorientation",
+        "canonical": "savefig.orientation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigpad_inches",
+        "canonical": "savefig.pad_inches"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "savefigtransparent",
+        "canonical": "savefig.transparent"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "scatteredgecolors",
+        "canonical": "scatter.edgecolors"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "scattermarker",
+        "canonical": "scatter.marker"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsalign",
+        "canonical": "subplots.align"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsaxpad",
+        "canonical": "subplots.axpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsaxwidth",
+        "canonical": "subplots.axwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsequalspace",
+        "canonical": "subplots.equalspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsgroupspace",
+        "canonical": "subplots.groupspace"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsinnerpad",
+        "canonical": "subplots.innerpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsouterpad",
+        "canonical": "subplots.outerpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotspad",
+        "canonical": "subplots.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotspanelpad",
+        "canonical": "subplots.panelpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotspanelwidth",
+        "canonical": "subplots.panelwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotspixelsnap",
+        "canonical": "subplots.pixelsnap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsrefwidth",
+        "canonical": "subplots.refwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsshare",
+        "canonical": "subplots.share"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotsspan",
+        "canonical": "subplots.span"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "subplotstight",
+        "canonical": "subplots.tight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "suptitlecolor",
+        "canonical": "suptitle.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "suptitlepad",
+        "canonical": "suptitle.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "suptitlesize",
+        "canonical": "suptitle.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "suptitleweight",
+        "canonical": "suptitle.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "svgfonttype",
+        "canonical": "svg.fonttype"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "svghashsalt",
+        "canonical": "svg.hashsalt"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "svgid",
+        "canonical": "svg.id"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "svgimage_inline",
+        "canonical": "svg.image_inline"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textalign",
+        "canonical": "text.align"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textalignarrows",
+        "canonical": "text.align.arrows"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textalignmaxiter",
+        "canonical": "text.align.maxiter"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textalignpad",
+        "canonical": "text.align.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textantialiased",
+        "canonical": "text.antialiased"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textborderstyle",
+        "canonical": "text.borderstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcolor",
+        "canonical": "text.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedavoid_overlap",
+        "canonical": "text.curved.avoid_overlap"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedcurvature_pad",
+        "canonical": "text.curved.curvature_pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedellipsis",
+        "canonical": "text.curved.ellipsis"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedmin_advance",
+        "canonical": "text.curved.min_advance"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedoverlap_tol",
+        "canonical": "text.curved.overlap_tol"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textcurvedupright",
+        "canonical": "text.curved.upright"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "texthinting",
+        "canonical": "text.hinting"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "texthinting_factor",
+        "canonical": "text.hinting_factor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textkerning_factor",
+        "canonical": "text.kerning_factor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textlabelsize",
+        "canonical": "text.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textlatexpreamble",
+        "canonical": "text.latex.preamble"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textparse_math",
+        "canonical": "text.parse_math"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "texttitlesize",
+        "canonical": "text.titlesize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "textusetex",
+        "canonical": "text.usetex"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickcolor",
+        "canonical": "tick.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickdir",
+        "canonical": "tick.dir"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklabelcolor",
+        "canonical": "tick.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklabelpad",
+        "canonical": "tick.labelpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklabelsize",
+        "canonical": "tick.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklabelweight",
+        "canonical": "tick.labelweight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklen",
+        "canonical": "tick.len"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklenratio",
+        "canonical": "tick.lenratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ticklinewidth",
+        "canonical": "tick.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickminor",
+        "canonical": "tick.minor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickpad",
+        "canonical": "tick.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickratio",
+        "canonical": "tick.ratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickwidth",
+        "canonical": "tick.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tickwidthratio",
+        "canonical": "tick.widthratio"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titleabove",
+        "canonical": "title.above"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlebbox",
+        "canonical": "title.bbox"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlebboxalpha",
+        "canonical": "title.bboxalpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlebboxcolor",
+        "canonical": "title.bboxcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlebboxpad",
+        "canonical": "title.bboxpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlebboxstyle",
+        "canonical": "title.bboxstyle"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titleborder",
+        "canonical": "title.border"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titleborderwidth",
+        "canonical": "title.borderwidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlecolor",
+        "canonical": "title.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titleloc",
+        "canonical": "title.loc"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlepad",
+        "canonical": "title.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titlesize",
+        "canonical": "title.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "titleweight",
+        "canonical": "title.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "tkwindow_focus",
+        "canonical": "tk.window_focus"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelcolor",
+        "canonical": "toplabel.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelpad",
+        "canonical": "toplabel.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelrotation",
+        "canonical": "toplabel.rotation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelsharedpad",
+        "canonical": "toplabel.sharedpad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelsize",
+        "canonical": "toplabel.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "toplabelweight",
+        "canonical": "toplabel.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroup_labels",
+        "canonical": "treemap.group_labels"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroup_pad",
+        "canonical": "treemap.group_pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroupalpha",
+        "canonical": "treemap.group.alpha"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgroupedgecolor",
+        "canonical": "treemap.group.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouplinewidth",
+        "canonical": "treemap.group.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextcolor",
+        "canonical": "treemap.group.text.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextsize",
+        "canonical": "treemap.group.text.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapgrouptextweight",
+        "canonical": "treemap.group.text.weight"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappad",
+        "canonical": "treemap.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappatchedgecolor",
+        "canonical": "treemap.patch.edgecolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemappatchlinewidth",
+        "canonical": "treemap.patch.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaprect",
+        "canonical": "treemap.rect"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapshow_values",
+        "canonical": "treemap.show_values"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaptextcolor",
+        "canonical": "treemap.text.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemaptextsize",
+        "canonical": "treemap.text.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "treemapvalue_format",
+        "canonical": "treemap.value_format"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ultraplotcheck_for_latest_version",
+        "canonical": "ultraplot.check_for_latest_version"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ultraploteager_import",
+        "canonical": "ultraplot.eager_import"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "webaggaddress",
+        "canonical": "webagg.address"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "webaggopen_in_browser",
+        "canonical": "webagg.open_in_browser"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "webaggport",
+        "canonical": "webagg.port"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "webaggport_retries",
+        "canonical": "webagg.port_retries"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xaxislabellocation",
+        "canonical": "xaxis.labellocation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickalignment",
+        "canonical": "xtick.alignment"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickbottom",
+        "canonical": "xtick.bottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickcolor",
+        "canonical": "xtick.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickdirection",
+        "canonical": "xtick.direction"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xticklabelbottom",
+        "canonical": "xtick.labelbottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xticklabelcolor",
+        "canonical": "xtick.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xticklabelsize",
+        "canonical": "xtick.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xticklabeltop",
+        "canonical": "xtick.labeltop"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickmajorbottom",
+        "canonical": "xtick.major.bottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickmajorpad",
+        "canonical": "xtick.major.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickmajorsize",
+        "canonical": "xtick.major.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickmajortop",
+        "canonical": "xtick.major.top"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickmajorwidth",
+        "canonical": "xtick.major.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorbottom",
+        "canonical": "xtick.minor.bottom"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorndivs",
+        "canonical": "xtick.minor.ndivs"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorpad",
+        "canonical": "xtick.minor.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorsize",
+        "canonical": "xtick.minor.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminortop",
+        "canonical": "xtick.minor.top"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorvisible",
+        "canonical": "xtick.minor.visible"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xtickminorwidth",
+        "canonical": "xtick.minor.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "xticktop",
+        "canonical": "xtick.top"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "yaxislabellocation",
+        "canonical": "yaxis.labellocation"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickalignment",
+        "canonical": "ytick.alignment"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickcolor",
+        "canonical": "ytick.color"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickdirection",
+        "canonical": "ytick.direction"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "yticklabelcolor",
+        "canonical": "ytick.labelcolor"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "yticklabelleft",
+        "canonical": "ytick.labelleft"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "yticklabelright",
+        "canonical": "ytick.labelright"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "yticklabelsize",
+        "canonical": "ytick.labelsize"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickleft",
+        "canonical": "ytick.left"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickmajorleft",
+        "canonical": "ytick.major.left"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickmajorpad",
+        "canonical": "ytick.major.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickmajorright",
+        "canonical": "ytick.major.right"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickmajorsize",
+        "canonical": "ytick.major.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickmajorwidth",
+        "canonical": "ytick.major.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorleft",
+        "canonical": "ytick.minor.left"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorndivs",
+        "canonical": "ytick.minor.ndivs"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorpad",
+        "canonical": "ytick.minor.pad"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorright",
+        "canonical": "ytick.minor.right"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorsize",
+        "canonical": "ytick.minor.size"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorvisible",
+        "canonical": "ytick.minor.visible"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickminorwidth",
+        "canonical": "ytick.minor.width"
+      },
+      {
+        "context": "rc (dotless)",
+        "accepted": "ytickright",
+        "canonical": "ytick.right"
+      }
+    ]
+  }
+]
