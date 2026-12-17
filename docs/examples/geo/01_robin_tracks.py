@@ -2,7 +2,7 @@
 Robinson projection tracks
 ==========================
 
-Global tracks plotted on a Robinson projection without external datasets.
+Two synthetic tracks on a Robinson map with Natural Earth land outlines.
 
 Why UltraPlot here?
 -------------------
@@ -27,11 +27,22 @@ lat_a = 25 * np.sin(np.deg2rad(lon * 1.5))
 lat_b = -15 * np.cos(np.deg2rad(lon * 1.2))
 
 fig, ax = uplt.subplots(proj="robin", proj_kw={"lon0": 0}, refwidth=4)
-ax.plot(lon, lat_a, transform=ccrs.PlateCarree(), lw=2, label="Track A")
-ax.plot(lon, lat_b, transform=ccrs.PlateCarree(), lw=2, label="Track B")
-ax.scatter([-140, -40, 60, 150], [10, -20, 30, -5], transform=ccrs.PlateCarree())
-
-ax.format(title="Global trajectories", lonlines=60, latlines=30)
+# Sanzo Wada, combination 299.
+ax.plot(
+    lon, lat_a, transform=ccrs.PlateCarree(), color="#007190", lw=2, label="Track A"
+)
+ax.plot(
+    lon, lat_b, transform=ccrs.PlateCarree(), color="#c53c69", lw=2, label="Track B"
+)
+ax.format(
+    title="Global trajectories",
+    land=True,
+    landcolor="#eea78c",
+    landalpha=0.65,
+    lonlines=60,
+    latlines=30,
+    gridalpha=0.18,
+)
 ax.legend(loc="bottom", frame=False)
 
 fig.show()
