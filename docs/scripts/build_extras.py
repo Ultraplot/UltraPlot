@@ -457,7 +457,16 @@ DARK_SVG_EXACT_MAP: dict[str, str] = {
     "#47535f": "#b5c7bf",
     "#7e8c99": "#95aba2",
     "#c9d2dc": "#566e66",
-    "#3b638c": "#6ca8dc",
+    # Sanzo Wada 300 for the dark cards. Preserve the printed cheatsheet's
+    # original cycle and leave sequential and diverging data scales intact.
+    "#3b638c": "#fdbf68",
+    "#0072b2": "#f48067",
+    "#d55e00": "#fdbf68",
+    "#009e73": "#78cdd0",
+    "#cc79a7": "#9a72aa",  # Additional violet for pie slices from Wada 128.
+    "#f0e442": "#b5decc",
+    "#f03e3e": "#f48067",
+    "#1c7ed6": "#78cdd0",
 }
 
 
@@ -509,7 +518,7 @@ def _write_transparent_dark_svg(src_svg: Path, dest: Path) -> None:
             r"stroke:\s*#fff(?:fff|efc|df8|cf5)\b", "stroke: none", svg, flags=re.I
         )
 
-    # Lift dark neutral ink and dark-steel icon stroke for dark mineral-slate surfaces
+    # Adapt icon colours to the dark card background.
     dark_svg = re.sub(r"#[0-9a-fA-F]{6}\b", _map_svg_hex_for_dark, svg)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(dark_svg, encoding="utf-8")
@@ -552,34 +561,17 @@ def _render_highdpi_transparent_icon(
 
     try:
         import ultraplot as uplt
-        from common import ICON_MARGIN, bare, use_style
-        from icons import ICONS, SIZE
+        from common import use_style
+        from icons import draw_icon
 
-        if name not in ICONS:
-            return False
-        draw, proj, _kind, _mpl, _group = ICONS[name]
         use_style(fontsize=5)
-        edge = "0.9mm" if proj is not None else "0.6mm"
-        fig, ax = uplt.subplots(
-            figwidth=SIZE,
-            figheight=SIZE,
-            proj=proj,
-            tight=False,
-            left=edge,
-            right=edge,
-            top=edge,
-            bottom=edge,
-        )
-        draw(ax)
-        if proj is None:
-            bare(ax, linewidth=0)
-            ax.margins(ICON_MARGIN)
-        else:
-            ax.format(grid=False, labelsize=0, ticklabelsize=0, title="")
         tmp_png = CACHE_DIR / "plot_types" / f"_hidpi_{dest.name}"
         tmp_png.parent.mkdir(parents=True, exist_ok=True)
-        fig.save(str(tmp_png), dpi=520, transparent=True)
-        uplt.close(fig)
+        fig = draw_icon(name)
+        try:
+            fig.save(str(tmp_png), dpi=640 / fig.get_figwidth(), transparent=True)
+        finally:
+            uplt.close(fig)
         _write_transparent_dark_icon(tmp_png, dest, flood_only=flood_only)
         return True
     except Exception:
@@ -647,7 +639,7 @@ def build_plot_types(*, execute: bool = True) -> dict[str, Any]:
             copied_svg += 1
             continue
 
-        # Multi-MB map SVG (e.g. proj-robin): rasterize cleanly to 640x640 transparent PNG
+        # Keep the transparent 640x640 fallback for oversized SVGs.
         fn = f"{stem}.png"
         if execute and _render_highdpi_transparent_icon(
             orig_name, svg_cand, out_dir / fn, flood_only=flood_only

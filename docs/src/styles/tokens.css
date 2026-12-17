@@ -105,8 +105,9 @@
   /* Figures */
   --figure-bg: #141e1b;
   --figure-border: #25342f;
-  /* Crisp light plate for full Matplotlib plots with dark ticks/axes */
-  --plot-plate-bg: #f1f4f2;
+  /* Soft sage behind transparent figures. Keep the larger view light for fine ticks. */
+  --plot-plate-bg: #dce5df;
+  --plot-preview-bg: #becdc4;
 
   color-scheme: dark;
 }

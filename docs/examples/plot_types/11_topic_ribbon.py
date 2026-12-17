@@ -22,14 +22,15 @@ import pandas as pd
 
 import ultraplot as uplt
 
+# Sanzo Wada, combinations 260 and 140.
 GROUP_COLORS = {
-    "Group A": "#2E7D32",
-    "Group B": "#6A1B9A",
-    "Group C": "#5D4037",
-    "Group D": "#0277BD",
-    "Group E": "#F57C00",
-    "Group F": "#C62828",
-    "Group G": "#D84315",
+    "Group A": "#d46d7a",
+    "Group B": "#eea78c",
+    "Group C": "#f3a257",
+    "Group D": "#b4cdc2",
+    "Group E": "#00b49b",
+    "Group F": "#007190",
+    "Group G": "#34454c",
 }
 
 TOPIC_TO_GROUP = {
@@ -85,7 +86,7 @@ for group in group_order:
     topic_order.extend(sorted([t for t, g in TOPIC_TO_GROUP.items() if g == group]))
 
 fig, ax = uplt.subplots(refwidth=6.3)
-ax.ribbon(
+artists = ax.ribbon(
     df,
     id_col="country",
     period_col="period",
@@ -95,8 +96,10 @@ ax.ribbon(
     group_map=TOPIC_TO_GROUP,
     group_order=group_order,
     group_colors=GROUP_COLORS,
+    topic_label_size=9,
 )
+for label in artists["topic_text"]:
+    label.set_color("#34454c")
 
-ax.format(title="Category transitions with fixed top-aligned rows")
-fig.format(suptitle="Top-aligned ribbon flow by period")
+ax.format(title="Topic changes by decade")
 fig.show()

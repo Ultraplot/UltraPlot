@@ -267,7 +267,8 @@ def icon_contour_labels(ax):
 
 
 def icon_imshow(ax):
-    ax.imshow(smooth_field(24), cmap="dusk")
+    # The SVG backend embeds the source pixels when interpolation is disabled.
+    ax.imshow(smooth_field(480), cmap="dusk")
 
 
 def icon_matshow(ax):
@@ -381,31 +382,48 @@ def icon_graph(ax):
     )
 
 
+# Palette numbers follow Sanzo Wada's A Dictionary of Color Combinations.
+# https://github.com/mattdesl/dictionary-of-colour-combinations
 def icon_sankey(ax):
-    ax.sankey(
-        nodes=["A", "B", "C", "D"],
-        flows=[("A", "B", 5.0, ""), ("A", "C", 3.0, ""), ("B", "D", 2.5, "")],
-        style="budget",
-        flow_labels=False,
-        node_label_box=False,
-    )
+    with uplt.rc.context({"sankey.nodepad": 0.14}):
+        ax.sankey(
+            nodes=list("ABCDEF"),
+            flows=[
+                ("A", "C", 0.3),
+                ("A", "D", 0.2),
+                ("B", "E", 0.35),
+                ("C", "F", 0.3),
+                ("D", "F", 0.2),
+                ("E", "F", 0.35),
+            ],
+            group_cycle=["#ffefae", "#f37420", "#b5decc", "#97acc8"],  # Wada 272
+            node_labels=False,
+            flow_labels=False,
+        )
 
 
 def icon_ribbon(ax):
     import pandas as pd
 
+    # Each column follows one entity through four periods.
+    periods = ("ABCD", "BADC", "BDAC", "DBCA")
     rows = [
-        {
-            "id": identifier,
-            "period": period,
-            "topic": f"T{(identifier + period) % 4}",
-            "value": 1.0,
-        }
-        for period in range(4)
-        for identifier in range(12)
+        (i, period, topic)
+        for period, topics in enumerate(periods)
+        for i, topic in enumerate(topics)
     ]
     with without_new_text(ax):
-        ax.ribbon(pd.DataFrame(rows))
+        ax.ribbon(
+            pd.DataFrame(rows, columns=["id", "period", "topic"]),
+            group_colors=dict(
+                zip("ABCD", ("#d46d7a", "#eea78c", "#b4cdc2", "#00b49b"))
+            ),  # Wada 260
+            row_height_ratio=0.86,
+            node_width=0.028,
+            xmargin=0.04,
+            ymargin=0.04,
+            flow_alpha=0.82,
+        )
 
 
 def icon_chord(ax):
@@ -414,6 +432,10 @@ def icon_chord(ax):
     names = list("ABCD")
     ax.chord_diagram(
         pd.DataFrame(RNG.integers(2, 10, (4, 4)), index=names, columns=names),
+        cmap=dict(zip(names, ("#cab356", "#f15a30", "#00b49b", "#bce4e5"))),  # Wada 250
+        label_kw={"visible": False},
+        link_kw={"alpha": 0.75},
+        r_lim=(89, 99),
         ticks_interval=None,
         space=6,
     )
@@ -423,11 +445,23 @@ def icon_radar(ax):
     import pandas as pd
 
     frame = pd.DataFrame(
-        {"a": [3.5, 4.2], "b": [4.2, 2.8], "c": [2.6, 4.4], "d": [3.9, 3.1]},
+        [[4.6, 3.4, 1.8, 3.2, 4.4, 3.7], [2.7, 4.5, 3.6, 4.1, 2, 2.9]],
         index=["one", "two"],
+        columns=list("ABCDEF"),
     )
     with without_new_text(ax):
-        ax.radar_chart(frame, vmin=0, vmax=5, fill=True, marker_size=5)
+        ax.radar_chart(
+            frame,
+            vmin=0,
+            vmax=5,
+            fill=True,
+            marker_size=0,
+            cmap={"one": "#f8b6ba", "two": "#62c6bf"},  # Wada 128
+            bg_color="none",
+            show_grid_label=False,
+            grid_interval_ratio=1 / 3,
+            grid_line_kw={"color": "#9a72aa", "ls": "solid", "lw": 0.5},
+        )
 
 
 def icon_phylogeny(ax):
@@ -438,20 +472,31 @@ def icon_phylogeny(ax):
 
 
 def icon_taylor(ax):
-    ax.format(
-        rlim=(0, 1.6),
-        corrlines=(1, 0.9, 0.6, 0),
-        rlines=0.5,
-        corrlabel="",
-        ticklabelsize=4,
-        labelsize=4,
+    # Wada 300. The reference star straddles the horizontal axis.
+    ax.plot_corr(1, 1, marker="*", markersize=9, clip_on=False, color="#fdbf68")
+    ax.scatter_corr(
+        [0.89, 0.68, 0.25],
+        [1.25, 0.75, 1.12],
+        marker="D",
+        s=23,
+        color=["#f48067", "#78cdd0", "#b5decc"],
+        zorder=6,
     )
-    ax.plot_corr(1, 1, marker="*", markersize=13, color="red7")
-    for (corr, std), color in zip(
-        ((0.95, 1.15), (0.8, 0.75)),
-        ("denim", "green7"),
-    ):
-        ax.scatter_corr(corr, std, s=40, color=color, zorder=6)
+    ax.format(
+        rlim=(0, 1.5),
+        corrlines=(1, 0.94, 0.71, 0.34, 0),
+        rlines=0.5,
+        xlabel="",
+        ylabel="",
+        corrlabel="",
+        grid=True,
+        gridcolor="#b5decc",
+        gridalpha=0.7,
+        gridlinewidth=0.45,
+        gridlinestyle="solid",
+    )
+    ax.set_xticklabels([])
+    ax.set_yticklabels([])
 
 
 # --------------------------------------------------------------------- maps
@@ -477,88 +522,127 @@ def _global_field(nlon=181, nlat=91):
 
 def icon_map_field(ax):
     lon, lat, data = _global_field()
-    ax.pcolormesh(lon, lat, data, cmap=ICON_DIVERGING, levels=11, extend="both")
-    ax.format(coast=True, coastlinewidth=0.4, labels=False, grid=False)
+    # Filled contours avoid one SVG path per grid cell. Wada 302.
+    ax.contourf(lon, lat, data, cmap=("#007190", "#bce4e5"), levels=7, extend="both")
+    ax.format(
+        land=True,
+        landcolor="#fdbf68",
+        landzorder=3,
+        coast=True,
+        coastcolor="#007190",
+        coastlinewidth=0.3,
+        labels=False,
+        grid=False,
+    )
 
 
 def icon_map_contour(ax):
+    # Wada 345.
     lon, lat, data = _global_field()
-    ax.contourf(lon, lat, data, cmap=ICON_DIVERGING, levels=9, extend="both")
-    ax.contour(lon, lat, data, levels=5, color="k", lw=0.35)
-    ax.format(coast=True, coastlinewidth=0.4, labels=False, grid=False)
+    ax.contourf(lon, lat, data, cmap=("#6450a1", "#62c6bf"), levels=7, extend="both")
+    ax.contour(lon, lat, data, levels=5, color="#bce4e5", lw=0.3)
+    ax.format(
+        land=True,
+        landcolor="#bce4e5",
+        landzorder=3,
+        coast=True,
+        coastcolor="#6450a1",
+        coastlinewidth=0.3,
+        labels=False,
+        grid=False,
+    )
 
 
 def icon_map_features(ax):
+    # Wada 320. Zoom in so the Mediterranean coast and borders are visible.
     ax.format(
+        lonlim=(-12, 42),
+        latlim=(28, 62),
         land=True,
         ocean=True,
         coast=True,
         borders=True,
-        landcolor="gray3",
-        oceancolor=ICON_LINE,
+        landcolor="#f5ecc2",
+        oceancolor="#a5c8d1",
+        coastcolor="#819238",
+        borderscolor="#f58e84",
         coastlinewidth=0.35,
+        borderslinewidth=0.3,
         labels=False,
-        grid=True,
-        gridalpha=0.4,
+        grid=False,
     )
 
 
 def icon_map_scatter(ax):
-    state = np.random.default_rng(7)
-    lon = state.uniform(-170, 170, 45)
-    lat = state.uniform(-70, 70, 45)
+    # Wada 294. A few sites around Australia.
+    lon = [116, 122, 131, 134, 139, 145, 145, 151, 153]
+    lat = [-32, -18, -13, -24, -35, -17, -38, -34, -27]
     ax.format(
+        lonlim=(109, 156),
+        latlim=(-46, -8),
         land=True,
-        landcolor="gray3",
-        coast=True,
-        coastlinewidth=0.3,
+        landcolor="#437742",
+        ocean=True,
+        oceancolor="#97acc8",
         labels=False,
         grid=False,
     )
     ax.scatter(
         lon,
         lat,
-        s=state.uniform(6, 40, 45),
-        c=state.uniform(0, 1, 45),
-        cmap=ICON_SEQUENTIAL,
-        alpha=0.85,
-        lw=0,
+        s=[24, 10, 15, 20, 12, 24, 8, 28, 10],
+        color="#fdbf68",
+        marker="D",
+        edgecolor="#f5ecc2",
+        lw=0.45,
     )
 
 
 def icon_map_quiver(ax):
-    lon = np.linspace(-170, 170, 15)
-    lat = np.linspace(-70, 70, 9)
-    grid_lon, grid_lat = np.meshgrid(lon, lat)
-    u = np.cos(np.deg2rad(grid_lat)) * 10
-    v = np.sin(np.deg2rad(2 * grid_lon)) * 6
+    # Wada 281. Eastward flow around Antarctica.
+    lon, lat = np.meshgrid(np.arange(-180, 180, 30), [-62, -49])
     ax.format(
+        boundinglat=-40,
         land=True,
-        landcolor="gray2",
-        coast=True,
-        coastlinewidth=0.3,
+        landcolor="#96d1aa",
+        ocean=True,
+        oceancolor="#007190",
         labels=False,
         grid=False,
     )
-    ax.quiver(lon, lat, u, v, color=ICON_LINE, width=0.008)
+    ax.quiver(
+        lon,
+        lat,
+        np.ones_like(lon),
+        np.zeros_like(lat),
+        pivot="mid",
+        color="#ffefae",
+        width=0.012,
+        scale=8,
+    )
 
 
 def icon_map_track(ax):
-    steps = np.linspace(0, 1, 120)
-    lon = -140 + 260 * steps
-    lat = 55 * np.sin(np.pi * steps) - 10
+    # Wada 151. Two illustrative tracks across the Pacific.
+    t = np.linspace(0, 1, 120)
     ax.format(
         land=True,
-        landcolor="gray3",
+        landcolor="#f5ecc2",
         ocean=True,
-        oceancolor="#dce6f0",
-        coast=True,
-        coastlinewidth=0.3,
+        oceancolor="#064f6e",
         labels=False,
         grid=False,
     )
-    ax.plot(lon, lat, lw=1.8, color="red7")
-    ax.scatter(lon[::40], lat[::40], s=14, color="red7", zorder=5)
+    ax.plot(
+        151 + 87 * t, -34 + 72 * t + 11 * np.sin(np.pi * t), lw=1.6, color="#f99d1b"
+    )
+    ax.plot(
+        140 + 143 * t,
+        36 - 48 * t + 9 * np.sin(np.pi * t),
+        lw=1.2,
+        color="#f5ecc2",
+        ls="--",
+    )
 
 
 #: name -> (draw, projection, kind, matplotlib counterpart, group)
@@ -661,14 +745,14 @@ ICONS = {
     ),
     "scatter on a map": (
         icon_map_scatter,
-        "robin",
+        "cyl",
         BETTER,
         "transform= on every call",
         "maps",
     ),
     "quiver on a map": (
         icon_map_quiver,
-        "cyl",
+        "spstere",
         BETTER,
         "transform= on every call",
         "maps",
@@ -740,36 +824,46 @@ def slug(name):
     return name.strip("-")
 
 
-def main():
-    use_style(fontsize=5)
-    failures = []
-    for name, (draw, proj, _kind, _mpl, _group) in ICONS.items():
-        # Nearly full bleed: a thin margin so the drawing breathes inside the
-        # tile without the empty band tight layout used to leave. Projections
-        # keep a little more room for their own circular frame.
-        edge = "0.9mm" if proj is not None else "0.6mm"
-        fig, ax = uplt.subplots(
-            figwidth=SIZE,
-            figheight=SIZE,
-            proj=proj,
-            tight=False,
-            left=edge,
-            right=edge,
-            top=edge,
-            bottom=edge,
-        )
-        try:
-            draw(ax)
-        except Exception as error:  # keep going; the build reports the gap
-            failures.append(f"{name}: {type(error).__name__}: {error}")
-            uplt.close(fig)
-            continue
+def draw_icon(name):
+    """Draw the same thumbnail for the SVG master and the PNG fallback."""
+    draw, proj, *_ = ICONS[name]
+    edge = {None: "0.6mm", "taylor": "2mm"}.get(proj, "0.9mm")
+    fig, ax = uplt.subplots(
+        figwidth=SIZE,
+        figheight=SIZE,
+        proj=proj,
+        proj_kw={"lon0": 180} if draw is icon_map_track else None,
+        tight=False,
+        left=edge,
+        right=edge,
+        top=edge,
+        bottom=edge,
+    )
+    try:
+        draw(ax)
         if proj is None:
             bare(ax, linewidth=0)
             ax.margins(ICON_MARGIN)
-        else:
+        elif proj != "taylor":
             ax.format(grid=False, labelsize=0, ticklabelsize=0, title="")
-        save(fig, f"icons/{slug(name)}.svg", dpi=220)
+    except Exception:
+        uplt.close(fig)
+        raise
+    return fig
+
+
+def main():
+    use_style(fontsize=5)
+    failures = []
+    for name in ICONS:
+        try:
+            fig = draw_icon(name)
+        except Exception as error:  # keep going; the build reports the gap
+            failures.append(f"{name}: {type(error).__name__}: {error}")
+            continue
+        # SVG preserves vector strokes. Only the image plots embed a bitmap.
+        dpi = 480 if name in {"imshow", "matshow"} else 220
+        save(fig, f"icons/{slug(name)}.svg", dpi=dpi)
     if failures:
         print("icon failures:")
         for failure in failures:
