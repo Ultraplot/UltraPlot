@@ -81,6 +81,10 @@ build-backend = "setuptools.build_meta"
 [tool.basedpyright]
 exclude = ["**/*.ipynb"]
 
+[tool.coverage.report]
+# Keep demo tests and their per-test coverage data in the CI test map.
+omit = ["ultraplot/demos.py"]
+
 [tool.pytest.ini_options]
 filterwarnings = [
   "ignore:'parseString' deprecated - use 'parse_string':DeprecationWarning:matplotlib._fontconfig_pattern",
