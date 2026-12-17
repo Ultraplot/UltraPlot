@@ -64,6 +64,7 @@ export function parseRtdVersions(raw: unknown): ParsedRtdVersions | null {
 
   const rawCurrentSlug =
     current && typeof current.slug === "string" ? current.slug.trim() : "";
+  if (!rawCurrentSlug) return null;
 
   const seen = new Set<string>();
   const items: RtdVersionItem[] = [];
@@ -99,31 +100,30 @@ export function parseRtdVersions(raw: unknown): ParsedRtdVersions | null {
   if (items.length === 0) return null;
 
   // On Read the Docs PR previews (e.g. external version "607"), versions.current
-  // is absent from versions.active. Prepend it when it has a valid documentation URL.
-  if (rawCurrentSlug && !seen.has(rawCurrentSlug)) {
+  // is absent from versions.active. Require a usable URL for versions.current
+  // whenever it is not already present in versions.active; otherwise treat the
+  // payload as incomplete so the native RTD flyout stays untouched.
+  if (!seen.has(rawCurrentSlug)) {
     const currentUrl = current?.urls?.documentation ?? current?.url;
-    if (isSafeVersionUrl(currentUrl)) {
-      const currentLabel =
-        typeof current?.verbose_name === "string" && current.verbose_name.trim()
-          ? current.verbose_name.trim()
-          : rawCurrentSlug;
-      items.unshift({
-        slug: rawCurrentSlug,
-        label: currentLabel,
-        url: currentUrl.trim(),
-        current: true,
-      });
-      seen.add(rawCurrentSlug);
-    }
+    if (!isSafeVersionUrl(currentUrl)) return null;
+    const currentLabel =
+      typeof current?.verbose_name === "string" && current.verbose_name.trim()
+        ? current.verbose_name.trim()
+        : rawCurrentSlug;
+    items.unshift({
+      slug: rawCurrentSlug,
+      label: currentLabel,
+      url: currentUrl.trim(),
+      current: true,
+    });
+    seen.add(rawCurrentSlug);
   }
 
-  const matchedCurrent = items.find((item) => item.slug === rawCurrentSlug);
-  const currentSlug = matchedCurrent ? matchedCurrent.slug : rawCurrentSlug || items[0].slug;
   for (const item of items) {
-    item.current = item.slug === currentSlug;
+    item.current = item.slug === rawCurrentSlug;
   }
 
-  return { currentSlug, versions: items };
+  return { currentSlug: rawCurrentSlug, versions: items };
 }
 
 export function mountRtdSwitcher(
@@ -150,14 +150,9 @@ export function mountRtdSwitcher(
     select.appendChild(option);
   }
 
-  if (select.children.length === 0) return false;
+  if (!selectedUrl) return false;
 
-  if (selectedUrl) {
-    select.value = selectedUrl;
-  } else {
-    selectedUrl = parsed.versions[0].url;
-    select.value = selectedUrl;
-  }
+  select.value = selectedUrl;
   select.dataset.rtdCurrentUrl = selectedUrl;
 
   if (root.dataset.rtdBound !== "true") {
