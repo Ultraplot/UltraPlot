@@ -1049,7 +1049,7 @@ def show_fonts(
         fonts. The fonts belonging to each family are listed under :rcraw:`font.serif`,
         :rcraw:`font.sans-serif`, :rcraw:`font.monospace`, :rcraw:`font.cursive`, and
         :rcraw:`font.fantasy`. The special family ``'tex-gyre'`` includes the
-        `TeX Gyre <http://www.gust.org.pl/projects/e-foundry/tex-gyre>`__ fonts.
+        `TeX Gyre <https://ctan.org/pkg/tex-gyre>`__ fonts.
     user : bool, optional
         Whether to include fonts in :func:`~ultraplot.config.Configurator.user_folder` and
         `~ultraplot.config.Configurator.local_folders` at the top of the table. Default
