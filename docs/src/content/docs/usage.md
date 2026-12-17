@@ -104,7 +104,10 @@ def mark_source(image, header, ra, dec):
 
 You can also use `proj="wcs"` or `proj="astropy"` with `proj_kw={"wcs": wcs}`.
 Use `uplt.subplots(ncols=2, proj=wcs)` for two images with the same WCS. Set `share=0` for images with different coordinate mappings.
-[`ax.format`](/api/ultraplot.axes.AstroAxes#format) controls labels, ticks and grid lines. Astropy's `ax.coords` gives direct access to each coordinate.
+
+For the equatorial image above, use [`ax.format`](/api/ultraplot.axes.AstroAxes#format) with `xformatter="hh:mm"` and `yformatter="dd:mm"` to show right ascension in hours and declination in degrees. The limits `xlim` and `ylim` still refer to pixels. Set `grid=True` to show grid lines. Changing `gridcolor` alone preserves their visibility.
+
+Use Astropy's `ax.coords` for direct access to each coordinate.
 
 <span id="ug_external_axes"></span>
 ### External axes containers (mpltern, others)
