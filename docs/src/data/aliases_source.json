@@ -3235,6 +3235,11 @@
       },
       {
         "context": "rc (dotless)",
+        "accepted": "legendlinewidth",
+        "canonical": "legend.linewidth"
+      },
+      {
+        "context": "rc (dotless)",
         "accepted": "legendloc",
         "canonical": "legend.loc"
       },
