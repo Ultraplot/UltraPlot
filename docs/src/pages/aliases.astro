@@ -1,0 +1,615 @@
+---
+import DocsLayout from "../layouts/DocsLayout.astro";
+import aliasesData from "../data/generated/aliases.json";
+import { withBase } from "../lib/url";
+
+const headings = [
+  { depth: 2, slug: "visual-alias-explorer", text: "Visual alias explorer" },
+  ...aliasesData.sections.map((s) => ({
+    depth: 2,
+    slug: s.id,
+    text: s.title,
+  })),
+];
+---
+
+<DocsLayout
+  title="Compatibility alias reference"
+  description="Interactive visual map and searchable table of UltraPlot's canonical keyword names and supported compatibility shorthands."
+  section="Reference"
+  headings={headings}
+  wide={true}
+>
+  <p>
+    The names shown in UltraPlot's documentation and function signatures are the
+    <strong>canonical spellings</strong>. Shorthand aliases remain supported without warnings.
+    Select a callout on the annotated figure below to inspect its aliases, hover to preview, or
+    drag labels to reposition them.
+  </p>
+
+  <h2 id="visual-alias-explorer">Visual alias explorer</h2>
+
+  <div class="uplt-alias-explorer" data-alias-explorer aria-label="Interactive UltraPlot alias map">
+    <div class="uplt-alias-map">
+      <svg viewBox="-70 -60 850 620" role="img" aria-labelledby="uplt-alias-map-title uplt-alias-map-desc">
+        <title id="uplt-alias-map-title">Alias locations on an UltraPlot figure</title>
+        <desc id="uplt-alias-map-desc">An annotated chart with interactive labels for figure layout, side titles, axes, plot data, artist style, legend, and colorbar aliases.</desc>
+        <image
+          class="uplt-alias-real-figure"
+          href={withBase("/images/alias-map.svg")}
+          x="20"
+          y="16"
+          width="720"
+          height="427"
+          preserveAspectRatio="xMidYMid meet"
+        />
+
+        <rect class="uplt-alias-target" data-alias-target="layout" x="20" y="16" width="720" height="427" rx="8" />
+        <g class="uplt-alias-target" data-alias-target="titles">
+          <rect x="23" y="44" width="48" height="356" rx="5" />
+          <rect x="688" y="44" width="48" height="356" rx="5" />
+          <rect x="105" y="19" width="528" height="55" rx="5" />
+        </g>
+        <rect class="uplt-alias-target" data-alias-target="axes" x="116" y="67" width="514" height="326" rx="5" />
+        <path class="uplt-alias-target uplt-alias-target-line" data-alias-target="plot" d="M120 345 C192 170 236 359 326 286 S449 98 623 182" />
+        <g class="uplt-alias-target" data-alias-target="style">
+          <circle cx="121" cy="338" r="13" />
+          <circle cx="325" cy="279" r="13" />
+          <circle cx="511" cy="119" r="13" />
+          <circle cx="623" cy="174" r="13" />
+        </g>
+        <rect class="uplt-alias-target" data-alias-target="legend" x="501" y="64" width="128" height="68" rx="4" />
+        <rect class="uplt-alias-target" data-alias-target="colorbar" x="643" y="98" width="38" height="260" rx="4" />
+        <rect class="uplt-alias-target" data-alias-target="inset" x="151" y="101" width="143" height="112" rx="4" />
+
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(436.3 -38)" data-layout-key="layout" data-anchor-x="380" data-anchor-y="64" data-contexts="figure.init,gridspec,subplot,inset" data-targets="layout,inset" data-label="Figure & layout" data-api={withBase("/api/ultraplot.figure.Figure")}>
+          <path class="uplt-alias-wire" d="M29.0 52.5 L-56.3 102.0" />
+          <rect width="146" height="54" rx="4" />
+          <text x="73" y="23">Figure &amp;</text>
+          <text x="73" y="42">layout</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(-34.9 -34.9)" data-layout-key="titles" data-anchor-x="71" data-anchor-y="64" data-contexts="axes.format,figure.format" data-targets="titles" data-label="Side titles & labels" data-api={withBase("/api/ultraplot.figure.Figure#format")}>
+          <path class="uplt-alias-wire" d="M84.1 51.3 L105.9 98.9" />
+          <rect width="146" height="54" rx="4" />
+          <text x="73" y="23">Side titles</text>
+          <text x="73" y="42">&amp; labels</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(106.5 469.8)" data-layout-key="axes" data-anchor-x="235" data-anchor-y="393" data-contexts="cartesian.format,geo.format,polar.format,taylor.format,projection" data-targets="axes" data-label="Axes & projections" data-api={withBase("/api/ultraplot.axes.CartesianAxes#format")}>
+          <path class="uplt-alias-wire" d="M102.8 2.9 L128.5 -76.8" />
+          <rect width="190" height="54" rx="4" />
+          <text x="95" y="23">Axes &amp;</text>
+          <text x="95" y="42">projections</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(450.3 297.1)" data-layout-key="plot" data-anchor-x="326" data-anchor-y="286" data-contexts="plot.*" data-targets="plot" data-label="Plot methods" data-api={withBase("/api/ultraplot.axes.PlotAxes")}>
+          <path class="uplt-alias-wire" d="M2.9 12.6 L-124.3 -11.1" />
+          <rect width="160" height="54" rx="4" />
+          <text x="80" y="33">Plot methods</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(625.2 -28)" data-layout-key="legend" data-anchor-x="610" data-anchor-y="64" data-contexts="legend" data-targets="legend" data-label="Legend" data-api={withBase("/api/ultraplot.axes.Axes#legend")}>
+          <path class="uplt-alias-wire" d="M35.2 52.1 L-15.2 92.0" />
+          <rect width="134" height="54" rx="4" />
+          <text x="67" y="33">Legend</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(610.1 425.8)" data-layout-key="colorbar" data-anchor-x="662" data-anchor-y="358" data-contexts="colorbar" data-targets="colorbar" data-label="Colorbar" data-api={withBase("/api/ultraplot.axes.Axes#colorbar")}>
+          <path class="uplt-alias-wire" d="M63.2 3.0 L51.9 -67.8" />
+          <rect width="134" height="54" rx="4" />
+          <text x="67" y="33">Colorbar</text>
+        </g>
+        <g class="uplt-alias-node" role="button" tabindex="0" transform="translate(-52.2 398.1)" data-layout-key="style" data-anchor-x="121" data-anchor-y="351" data-contexts="style.*" data-targets="style" data-label="Artist styling" data-api={withBase("/api/ultraplot.axes.PlotAxes")}>
+          <path class="uplt-alias-wire" d="M107.1 1.8 L173.2 -47.1" />
+          <rect width="146" height="54" rx="4" />
+          <text x="73" y="33">Artist styling</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="uplt-alias-categories" role="group" aria-label="Alias categories">
+      <button type="button" data-alias-cat data-contexts="figure.init,gridspec,subplot,inset" data-targets="layout,inset" data-label="Figure & layout" data-api={withBase("/api/ultraplot.figure.Figure")}>Figure &amp; layout</button>
+      <button type="button" data-alias-cat data-contexts="axes.format,figure.format" data-targets="titles" data-label="Side titles & labels" data-api={withBase("/api/ultraplot.figure.Figure#format")}>Side titles &amp; labels</button>
+      <button type="button" data-alias-cat data-contexts="cartesian.format,geo.format,polar.format,taylor.format,projection" data-targets="axes" data-label="Axes & projections" data-api={withBase("/api/ultraplot.axes.CartesianAxes#format")}>Axes &amp; projections</button>
+      <button type="button" data-alias-cat data-contexts="plot.*" data-targets="plot" data-label="Plot methods" data-api={withBase("/api/ultraplot.axes.PlotAxes")}>Plot methods</button>
+      <button type="button" data-alias-cat data-contexts="legend" data-targets="legend" data-label="Legend" data-api={withBase("/api/ultraplot.axes.Axes#legend")}>Legend</button>
+      <button type="button" data-alias-cat data-contexts="colorbar" data-targets="colorbar" data-label="Colorbar" data-api={withBase("/api/ultraplot.axes.Axes#colorbar")}>Colorbar</button>
+      <button type="button" data-alias-cat data-contexts="style.*" data-targets="style" data-label="Artist styling" data-api={withBase("/api/ultraplot.axes.PlotAxes")}>Artist styling</button>
+      <button type="button" data-alias-cat data-contexts="cycle,projection,scale.*" data-targets="axes,style" data-label="Constructors" data-api={withBase("/api#constructor")}>Constructors</button>
+      <button type="button" data-alias-cat data-contexts="rc (dotless)" data-targets="layout,axes,titles,plot,style,legend,colorbar,inset" data-label="Configuration (rc)" data-api={withBase("/api/ultraplot.config.Configurator")}>Configuration</button>
+    </div>
+
+    <section class="uplt-alias-detail" aria-live="polite">
+      <div class="uplt-alias-detail-head">
+        <div>
+          <h3 data-alias-title>All aliases ({aliasesData.total})</h3>
+          <p data-alias-copy>Select a figure region or category to inspect matching aliases.</p>
+        </div>
+        <a class="uplt-btn" data-alias-api hidden>View API documentation →</a>
+      </div>
+      <div class="uplt-alias-preview" data-alias-preview></div>
+    </section>
+
+    <div class="uplt-alias-filter">
+      <input
+        type="search"
+        placeholder="Search alias or canonical name, e.g. shrink, lw, xticks, titleloc…"
+        aria-label="Filter aliases"
+        data-alias-search
+      />
+      <button type="button" class="uplt-btn" data-alias-reset>Show all</button>
+      <span class="uplt-alias-status" data-alias-status>{aliasesData.total} aliases</span>
+    </div>
+  </div>
+
+  <p>
+    Entries marked <code>rc (dotless)</code> are configuration aliases. Use canonical dotted names
+    through <code>rc_kw</code> to bypass translation.
+  </p>
+
+  {
+    aliasesData.sections.map((sec) => (
+      <section class="uplt-alias-table-sec" data-alias-sec={sec.id}>
+        <h2 id={sec.id}>{sec.title}</h2>
+        <p>{sec.description}</p>
+        <div class="uplt-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Context</th>
+                <th>Accepted spelling</th>
+                <th>Canonical spelling</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sec.rows.map((row) => (
+                <tr
+                  data-alias-row
+                  data-context={row.context}
+                  data-accepted={row.accepted}
+                  data-canonical={row.canonical}
+                  data-api={row.api_url ? withBase(row.api_url) : ""}
+                >
+                  <td><code>{row.context}</code></td>
+                  <td><code>{row.accepted}</code></td>
+                  <td>
+                    {row.api_url ? (
+                      <a href={withBase(row.api_url)}><code>{row.canonical}</code></a>
+                    ) : (
+                      <code>{row.canonical}</code>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-alias-explorer]");
+    if (!root) return;
+
+    const svg = root.querySelector("svg");
+    const nodes = Array.from(root.querySelectorAll(".uplt-alias-node"));
+    const catBtns = Array.from(root.querySelectorAll("[data-alias-cat]"));
+    const targets = Array.from(root.querySelectorAll(".uplt-alias-target"));
+    const rows = Array.from(document.querySelectorAll("[data-alias-row]"));
+    const sections = Array.from(document.querySelectorAll("[data-alias-sec]"));
+    const searchInput = root.querySelector("[data-alias-search]");
+    const resetBtn = root.querySelector("[data-alias-reset]");
+    const statusEl = root.querySelector("[data-alias-status]");
+    const titleEl = root.querySelector("[data-alias-title]");
+    const copyEl = root.querySelector("[data-alias-copy]");
+    const apiLink = root.querySelector("[data-alias-api]");
+    const previewEl = root.querySelector("[data-alias-preview]");
+
+    let selected = null;
+
+    function splitList(val) {
+      return String(val || "").split(",").map((s) => s.trim()).filter(Boolean);
+    }
+
+    function ctxMatches(ctx, pattern) {
+      return pattern.endsWith(".*") ? ctx.startsWith(pattern.slice(0, -1)) : ctx === pattern;
+    }
+
+    function rowMatches(row, patterns) {
+      if (!patterns.length) return true;
+      const ctx = row.dataset.context || "";
+      return patterns.some((p) => ctxMatches(ctx, p));
+    }
+
+    function highlightTargets(targetNames) {
+      const set = new Set(targetNames);
+      targets.forEach((el) => {
+        el.classList.toggle("is-lit", set.has(el.dataset.aliasTarget));
+      });
+    }
+
+    function renderPreview(spec) {
+      if (!spec) {
+        titleEl.textContent = `All aliases (${rows.length})`;
+        copyEl.textContent = "Select a figure region or category to inspect matching aliases.";
+        apiLink.hidden = true;
+        previewEl.innerHTML = "";
+        return;
+      }
+      const patterns = splitList(spec.contexts);
+      const matching = rows.filter((r) => rowMatches(r, patterns));
+      titleEl.textContent = `${spec.label} (${matching.length})`;
+      copyEl.textContent = `Contexts: ${patterns.join(", ")}`;
+      if (spec.api) {
+        apiLink.href = spec.api;
+        apiLink.hidden = false;
+      } else {
+        apiLink.hidden = true;
+      }
+      previewEl.innerHTML = matching
+        .slice(0, 14)
+        .map((r) => {
+          const acc = r.dataset.accepted;
+          const can = r.dataset.canonical;
+          const href = r.dataset.api;
+          const canHtml = href ? `<a href="${href}"><code>${can}</code></a>` : `<code>${can}</code>`;
+          return `<span class="uplt-alias-chip"><code>${acc}</code> → ${canHtml}</span>`;
+        })
+        .join("") + (matching.length > 14 ? `<span class="uplt-alias-more">+${matching.length - 14} more below</span>` : "");
+    }
+
+    function applyFilter() {
+      const q = (searchInput.value || "").trim().toLowerCase();
+      const patterns = selected ? splitList(selected.contexts) : [];
+      let shown = 0;
+
+      for (const row of rows) {
+        const matchCtx = rowMatches(row, patterns);
+        const hay = `${row.dataset.context} ${row.dataset.accepted} ${row.dataset.canonical}`.toLowerCase();
+        const matchQ = !q || hay.includes(q);
+        const visible = matchCtx && matchQ;
+        row.hidden = !visible;
+        if (visible) shown++;
+      }
+
+      for (const sec of sections) {
+        sec.hidden = sec.querySelector("[data-alias-row]:not([hidden])") === null;
+      }
+      statusEl.textContent = `${shown} of ${rows.length} aliases shown`;
+    }
+
+    function selectSpec(spec) {
+      if (selected && spec && selected.label === spec.label) {
+        selected = null;
+      } else {
+        selected = spec;
+      }
+      nodes.forEach((n) => n.classList.toggle("is-active", Boolean(selected && n.dataset.label === selected.label)));
+      catBtns.forEach((b) => b.classList.toggle("is-active", Boolean(selected && b.dataset.label === selected.label)));
+      highlightTargets(selected ? splitList(selected.targets) : []);
+      renderPreview(selected);
+      applyFilter();
+    }
+
+    function specFromEl(el) {
+      return {
+        label: el.dataset.label,
+        contexts: el.dataset.contexts,
+        targets: el.dataset.targets,
+        api: el.dataset.api,
+      };
+    }
+
+    // Draggable SVG callout nodes + hover/click
+    nodes.forEach((node) => {
+      const rect = node.querySelector("rect");
+      const wire = node.querySelector(".uplt-alias-wire");
+      const w = Number(rect?.getAttribute("width") || 140);
+      const h = Number(rect?.getAttribute("height") || 54);
+      const anchorX = Number(node.dataset.anchorX || 0);
+      const anchorY = Number(node.dataset.anchorY || 0);
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, curX = 0, curY = 0;
+
+      function parseTranslate() {
+        const m = (node.getAttribute("transform") || "").match(/translate\(([-\d.]+)[,\s]+([-\d.]+)\)/);
+        return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
+      }
+
+      function updateWire(tx, ty) {
+        if (!wire) return;
+        const cx = tx + w / 2;
+        const cy = ty + h / 2;
+        const dx = anchorX - cx;
+        const dy = anchorY - cy;
+        const sx = w / 2 + Math.max(-w / 2, Math.min(w / 2, dx * 0.4));
+        const sy = h / 2 + Math.max(-h / 2, Math.min(h / 2, dy * 0.4));
+        wire.setAttribute("d", `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(anchorX - tx).toFixed(1)} ${(anchorY - ty).toFixed(1)}`);
+      }
+
+      node.addEventListener("pointerenter", () => {
+        if (!selected) {
+          highlightTargets(splitList(node.dataset.targets));
+          renderPreview(specFromEl(node));
+        }
+      });
+      node.addEventListener("pointerleave", () => {
+        if (!selected) {
+          highlightTargets([]);
+          renderPreview(null);
+        }
+      });
+
+      node.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || !svg) return;
+        dragging = true;
+        moved = false;
+        const [tx, ty] = parseTranslate();
+        curX = tx;
+        curY = ty;
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const ctm = svg.getScreenCTM();
+        if (ctm) {
+          const svgPt = pt.matrixTransform(ctm.inverse());
+          startX = svgPt.x - tx;
+          startY = svgPt.y - ty;
+        }
+        node.setPointerCapture(e.pointerId);
+      });
+
+      node.addEventListener("pointermove", (e) => {
+        if (!dragging || !svg) return;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return;
+        const pt = svg.createSVGPoint();
+        pt.x = e.clientX;
+        pt.y = e.clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        const nx = svgPt.x - startX;
+        const ny = svgPt.y - startY;
+        if (Math.hypot(nx - curX, ny - curY) > 3) moved = true;
+        curX = nx;
+        curY = ny;
+        node.setAttribute("transform", `translate(${nx.toFixed(1)} ${ny.toFixed(1)})`);
+        updateWire(nx, ny);
+      });
+
+      node.addEventListener("pointerup", () => {
+        if (!dragging) return;
+        dragging = false;
+        if (!moved) selectSpec(specFromEl(node));
+      });
+
+      node.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectSpec(specFromEl(node));
+        }
+      });
+    });
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener("click", () => selectSpec(specFromEl(btn)));
+    });
+
+    searchInput.addEventListener("input", applyFilter);
+    resetBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      selected = null;
+      nodes.forEach((n) => n.classList.remove("is-active"));
+      catBtns.forEach((b) => b.classList.remove("is-active"));
+      highlightTargets([]);
+      renderPreview(null);
+      applyFilter();
+    });
+  })();
+</script>
+
+<style>
+  .uplt-alias-explorer {
+    max-width: 100% !important;
+    margin: 1.5rem 0 2.5rem;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+  }
+
+  .uplt-alias-map {
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--plot-plate-bg);
+    margin-bottom: 1.1rem;
+    overflow: hidden;
+  }
+
+  .uplt-alias-map svg {
+    display: block;
+    width: 100%;
+    max-height: 33rem;
+    margin: 0 auto;
+    user-select: none;
+  }
+
+  .uplt-alias-target {
+    fill: rgba(15, 118, 110, 0);
+    stroke: rgba(15, 118, 110, 0);
+    stroke-width: 2.5;
+    transition: fill 160ms ease, stroke 160ms ease;
+    pointer-events: none;
+  }
+
+  .uplt-alias-target.is-lit {
+    fill: rgba(15, 118, 110, 0.16);
+    stroke: #0f766e;
+  }
+
+  .uplt-alias-target-line.is-lit {
+    fill: none;
+    stroke-width: 6;
+  }
+
+  .uplt-alias-wire {
+    fill: none;
+    stroke: #5a6c66;
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+  }
+
+  .uplt-alias-node {
+    cursor: grab;
+  }
+
+  .uplt-alias-node:active {
+    cursor: grabbing;
+  }
+
+  .uplt-alias-node rect {
+    fill: #ffffff;
+    stroke: #13201d;
+    stroke-width: 1.3;
+    transition: fill 140ms ease, stroke 140ms ease;
+  }
+
+  .uplt-alias-node text {
+    fill: #13201d;
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-anchor: middle;
+    pointer-events: none;
+  }
+
+  .uplt-alias-node:hover rect,
+  .uplt-alias-node.is-active rect {
+    fill: #0f766e;
+    stroke: #0a5852;
+  }
+
+  .uplt-alias-node:hover text,
+  .uplt-alias-node.is-active text {
+    fill: #ffffff;
+  }
+
+  .uplt-alias-node:hover .uplt-alias-wire,
+  .uplt-alias-node.is-active .uplt-alias-wire {
+    stroke: #0f766e;
+    stroke-width: 2;
+    stroke-dasharray: none;
+  }
+
+  .uplt-alias-categories {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+  }
+
+  .uplt-alias-categories button {
+    padding: 0.34rem 0.8rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-alias-categories button:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .uplt-alias-categories button.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .uplt-alias-detail {
+    padding: 1rem 1.1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    margin-bottom: 1rem;
+  }
+
+  .uplt-alias-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .uplt-alias-detail-head h3 {
+    margin: 0 !important;
+    font-size: 1.15rem !important;
+  }
+
+  .uplt-alias-detail-head p {
+    margin: 0.2rem 0 0 !important;
+    font-size: 0.84rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-alias-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+  }
+
+  :global(.uplt-alias-chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.52rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    font-size: 0.78rem;
+  }
+
+  :global(.uplt-alias-more) {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-subtle);
+    align-self: center;
+    padding-left: 0.25rem;
+  }
+
+  .uplt-alias-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .uplt-alias-filter input {
+    flex: 1 1 16rem;
+    padding: 0.58rem 0.88rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--bg);
+    font-size: 0.89rem;
+  }
+
+  .uplt-alias-status {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-alias-table-sec {
+    max-width: 100% !important;
+  }
+</style>

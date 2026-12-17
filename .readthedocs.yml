@@ -1,29 +1,20 @@
 # .readthedocs.yml
-# Read the Docs configuration file
+# Read the Docs configuration for UltraPlot's Astro documentation site
 version: 2
 
-# Set the OS and build tools
 build:
-  os: ubuntu-22.04
+  os: ubuntu-24.04
   apt_packages:
     - xvfb
+    - librsvg2-bin
   tools:
     python: "mambaforge-latest"
-
-# Conda settings
-conda:
-  environment: ./environment.yml
-
-# Sphinx settings
-sphinx:
-  configuration: ./docs/conf.py
-  builder: html
-
-# Python settings
-python:
-  install:
-    - method: pip
-      path: .
-      extra_requirements:
-        - docs
-    - requirements: docs/requirements-rtd.txt
+    nodejs: "22"
+  commands:
+    - mamba env create --file environment.yml --name rtd || mamba env update --file environment.yml --name rtd
+    - mamba run -n rtd pip install --no-deps --no-build-isolation -e .
+    - mamba run -n rtd python docs/scripts/build_all.py --execute --fetch-releases
+    - npm --prefix docs ci
+    - npm --prefix docs run build
+    - mkdir -p "$READTHEDOCS_OUTPUT/html"
+    - cp -r docs/dist/* "$READTHEDOCS_OUTPUT/html/"

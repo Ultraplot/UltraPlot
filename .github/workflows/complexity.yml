@@ -1,0 +1,35 @@
+name: Python complexity
+
+on:
+  pull_request:
+    branches: [main, devel]
+    paths:
+      - "ultraplot/**/*.py"
+      - "!ultraplot/tests/**"
+      - "!ultraplot/externals/**"
+      - "tools/ci/*complexity_report.py"
+      - ".github/workflows/complexity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Compare the PR's test merge with its base parent.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ruff==0.16.10
+      - name: Test the reporter
+        run: python -m unittest discover -s tools/ci -p 'test_complexity_report.py'
+      - name: Report changes in McCabe complexity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python tools/ci/complexity_report.py "$BASE_SHA"

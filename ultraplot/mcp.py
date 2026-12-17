@@ -5,7 +5,7 @@ Code Mode pattern with two tools:
 
 1. ``search`` — discover Code Mode SDK helpers, documentation, API symbols,
    ``rc`` settings, keyword aliases, colormaps, cycles, colors, and registries.
-2. ``execute`` — run short Python scripts inside an isolated sandboxed worker
+2. ``execute`` — run short Python scripts in a separate worker
    with ``api`` (the UltraPlot Code Mode SDK), ``uplt``, ``np``, and ``plt``
    pre-bound to compose multi-step lookups and run/validate live UltraPlot plots.
 """
@@ -56,7 +56,7 @@ Workflow:
    helpers, docs/examples, API symbols, `rc` settings, keyword aliases,
    colormaps, cycles, projections, scales, locators, formatters, and norms.
    Call `search()` with an empty query to list the full `api` SDK catalog.
-2. Call `execute(code=...)` to run Python inside an isolated sandbox with `api`,
+2. Call `execute(code=...)` to run trusted Python in a separate worker with `api`,
    `uplt` (`ultraplot`), `np` (`numpy`), and `plt` (`matplotlib.pyplot`) pre-bound.
    Batch multiple lookups in one call, or run an UltraPlot plotting snippet to
    validate it and inspect figure diagnostics (pass `include_images=True` or
@@ -100,20 +100,14 @@ def search(
     )
 
 
-@mcp.tool(
-    annotations=ToolAnnotations(
-        read_only_hint=True,
-        destructive_hint=False,
-        open_world_hint=False,
-    )
-)
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False))
 def execute(
     code: str,
     timeout: float = 15.0,
     include_images: bool = False,
 ) -> dict[str, Any]:
     """
-    Execute Python inside an isolated, network-disabled UltraPlot sandbox.
+    Run trusted Python snippets in a separate UltraPlot worker with a timeout.
 
     Pre-bound globals:
       - ``api``: UltraPlot Code Mode SDK (call ``search(category="sdk")`` for
@@ -205,7 +199,7 @@ def _print_help() -> None:
       Discover UltraPlot Code Mode SDK helpers, docs, APIs, rc settings, or registries.
 
   ultraplot-mcp execute CODE [--timeout SECONDS] [--include-images]
-      Execute Python in the isolated UltraPlot Code Mode sandbox (pass '-' to read stdin).
+      Run trusted Python in a separate worker (pass '-' to read stdin).
 
   ultraplot-mcp install codex
       Register the installed UltraPlot Code Mode MCP server with Codex.

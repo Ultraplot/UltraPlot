@@ -166,6 +166,9 @@ def test_stdio_client_exposes_only_codemode_tools_and_executes(docs):
                     "search",
                     "execute",
                 }
+                annotations = {tool.name: tool.annotations for tool in listed.tools}
+                assert annotations["search"].read_only_hint is True
+                assert annotations["execute"].read_only_hint is False
 
                 sdk_res = await session.call_tool("search", {})
                 assert not sdk_res.is_error, sdk_res

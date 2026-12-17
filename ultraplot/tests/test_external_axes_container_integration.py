@@ -339,7 +339,7 @@ def test_container_multiple_plot_calls():
 
 @pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
 def test_container_legend():
-    """Test that legend works with container."""
+    """Test that legend renders handles and labels from wrapped ternary axes."""
     fig, axs = uplt.subplots(projection="ternary")
     ax = axs[0]
 
@@ -354,30 +354,28 @@ def test_container_legend():
     r2 = np.array([0.2, 0.2, 0.4])
     ax.scatter(t2, l2, r2, label="Data 2")
 
-    # Add legend - should not crash
-    try:
-        ax.legend()
-    except Exception:
-        # Legend might not be fully supported, but shouldn't crash hard
-        pass
+    handles, labels = ax.get_legend_handles_labels()
+    assert labels == ["Data 1", "Data 2"]
+    assert len(handles) == 2
+
+    leg = ax.legend()
+    assert leg is not None
+    assert [t.get_text() for t in leg.get_texts()] == ["Data 1", "Data 2"]
+    fig.canvas.draw()
 
 
 @pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
 def test_container_grid_lines():
-    """Test grid functionality if available."""
+    """Test grid delegation to ternary axes."""
     fig, axs = uplt.subplots(projection="ternary")
     ax = axs[0]
+    ext = ax.get_external_axes()
 
-    # Try to enable grid
-    try:
-        if hasattr(ax, "grid"):
-            ax.grid(True)
-    except Exception:
-        # Grid might not be supported on all external axes
-        pass
-
-    # Should not crash drawing
+    ax.grid(True)
     fig.canvas.draw()
+    assert ext.taxis._major_tick_kw.get("gridOn", False)
+    assert ext.laxis._major_tick_kw.get("gridOn", False)
+    assert ext.raxis._major_tick_kw.get("gridOn", False)
 
 
 @pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
@@ -486,3 +484,313 @@ def test_projection_detection():
         # If mpltern not available, should get helpful error
         if not HAS_MPLTERN:
             assert "ternary" in str(e).lower() or "projection" in str(e).lower()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_issue_873_scatter_legend_and_ternary_text():
+    """Regression test for #873: ternary scatter legend + 3-coord ax.text."""
+    fig, ax = uplt.subplot(projection="ternary")
+
+    rng = np.random.default_rng(19680801)
+    for i in range(4):
+        t, l, r = rng.dirichlet(alpha=(2.0, 2.0, 2.0), size=10).T
+        ax.scatter(t, l, r, alpha=0.5, label=i)
+
+    txt = ax.text(0.3, 0.3, 0.7, "A")
+    assert txt.get_text() == "A"
+    assert txt in ax.get_external_axes().texts
+
+    leg = ax.legend()
+    assert leg is not None
+    assert [t.get_text() for t in leg.get_texts()] == ["0", "1", "2", "3"]
+    fig.canvas.draw()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_outer_on_the_fly_and_figure_legends():
+    """Verify outer legends, on-the-fly legend=, and mixed figure legends."""
+    fig, axs = uplt.subplots(ncols=2, projection=("cartesian", "ternary"))
+    axs[0].plot([0, 1], [0, 1], label="Cartesian Line")
+    axs[1].scatter([0.5, 0.2], [0.3, 0.5], [0.2, 0.3], label="Ternary A")
+    axs[1].scatter([0.2, 0.6], [0.4, 0.2], [0.4, 0.2], label="Ternary B")
+
+    outer_leg = axs[1].legend(loc="r")
+    assert [t.get_text() for t in outer_leg.get_texts()] == ["Ternary A", "Ternary B"]
+
+    fig_leg = fig.legend(loc="b", ncols=3)
+    assert [t.get_text() for t in fig_leg.get_texts()] == [
+        "Cartesian Line",
+        "Ternary A",
+        "Ternary B",
+    ]
+    fig.canvas.draw()
+
+    # On-the-fly legend= on ternary scatter
+    fig2, axs2 = uplt.subplots(projection="ternary")
+    ax2 = axs2[0]
+    ax2.scatter([0.5], [0.3], [0.2], label="Inline", legend="r")
+    fig2.canvas.draw()
+    assert ax2._legend_dict or any(
+        leg.get_texts() for leg in fig2.legends + [ax2.get_legend()] if leg is not None
+    )
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_text_transforms_and_barycentric_annotate():
+    """Verify ternary text styling/transforms and 3-tuple barycentric annotate."""
+    fig, ax = uplt.subplots(projection="ternary")
+    ext = ax.get_external_axes()
+
+    t1 = ax.text(0.5, 0.25, 0.25, "Halo", border=True, bbox=True)
+    assert t1 in ext.texts
+    assert t1.get_path_effects()
+    assert t1.get_bbox_patch() is not None
+
+    t2 = ax.text(0.5, 0.9, "Axes Note", transform="axes")
+    assert t2.get_transform() == ext.transAxes
+
+    t3 = ax.text(0.5, 0.25, 0.25, "Ternary Axes", transform="ternary")
+    assert t3 in ext.texts
+
+    ann = ax.annotate(
+        "Peak",
+        xy=(0.4, 0.3, 0.3),
+        xytext=(0.75, 0.15, 0.10),
+        border=True,
+        arrowprops=dict(arrowstyle="->"),
+    )
+    assert ann in ext.texts
+    expected_xy = tuple(ext.transProjection.transform(np.array([0.4, 0.3, 0.3])))
+    assert np.allclose(ann.xy, expected_xy)
+    fig.canvas.draw()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_projection_kw_and_top_level_kwargs():
+    """Verify ternary_sum and rotation via projection_kw and direct kwargs."""
+    fig, axs = uplt.subplots(
+        ncols=2,
+        projection="ternary",
+        projection_kw={1: {"ternary_sum": 100.0}, 2: {"rotation": 60.0}},
+    )
+    assert axs[0].get_external_axes().ternary_sum == pytest.approx(100.0)
+    assert axs[0].get_external_axes().get_tlim() == pytest.approx((0.0, 100.0))
+
+    fig2, ax2 = uplt.subplots(projection="ternary", ternary_sum=100.0, rotation=30.0)
+    assert ax2.get_external_axes().ternary_sum == pytest.approx(100.0)
+    fig.canvas.draw()
+    fig2.canvas.draw()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_format_comprehensive():
+    """Verify rich ternary formatting via ax.format()."""
+    import matplotlib.colors as mcolors
+    import matplotlib.ticker as mticker
+
+    fig, ax = uplt.subplots(projection="ternary", ternary_sum=100.0)
+    ext = ax.get_external_axes()
+
+    ax.format(
+        title="Rich Ternary",
+        tlabel="SiO2",
+        llabel="Al2O3",
+        rlabel="CaO",
+        tcolor="#0f766e",
+        lcolor="#c2593f",
+        rcolor="#3255a4",
+        labelposition="tick1",
+        labelrotationmode="axis",
+        locator=20,
+        formatter="%.0f%%",
+        grid=True,
+        gridminor=True,
+        gridalpha=0.4,
+        gridminoralpha=0.2,
+        tickdir="in",
+        ticklen=5,
+        ticklabelsize=8,
+        facecolor="#f7f8f7",
+        linewidth=1.2,
+        cycle="ColorBlind",
+        external_padding=4.0,
+    )
+
+    assert ax.get_title() == "Rich Ternary"
+    assert ext.get_tlabel() == "SiO2"
+    assert ext.get_llabel() == "Al2O3"
+    assert ext.get_rlabel() == "CaO"
+    assert ext.taxis.label_position == "tick1"
+    assert ext.taxis._label_rotation_mode == "axis"
+    assert mcolors.same_color(ext.spines["lside"].get_edgecolor(), "#0f766e")
+    assert mcolors.same_color(ext.spines["rside"].get_edgecolor(), "#c2593f")
+    assert mcolors.same_color(ext.spines["tside"].get_edgecolor(), "#3255a4")
+    assert mcolors.same_color(ext.patch.get_facecolor(), "#f7f8f7")
+    assert not isinstance(ext.taxis.get_minor_locator(), mticker.NullLocator)
+    assert ext.taxis._major_tick_kw.get("gridOn", False)
+    assert ext.taxis._minor_tick_kw.get("gridOn", False)
+    assert ax[0]._external_padding == 4.0
+
+    # Test zoomed ternary_lim and tlim
+    ax.format(ternary_lim=(10, 80, 10, 80, 10, 80), ternary_fit="triangle")
+    assert ext.get_tlim() == pytest.approx((10.0, 80.0))
+    assert ext.get_llim() == pytest.approx((10.0, 80.0))
+    assert ext.get_rlim() == pytest.approx((10.0, 80.0))
+
+    fig.canvas.draw()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_delegated_plotting_and_guides():
+    """Verify delegated ternary plotting methods, guides, and UltraPlot norm/cmap."""
+    from mpltern.datasets import get_shanon_entropies
+
+    t, l, r, v = get_shanon_entropies()
+
+    fig, axs = uplt.subplots(ncols=2, projection="ternary")
+
+    # Tripcolor with UltraPlot norm='diverging' + on-the-fly colorbar
+    m = axs[0].tripcolor(
+        t,
+        l,
+        r,
+        v,
+        cmap="IceFire",
+        norm="diverging",
+        norm_kw={"vcenter": 0.5},
+        colorbar="b",
+        colorbar_kw={"title": "Entropy"},
+    )
+    assert m is not None
+    line = axs[0].axtline(0.5, color="white", ls="--")
+    span = axs[0].axlspan(0.1, 0.2, alpha=0.2)
+    assert line in axs[0].get_external_axes().lines
+    assert span in axs[0].get_external_axes().patches
+
+    # Tricontourf + tricontour + clabel + tribin + quiver + arrow + axline
+    axs[1].tricontourf(t, l, r, v, levels=6, cmap="lapaz_r")
+    cs = axs[1].tricontour(t, l, r, v, levels=6, colors="black", linewidths=0.5)
+    axs[1].clabel(cs, inline=True, fontsize=7)
+    axs[1].axrline(0.3, color="gray", ls=":")
+    axs[1].axtspan(0.1, 0.2, alpha=0.1)
+    axs[1].axrspan(0.1, 0.2, alpha=0.1)
+    axs[1].quiver([0.4], [0.3], [0.3], [0.1], [-0.05], [-0.05])
+    axs[1].arrow(0.2, 0.4, 0.4, 0.1, -0.05, -0.05)
+    axs[1].axline((0.5, 0.25, 0.25), (0.25, 0.5, 0.25), color="red", lw=0.8)
+
+    fig.canvas.draw()
+
+
+@pytest.mark.skipif(not HAS_MPLTERN, reason="mpltern not installed")
+def test_ternary_format_signature_routing_and_grid_rc():
+    """Verify SubplotGrid.format() and uplt.subplots() route rc/patch/ternary keys cleanly."""
+    import warnings
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+
+        # 1. Cartesian SubplotGrid must not warn on patch/rc/generic keys
+        fig1, axs1 = uplt.subplots(ncols=2)
+        axs1.format(
+            fc="blush",
+            grid=True,
+            gridminor=True,
+            gridcolor="gray",
+            labelsize=10,
+            ticklen=4,
+            cycle="ColorBlind",
+            lw=1.2,
+        )
+        uplt.close(fig1)
+
+        # 2. Ternary SubplotGrid.format() applies ternary + rc + patch keys cleanly
+        fig2, axs2 = uplt.subplots(ncols=2, projection="ternary")
+        axs2.format(
+            tlabel="SiO2",
+            llabel="Al2O3",
+            rlabel="CaO",
+            grid=True,
+            gridminor=True,
+            gridcolor="#cccccc",
+            fc="#f7f8f7",
+            tickdir="in",
+            ticklen=5,
+            labelsize=10,
+            cycle="ColorBlind",
+            abc=True,
+        )
+        for ax in axs2:
+            ext = ax.get_external_axes()
+            assert ext.get_tlabel() == "SiO2"
+            assert ext.get_llabel() == "Al2O3"
+            assert ext.get_rlabel() == "CaO"
+            assert ext.taxis._major_tick_kw.get("gridOn", False) is True
+            assert ext.taxis._minor_tick_kw.get("gridOn", False) is True
+            assert ext.taxis._major_tick_kw.get("tickdir") == "in"
+            assert ax.patch.get_visible() is False
+            assert ax.xaxis.get_visible() is False
+            assert ax.yaxis.get_visible() is False
+            assert all(not spine.get_visible() for spine in ax.spines.values())
+        uplt.close(fig2)
+
+        # 3. Single-call uplt.subplots(projection='ternary', ...) applies constructor + format + rc
+        fig3, axs3 = uplt.subplots(
+            ncols=2,
+            projection="ternary",
+            ternary_sum=100.0,
+            tlabel="A",
+            llabel="B",
+            rlabel="C",
+            grid=True,
+            gridminor=True,
+            tickdir="in",
+            fc="#fafaf8",
+            locator=20,
+            abc=True,
+        )
+        for ax in axs3:
+            ext = ax.get_external_axes()
+            assert ext.ternary_sum == 100.0
+            assert ext.get_tlabel() == "A"
+            assert ext.get_rlabel() == "C"
+            assert ext.taxis._major_tick_kw.get("gridOn", False) is True
+            assert ext.taxis._minor_tick_kw.get("gridOn", False) is True
+            assert ext.taxis._major_tick_kw.get("tickdir") == "in"
+        uplt.close(fig3)
+
+        # 4. Mixed Cartesian + Ternary SubplotGrid.format() applies rc/patch to both
+        #    and routes top-level ternary constructor kwargs only to ternary subplots
+        fig4, axs4 = uplt.subplots(
+            ncols=2,
+            projection=(None, "ternary"),
+            ternary_sum=100.0,
+            share=False,
+            span=False,
+        )
+        axs4[0].plot([0, 10], [0, 1], label="Series A")
+        axs4[0].format(xlabel="Distance (km)")
+        axs4[1].scatter([30, 50], [40, 20], [30, 30], label="Series B")
+        axs4.format(grid=True, gridminor=True, abc=True, fc="ivory")
+        leg = fig4.legend(loc="b", ncols=2)
+        fig4.canvas.draw()
+        ext = axs4[1].get_external_axes()
+        assert ext.ternary_sum == 100.0
+        assert ext.taxis._major_tick_kw.get("gridOn", False) is True
+        assert ext.taxis._minor_tick_kw.get("gridOn", False) is True
+        assert axs4[1].patch.get_visible() is False
+        # Regression: get_tightbbox must populate _tight_bbox so mixed layouts
+        # never receive NaN margins and collapse bottom legend spacing.
+        assert axs4[1]._tight_bbox is not None
+        renderer = fig4.canvas.get_renderer()
+        ax0_tb = (
+            axs4[0].get_tightbbox(renderer).transformed(fig4.transFigure.inverted())
+        )
+        assert leg.axes.get_position().y1 < ax0_tb.y0
+        uplt.close(fig4)
+
+    unused_warnings = [
+        str(w.message)
+        for w in caught
+        if "Ignoring unused projection-specific" in str(w.message)
+    ]
+    assert unused_warnings == []

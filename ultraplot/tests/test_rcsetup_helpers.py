@@ -182,3 +182,41 @@ def test_rcparams_handles_renamed_removed_and_copy():
         params["not-a-real-key"] = 1
     with pytest.raises(ValueError, match="Key axes.labelsize"):
         params["axes.labelsize"] = object()
+
+
+def test_legend_linewidth_validator_and_default():
+    import matplotlib as mpl
+    import ultraplot as uplt
+
+    key = "legend.linewidth"
+    native = key in mpl.rcParamsDefault
+    assert (key in uplt.config.rc_matplotlib) == native
+    assert (key in uplt.config.rc_ultraplot) != native
+    assert rcsetup._get_default_param(key) is None
+    assert rcsetup._rc_nodots["legendlinewidth"] == "legend.linewidth"
+
+    validator = rcsetup._validate_legend_linewidth
+    assert validator(None) is None
+    assert validator("none") is None
+    assert validator("None") is None
+    assert validator(0) == 0.0
+    assert validator(0.0) == 0.0
+    assert validator("0pt") == 0.0
+    assert validator(1.5) == pytest.approx(1.5)
+    assert validator("2pt") == pytest.approx(2.0)
+    assert validator("1mm") == pytest.approx(2.83464, rel=1e-4)
+
+    for bad in (
+        -1,
+        -0.5,
+        "-2pt",
+        float("nan"),
+        float("inf"),
+        True,
+        False,
+        "bad",
+        [1],
+        object(),
+    ):
+        with pytest.raises(ValueError):
+            validator(bad)

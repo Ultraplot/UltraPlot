@@ -1,0 +1,54 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { withBase } from "../lib/url";
+---
+
+<BaseLayout title="Page not found">
+  <main class="uplt-notfound">
+    <div class="uplt-notfound-code">404</div>
+    <h1>Page not found</h1>
+    <p>
+      The requested documentation page does not exist or has moved. Use search or jump to a section below.
+    </p>
+    <div class="uplt-notfound-actions">
+      <a href={withBase("/")} class="uplt-btn uplt-btn-primary">Home</a>
+      <button type="button" class="uplt-btn" data-search-open>Search docs (⌘K)</button>
+      <a href={withBase("/plot-types")} class="uplt-btn">Plot types</a>
+      <a href={withBase("/api")} class="uplt-btn">API reference</a>
+    </div>
+  </main>
+</BaseLayout>
+
+<style>
+  .uplt-notfound {
+    max-width: 34rem;
+    margin: 5rem auto;
+    padding: 0 1.5rem;
+  }
+
+  .uplt-notfound-code {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--ink-subtle);
+    margin-bottom: 0.5rem;
+  }
+
+  .uplt-notfound h1 {
+    font-family: var(--font-serif);
+    font-size: 2.35rem;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    margin: 0 0 0.75rem;
+  }
+
+  .uplt-notfound p {
+    color: var(--ink-muted);
+    margin: 0 0 1.75rem;
+  }
+
+  .uplt-notfound-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+</style>

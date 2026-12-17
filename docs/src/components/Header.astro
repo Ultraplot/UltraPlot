@@ -1,0 +1,253 @@
+---
+import { TOP_NAV } from "../lib/navigation";
+import { isActivePath, withBase } from "../lib/url";
+
+interface Props {
+  showSidebarToggle?: boolean;
+}
+
+const { showSidebarToggle = false } = Astro.props;
+const currentPath = Astro.url.pathname;
+---
+
+<header class="uplt-header">
+  <div class="uplt-header-inner">
+    <div class="uplt-header-left">
+      {
+        showSidebarToggle && (
+          <button
+            type="button"
+            class="uplt-icon-btn uplt-mobile-menu-btn"
+            aria-label="Toggle documentation navigation"
+            aria-expanded="false"
+            data-sidebar-toggle
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+        )
+      }
+      <a href={withBase("/")} class="uplt-brand" aria-label="UltraPlot Home">
+        <img
+          src={withBase("/images/logo_blank.svg")}
+          alt=""
+          width="24"
+          height="24"
+          class="uplt-brand-mark"
+        />
+        <span class="uplt-brand-word">UltraPlot</span>
+      </a>
+
+      <nav class="uplt-top-nav" aria-label="Primary navigation">
+        {
+          TOP_NAV.map((item) => {
+            const active = isActivePath(currentPath, item.href);
+            return (
+              <a
+                href={withBase(item.href)}
+                class:list={["uplt-nav-link", { "is-active": active }]}
+                aria-current={active ? "page" : undefined}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+    </div>
+
+    <div class="uplt-header-right">
+      <button
+        type="button"
+        class="uplt-search-trigger"
+        aria-label="Search documentation"
+        data-search-open
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <span class="uplt-search-label">Search</span>
+        <kbd class="uplt-search-kbd">/</kbd>
+      </button>
+
+      <a
+        href="https://github.com/Ultraplot/UltraPlot"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="uplt-icon-btn"
+        aria-label="UltraPlot on GitHub"
+        title="GitHub repository"
+      >
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path
+            fill-rule="evenodd"
+            clip-rule="evenodd"
+            d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+          />
+        </svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<style>
+  .uplt-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    height: var(--header-height);
+    background: var(--bg-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .uplt-header-inner {
+    max-width: var(--container-max);
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .uplt-header-left {
+    display: flex;
+    align-items: center;
+    gap: 1.85rem;
+    min-width: 0;
+  }
+
+  .uplt-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .uplt-brand-mark {
+    width: 24px;
+    height: 24px;
+    display: block;
+  }
+
+  .uplt-brand-word {
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .uplt-top-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .uplt-nav-link {
+    padding: 0.34rem 0.68rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 450;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .uplt-nav-link:hover {
+    color: var(--ink);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-nav-link.is-active {
+    color: var(--page-accent);
+    background: var(--page-accent-soft);
+    font-weight: 500;
+  }
+
+  .uplt-header-right {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-shrink: 0;
+  }
+
+  .uplt-search-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.36rem 0.78rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    cursor: pointer;
+    min-width: 9.25rem;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-search-trigger:hover {
+    border-color: var(--accent-border);
+    color: var(--ink);
+  }
+
+  .uplt-search-kbd {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 0.05rem 0.35rem;
+    border-radius: 5px;
+    background: var(--bg-subtle);
+    color: var(--ink-subtle);
+  }
+
+  .uplt-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .uplt-icon-btn:hover {
+    color: var(--ink);
+    background: var(--bg-subtle);
+    border-color: var(--border);
+  }
+
+  .uplt-mobile-menu-btn {
+    display: none;
+  }
+
+  @media (max-width: 1024px) {
+    .uplt-mobile-menu-btn {
+      display: inline-flex;
+    }
+    .uplt-top-nav {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .uplt-search-trigger {
+      min-width: auto;
+      gap: 0.4rem;
+    }
+    .uplt-search-label {
+      display: none;
+    }
+  }
+</style>

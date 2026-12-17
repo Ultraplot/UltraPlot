@@ -383,11 +383,11 @@ gamma : float, optional
 gamma1 : float, optional
     If greater than 1, make low saturation colors more prominent. If
     less than 1, make high saturation colors more prominent. Similar to
-    the `HCLWizard <http://hclwizard.org:64230/hclwizard/>`_ option.
+    the `HCLWizard <https://hclwizard.org/>`_ option.
 gamma2 : float, optional
     If greater than 1, make high luminance colors more prominent. If
     less than 1, make low luminance colors more prominent. Similar to
-    the `HCLWizard <http://hclwizard.org:64230/hclwizard/>`_ option.
+    the `HCLWizard <https://hclwizard.org/>`_ option.
 """
 _space_docstring = """
 space : {'hsl', 'hpl', 'hcl', 'hsv'}, optional

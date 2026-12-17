@@ -640,7 +640,11 @@ titlefontsize, titlefontweight, titlefontcolor : optional
 borderpad, borderaxespad, handlelength, handleheight, handletextpad,  labelspacing, columnspacing : unit-spec, optional
     Various matplotlib `~matplotlib.axes.Axes.legend` spacing arguments.
     %(units.em)s
-a, alpha, framealpha, fc, facecolor, framecolor, ec, edgecolor, ew, edgewidth: default: :rc:`legend.framealpha`, :rc:`legend.facecolor`, :rc:`legend.edgecolor`, :rc:`axes.linewidth` The opacity, face color, edge color, and edge width for the legend frame.
+a, alpha, framealpha, fc, facecolor, framecolor, ec, edgecolor, ew, edgewidth : default: :rc:`legend.framealpha`, :rc:`legend.facecolor`, :rc:`legend.edgecolor`, :rc:`legend.linewidth`
+    The opacity, face color, edge color, and edge width for the legend frame.
+    When :rcraw:`legend.linewidth` is ``None``, the frame edge width falls back
+    to :rc:`axes.linewidth`. Pass ``edgewidth`` or ``ew`` to set the width for
+    one frame. The ``linewidth`` and ``lw`` keywords style the handles.
 c, color, lw, linewidth, m, marker, ls, linestyle, dashes, ms, markersize : optional
     Properties used to override the legend handles. For example, for a
     legend describing variations in line style ignoring variations
@@ -1617,20 +1621,33 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         handler_map_full = handler_map_full.copy()
         handler_map_full.update(handler_map or {})
         # Prefer synthetic tagging to exclude helper artists; see _ultraplot_synthetic flag on artists.
+        seen = set()
         for ax in axs:
-            for attr in ("lines", "patches", "collections", "containers"):
-                for handle in getattr(ax, attr, []):  # guard against API changes
-                    label = handle.get_label()
-                    handler = plegend.Legend.get_legend_handler(
-                        handler_map_full, handle
-                    )  # noqa: E501
-                    if (
-                        handler
-                        and label
-                        and label[0] != "_"
-                        and not getattr(handle, "_ultraplot_synthetic", False)
-                    ):
-                        handles.append(handle)
+            targets = [ax]
+            get_external = getattr(ax, "get_external_axes", None)
+            if callable(get_external):
+                ext = get_external()
+                if ext is not None and ext is not ax:
+                    targets.append(ext)
+            for target in targets:
+                for attr in ("lines", "patches", "collections", "containers"):
+                    for handle in getattr(
+                        target, attr, []
+                    ):  # guard against API changes
+                        if id(handle) in seen:
+                            continue
+                        label = handle.get_label()
+                        handler = plegend.Legend.get_legend_handler(
+                            handler_map_full, handle
+                        )  # noqa: E501
+                        if (
+                            handler
+                            and label
+                            and label[0] != "_"
+                            and not getattr(handle, "_ultraplot_synthetic", False)
+                        ):
+                            seen.add(id(handle))
+                            handles.append(handle)
         return handles
 
     def _get_share_axes(self, sx, panels=False):
@@ -1850,14 +1867,18 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             "alpha": f"{guide}.framealpha",
             "facecolor": f"{guide}.facecolor",
             "edgecolor": f"{guide}.edgecolor",
-            "edgewidth": "axes.linewidth",
         }
         for key, name in _kw_frame_default.items():
             kw_frame.setdefault(key, rc[name])
+        width = kw_frame.pop("edgewidth", None)
+        if width is None and guide == "legend":
+            width = rc["legend.linewidth"]
+        if isinstance(width, str):
+            width = units(width, "pt")
+        kw_frame["linewidth"] = _not_none(width, rc["axes.linewidth"])
         for key in ("facecolor", "edgecolor"):
             if kw_frame[key] == "inherit":
                 kw_frame[key] = rc["axes." + key]
-        kw_frame["linewidth"] = kw_frame.pop("edgewidth")
         kw_frame["fancybox"] = _not_none(fancybox, rc[f"{guide}.fancybox"])
         kw_frame["shadow"] = _not_none(shadow, rc[f"{guide}.shadow"])
         return kw_frame, kwargs

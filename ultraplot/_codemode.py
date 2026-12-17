@@ -1,7 +1,7 @@
-"""Sandboxed Code Mode SDK and execution engine for UltraPlot.
+"""Code Mode SDK and execution engine for UltraPlot.
 
 This module intentionally has zero dependency on the optional ``mcp`` package so
-that both the Code Mode SDK and its sandboxed subprocess executor can be used
+that both the Code Mode SDK and its subprocess executor can be used
 and tested directly in any UltraPlot environment.
 
 When invoked as ``python -m ultraplot._codemode``, it runs as the isolated
@@ -28,6 +28,7 @@ import sys
 import tempfile
 import traceback
 import warnings
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -434,17 +435,34 @@ def _text_files(docs_root: Path | None = None):
     if not root.is_dir():
         return
 
-    seen: set[Path] = set()
-    for pattern in ("**/*.rst", "**/*.md", "**/*.mdx", "**/*.py"):
-        for path in sorted(root.glob(pattern)):
-            if path in seen:
-                continue
-            seen.add(path)
-            if any(part in IGNORED_DOC_DIRS for part in path.relative_to(root).parts):
-                continue
-            if path.name.lower() in IGNORED_DOCS:
-                continue
-            yield path
+    # Prune the Astro build and dependency trees before walking their contents.
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in IGNORED_DOC_DIRS)
+        for name in sorted(names):
+            if name.lower() not in IGNORED_DOCS and name.endswith(
+                (".rst", ".md", ".mdx", ".py")
+            ):
+                yield Path(folder) / name
+
+
+class _ReleaseText(HTMLParser):
+    """Extract the searchable text from a release in the Astro seed."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts: list[str] = []
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _release_body(release: dict[str, Any]) -> str:
+    if release.get("body_md"):
+        return release["body_md"]
+    reader = _ReleaseText()
+    reader.feed(release.get("body_html") or "")
+    reader.close()
+    return " ".join(" ".join(reader.parts).split())
 
 
 def _score_document(
@@ -722,7 +740,7 @@ class UltraPlotCodeAPI:
                 return []
             matches: list[dict[str, Any]] = []
             for rel in releases:
-                blob = f"{rel.get('title', '')}\n{rel.get('date', '')}\n{rel.get('body_md', '')}"
+                blob = f"{rel.get('title', '')}\n{rel.get('date', '')}\n{_release_body(rel)}"
                 score = _score_document(blob, query, terms, seed_path)
                 if score > 0:
                     matches.append(
@@ -1636,7 +1654,13 @@ def _disable_network_sockets() -> None:
             "Network access is disabled inside the Code Mode sandbox."
         )
 
-    socket.socket = _blocked_socket  # type: ignore[assignment]
+    # Lazy imports through Cartopy and pyproj load ssl, which subclasses
+    # socket.socket. Preserve the type while rejecting socket construction.
+    class _BlockedSocket(socket.socket):
+        def __new__(cls, *args: Any, **kwargs: Any):
+            return _blocked_socket(*args, **kwargs)
+
+    socket.socket = _BlockedSocket  # type: ignore[assignment]
     socket.create_connection = _blocked_socket  # type: ignore[assignment]
 
 
@@ -1781,7 +1805,7 @@ def execute(
     *,
     docs_root: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute a Python snippet in an isolated UltraPlot Code Mode sandbox subprocess."""
+    """Execute a Python snippet in a separate UltraPlot Code Mode worker."""
     try:
         validate_code(code)
     except SandboxViolationError as exc:

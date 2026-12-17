@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import json
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -132,6 +134,24 @@ def test_unreadable_documents_are_skipped(docs, monkeypatch):
     assert api.search_release_notes("colorbar") == []
 
 
+def test_astro_docs_skip_generated_trees(docs):
+    for folder in (
+        "src/content/docs",
+        "node_modules",
+        "dist",
+        "scripts",
+        "public",
+        ".astro",
+    ):
+        directory = docs / folder
+        directory.mkdir(parents=True)
+        (directory / "guide.mdx").write_text("Shared sky labels", encoding="utf-8")
+    api = codemode.UltraPlotCodeAPI(docs_root=docs)
+    path = "docs/src/content/docs/guide.mdx"
+    assert api.list_docs("guide.mdx") == [path]
+    assert [r["path"] for r in api.search_docs("sky")] == [path]
+
+
 def test_release_notes_supports_rst_and_astro_seed_json(tmp_path):
     # Astro seed JSON fallback when whats_new.rst is absent
     root = tmp_path / "astro_docs"
@@ -145,7 +165,13 @@ def test_release_notes_supports_rst_and_astro_seed_json(tmp_path):
                     "title": "v2.7.0: Treemap support",
                     "date": "2026-06-01",
                     "body_md": "Added treemap plotting support.",
-                }
+                },
+                {
+                    "tag": "v2.7.3",
+                    "title": "Maintenance update",
+                    "date": "2026-10-21",
+                    "body_html": "<p>Fix <code>colorbars</code> &amp; legends.</p>",
+                },
             ]
         ),
         encoding="utf-8",
@@ -155,6 +181,10 @@ def test_release_notes_supports_rst_and_astro_seed_json(tmp_path):
     assert len(hits) == 1
     assert hits[0]["tag"] == "v2.7.0"
     assert "treemap" in hits[0]["content"].lower()
+    html_hits = api.search_release_notes("colorbars")
+    assert [r["tag"] for r in html_hits] == ["v2.7.3"]
+    assert "Fix colorbars & legends." in html_hits[0]["content"]
+    assert "<code>" not in html_hits[0]["content"]
 
 
 @pytest.mark.parametrize("suffix", [".py", ".rst", ".md", ".mdx", ".txt"])
@@ -277,6 +307,23 @@ def test_sandbox_blocks_dangerous_code(bad_code):
     res = codemode.execute(bad_code)
     assert not res["ok"]
     assert "SandboxViolationError" in res["error"]
+
+
+def test_worker_socket_restriction_supports_lazy_ssl_import():
+    # Import ssl after the worker changes the socket module, as pyproj does.
+    code = """
+from ultraplot._codemode import _disable_network_sockets
+_disable_network_sockets()
+import socket
+import ssl
+try:
+    socket.socket()
+except PermissionError:
+    pass
+else:
+    raise AssertionError("worker allowed socket creation")
+"""
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=30)
 
 
 def test_execute_multi_step_introspection_and_docs(docs):

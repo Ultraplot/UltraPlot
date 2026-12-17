@@ -1,0 +1,143 @@
+/* ==========================================================================
+   UltraPlot Design Tokens
+   Typography: Newsreader (display/headings/leads) + Inter (body/UI) + JetBrains Mono
+   Palette: Deep Obsidian-Spruce stage, Deep Mineral Slate canvas, Mineral Teal accent.
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Inter Variable", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale */
+  --text-xs: 0.78rem;
+  --text-sm: 0.88rem;
+  --text-base: 1.02rem;
+  --text-lg: 1.15rem;
+  --text-xl: 1.32rem;
+  --text-2xl: 1.65rem;
+  --text-3xl: clamp(2.1rem, 3.4vw, 2.75rem);
+  --text-4xl: clamp(3.4rem, 7vw, 6.8rem);
+
+  /* Layout metrics */
+  --header-height: 3.75rem;
+  --sidebar-width: 16rem;
+  --toc-width: 14rem;
+  --measure: 42rem;
+  --container-max: 84rem;
+  --wrap-max: 1120px;
+
+  /* Calm editorial radii */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  /* Deep Obsidian-Spruce Hero Stage & Closing Band */
+  --stage: #0e1917;
+  --stage-2: #17302b;
+  --stage-ink: #f2f5f3;
+  --stage-mist: #b9c9c2;
+  --stage-dim: #81968e;
+  --stage-accent: #5ec2b0;
+  --stage-line: rgba(242, 245, 243, 0.14);
+
+  /* Deep Mineral Slate Surface Palette */
+  --bg: #0e1513;
+  --bg-elevated: #141e1b;
+  --bg-subtle: #1a2723;
+  --bg-code: #141e1b;
+  --bg-hover: #21302b;
+  --bg-glass: rgba(14, 21, 19, 0.9);
+
+  --ink: #edf2f0;
+  --ink-secondary: #c5d3cd;
+  --ink-muted: #8ea39b;
+  --ink-subtle: #72877f;
+
+  --rule: #edf2f0;
+  --hair: #25342f;
+  --border: #25342f;
+  --border-strong: #374b44;
+  --border-subtle: #1b2723;
+
+  /* UltraPlot Mineral Teal Accent */
+  --accent: #5ec2b0;
+  --accent-hover: #85d8c8;
+  --accent-ink: #0a1715;
+  --accent-soft: rgba(94, 194, 176, 0.11);
+  --accent-soft-hover: rgba(94, 194, 176, 0.18);
+  --accent-border: rgba(94, 194, 176, 0.38);
+
+  /* Editorial Section Palette (perceptually balanced luminous pigments on mineral slate) */
+  --sec-start: #5ec2b0;
+  --sec-start-soft: rgba(94, 194, 176, 0.12);
+  --sec-start-border: rgba(94, 194, 176, 0.42);
+
+  --sec-guide: #ebb35a;
+  --sec-guide-soft: rgba(235, 179, 90, 0.12);
+  --sec-guide-border: rgba(235, 179, 90, 0.42);
+
+  --sec-advanced: #f09178;
+  --sec-advanced-soft: rgba(240, 145, 120, 0.12);
+  --sec-advanced-border: rgba(240, 145, 120, 0.42);
+
+  --sec-ref: #8ab4f8;
+  --sec-ref-soft: rgba(138, 180, 248, 0.12);
+  --sec-ref-border: rgba(138, 180, 248, 0.42);
+
+  /* Active section color defaults (overridden by [data-tone]) */
+  --page-accent: var(--sec-start);
+  --page-accent-soft: var(--sec-start-soft);
+  --page-accent-border: var(--sec-start-border);
+
+  /* Callouts */
+  --note-bg: rgba(94, 194, 176, 0.08);
+  --note-border: #5ec2b0;
+  --tip-bg: rgba(110, 214, 148, 0.08);
+  --tip-border: #6ed694;
+  --important-bg: rgba(142, 168, 240, 0.09);
+  --important-border: #8ea8f0;
+  --warning-bg: rgba(235, 184, 92, 0.09);
+  --warning-border: #ebb85c;
+
+  /* Figures */
+  --figure-bg: #141e1b;
+  --figure-border: #25342f;
+  /* Crisp light plate for full Matplotlib plots with dark ticks/axes */
+  --plot-plate-bg: #f1f4f2;
+
+  color-scheme: dark;
+}
+
+/* Per-section tone overrides (sidebar groups, page eyebrow, TOC, active nav) */
+[data-tone="start"] {
+  --page-accent: var(--sec-start);
+  --page-accent-soft: var(--sec-start-soft);
+  --page-accent-border: var(--sec-start-border);
+}
+
+[data-tone="guide"] {
+  --page-accent: var(--sec-guide);
+  --page-accent-soft: var(--sec-guide-soft);
+  --page-accent-border: var(--sec-guide-border);
+}
+
+[data-tone="advanced"] {
+  --page-accent: var(--sec-advanced);
+  --page-accent-soft: var(--sec-advanced-soft);
+  --page-accent-border: var(--sec-advanced-border);
+}
+
+[data-tone="ref"] {
+  --page-accent: var(--sec-ref);
+  --page-accent-soft: var(--sec-ref-soft);
+  --page-accent-border: var(--sec-ref-border);
+}
+
+/* Shiki code blocks inherit surface background from --bg-code */
+.astro-code,
+.astro-code span {
+  background-color: transparent !important;
+}

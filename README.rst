@@ -120,13 +120,12 @@ inside the ``ultraplot`` folder.
 Code Mode MCP server
 ====================
 
-UltraPlot includes a Code Mode Model Context Protocol (MCP) server exposing two
-composable tools — ``search`` and ``execute`` — so AI assistants can discover
-documentation, live Python APIs, ``rc`` settings, keyword aliases, colormaps,
-and projections, or execute and validate UltraPlot plotting snippets inside an
-isolated Python sandbox.
+UltraPlot's Model Context Protocol (MCP) server provides two Code Mode tools.
+``search`` finds examples, API signatures, plotting settings and colormaps.
+``execute`` runs trusted Python snippets in a separate process and returns
+the results, warnings and figure details.
 
-See the `MCP Code Mode guide <https://ultraplot.readthedocs.io/en/latest/mcp.html>`__
+See the `MCP Code Mode guide <https://ultraplot.readthedocs.io/en/latest/mcp/>`__
 for installation instructions, client configuration, and documentation setup.
 
 Citing UltraPlot

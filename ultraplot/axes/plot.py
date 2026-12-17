@@ -1281,7 +1281,7 @@ Other parameters
 where : ndarray, optional
     A boolean mask for the points that should be shaded.
     See `this matplotlib example \
-<https://matplotlib.org/stable/gallery/pyplots/whats_new_98_4_fill_between.html>`__.
+<https://matplotlib.org/stable/gallery/lines_bars_and_markers/fill_between_demo.html>`__.
 %(plot.cycle)s
 %(artist.patch)s
 %(plot.negpos_fill)s
@@ -6236,8 +6236,10 @@ class PlotAxes(base.Axes):
                 self._inbounds_xylim(extents, x, y, orientation=orientation)
 
             if alphas[i] is not None:
-                for child in obj.get_children():
-                    child.set_alpha(alphas[i])
+                # With negpos, each sign has its own BarContainer.
+                for container in obj if negpos else (obj,):
+                    for child in container.get_children():
+                        child.set_alpha(alphas[i])
             objs.append((*eb, obj) if eb else obj)
 
         self._update_guide(objs, **guide_kw)
@@ -6410,6 +6412,19 @@ class PlotAxes(base.Axes):
         axis.set_major_locator(mticker.FixedLocator(locator_positions))
         axis.set_major_formatter(
             mticker.FixedFormatter([str(label) for label in label_values])
+        )
+
+    @staticmethod
+    def _is_marker_vertices(marker: Any) -> bool:
+        """
+        Return whether *marker* is a 2D numeric ``(N, 2)`` vertex array.
+        """
+        try:
+            arr = np.asarray(marker)
+        except ValueError:
+            return False
+        return (
+            arr.ndim == 2 and arr.shape[1] == 2 and np.issubdtype(arr.dtype, np.number)
         )
 
     @_alias_kwargs(("plot.statistics", "plot.boxplot"))
@@ -6593,9 +6608,24 @@ class PlotAxes(base.Axes):
                 # Outlier markers
                 if key == "fliers":
                     if marker is not None:
-                        obj.set_marker(marker)
+                        imarker = (
+                            marker[i]
+                            if isinstance(marker, (list, np.ndarray))
+                            and not self._is_marker_vertices(marker)
+                            else marker
+                        )
+                        if imarker is not None:
+                            obj.set_marker(imarker)
                     if markersize is not None:
-                        obj.set_markersize(markersize)
+                        imarkersize = (
+                            markersize[i]
+                            if isinstance(markersize, (list, np.ndarray))
+                            else markersize
+                        )
+                        if isinstance(imarkersize, str):
+                            imarkersize = utils.units(imarkersize, "pt")
+                        if imarkersize is not None:
+                            obj.set_markersize(imarkersize)
 
         return artists
 
