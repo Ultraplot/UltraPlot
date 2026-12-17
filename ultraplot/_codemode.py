@@ -20,7 +20,7 @@ import inspect
 import io
 import json
 import os
-import pydoc
+import pkgutil
 import re
 import shutil
 import subprocess
@@ -762,18 +762,22 @@ class UltraPlotCodeAPI:
 
     # --- Live Python API & source inspection ---
 
-    def _normalize_symbol(self, symbol: str) -> str:
+    def _resolve_symbol(self, symbol: str) -> tuple[str, Any]:
         symbol = symbol.strip()
         if symbol.startswith("symbol:"):
             symbol = symbol.removeprefix("symbol:").strip()
-        if not symbol.startswith("ultraplot"):
+        if symbol != "ultraplot" and not symbol.startswith("ultraplot."):
             symbol = f"ultraplot.{symbol}"
-        return symbol
+        # Import the module before looking up its members. The public figure()
+        # function shadows the figure module in older versions of pydoc.locate.
+        try:
+            return symbol, pkgutil.resolve_name(symbol)
+        except (AttributeError, ImportError, ValueError):
+            return symbol, None
 
     def get_api(self, symbol: str) -> dict[str, Any]:
         """Inspect a live UltraPlot Python object."""
-        qualname = self._normalize_symbol(symbol)
-        obj = pydoc.locate(qualname)
+        qualname, obj = self._resolve_symbol(symbol)
         if obj is None:
             return {"found": False, "symbol": qualname}
 
@@ -841,8 +845,7 @@ class UltraPlotCodeAPI:
         max_lines: int | None = None,
     ) -> dict[str, Any]:
         """Return source code for a live UltraPlot Python object."""
-        qualname = self._normalize_symbol(symbol)
-        obj = pydoc.locate(qualname)
+        qualname, obj = self._resolve_symbol(symbol)
         if obj is None:
             return {"found": False, "symbol": qualname}
 
@@ -1675,6 +1678,15 @@ def _apply_posix_limits(timeout: float) -> None:
         pass
 
 
+def _worker_warnings(records: list[warnings.WarningMessage], stderr: str) -> list[str]:
+    """Collect warnings raised both in libraries and directly by the snippet."""
+    messages = [f"{w.category.__name__}: {w.message}" for w in records]
+    # CPython can fall back to stderr when a restricted frame cannot import
+    # warnings. Match only diagnostics from the compiled snippet.
+    messages.extend(re.findall(r"^<codemode>:\d+: (\w*Warning: .+)$", stderr, re.M))
+    return list(dict.fromkeys(messages))[:30]
+
+
 def _execute_in_worker(
     code: str,
     *,
@@ -1721,12 +1733,14 @@ def _execute_in_worker(
     }
 
     stdout_buf = io.StringIO()
-    captured_warnings: list[str] = []
+    stderr_buf = io.StringIO()
+    warn_list: list[warnings.WarningMessage] = []
     expr_value: Any = None
 
     try:
         with (
             contextlib.redirect_stdout(stdout_buf),
+            contextlib.redirect_stderr(stderr_buf),
             warnings.catch_warnings(record=True) as warn_list,
         ):
             warnings.simplefilter("always")
@@ -1734,10 +1748,7 @@ def _execute_in_worker(
             if expr_code is not None:
                 expr_value = eval(expr_code, namespace, namespace)
 
-        for w in warn_list:
-            msg = f"{w.category.__name__}: {w.message}"
-            if msg not in captured_warnings:
-                captured_warnings.append(msg)
+        captured_warnings = _worker_warnings(warn_list, stderr_buf.getvalue())
 
         # Auto-inspect any open figures created by the snippet
         fignums = list(plt.get_fignums())
@@ -1786,7 +1797,7 @@ def _execute_in_worker(
             "error": f"{type(exc).__name__}: {exc}",
             "traceback": _truncate_text("".join(user_tb or tb_lines), 4000),
             "stdout": _truncate_text(stdout_buf.getvalue(), MAX_STDOUT_CHARS),
-            "warnings": captured_warnings[:30],
+            "warnings": _worker_warnings(warn_list, stderr_buf.getvalue()),
         }
     finally:
         try:

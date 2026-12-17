@@ -113,6 +113,29 @@ def test_docs_search_limits_results(docs, limit, expected):
     assert len(api.search_docs("colorbar", limit=limit)) == expected
 
 
+def test_docs_search_centers_excerpt_on_the_densest_group(docs):
+    text = "colorbar here" + " " * 2800 + "labels on colorbars" + " " * 3000
+    (docs / "layout.md").write_text(text, encoding="utf-8")
+    api = codemode.UltraPlotCodeAPI(docs_root=docs)
+    hits = api.search_docs("colorbar labels")
+    excerpt = next(r["content"] for r in hits if r["path"] == "docs/layout.md")
+    assert "labels on colorbars" in excerpt and "colorbar here" not in excerpt
+    assert excerpt.startswith("...\n") and excerpt.endswith("\n...")
+    # A hit from the file name alone starts at the top of the document.
+    assert api.search_docs("layout")[0]["content"].startswith("colorbar here")
+
+
+def test_release_search_ignores_invalid_or_unrelated_cached_data(tmp_path):
+    api = codemode.UltraPlotCodeAPI(docs_root=tmp_path)
+    seed = tmp_path / "src/data/whats_new_seed.json"
+    seed.parent.mkdir(parents=True)
+    seed.write_text("[", encoding="utf-8")
+    assert api.search_release_notes("grid") == []
+    (tmp_path / "whats_new.rst").write_text("New legends", encoding="utf-8")
+    assert api.search_release_notes("   ") == []
+    assert api.search_release_notes("grid") == []
+
+
 def test_missing_documentation(tmp_path):
     api = codemode.UltraPlotCodeAPI(docs_root=tmp_path / "missing")
     assert "not installed" in api.search_docs("colorbar")[0]["error"]
@@ -254,7 +277,7 @@ def test_get_api_and_source_edge_cases(monkeypatch):
         """Cyclic wrapper."""
 
     cyclic.__wrapped__ = cyclic
-    monkeypatch.setattr(codemode.pydoc, "locate", lambda _sym: cyclic)
+    monkeypatch.setattr(sys.modules["ultraplot"], "cyclic", cyclic, raising=False)
     assert api.get_api("cyclic")["signature"] is None
     assert api.get_source("cyclic")["source"] is None
 
@@ -262,6 +285,30 @@ def test_get_api_and_source_edge_cases(monkeypatch):
         codemode.inspect, "getdoc", Mock(side_effect=RuntimeError("boom"))
     )
     assert api.get_api("cyclic")["docstring"] is None
+
+
+def test_discovery_matches_qualified_modules_and_members():
+    api = codemode.UltraPlotCodeAPI()
+    axes = api.list_symbols("axes", query="CartesianAxes", limit=1)
+    assert axes == api.list_symbols("ultraplot.axes", query="CartesianAxes", limit=1)
+    assert axes[0]["symbol"] == "ultraplot.axes.CartesianAxes"
+    assert api.list_symbols("missing_module") == []
+    assert api.get_api("symbol: ultraplot.figure")["kind"] == "module"
+    assert "format" in api.get_api("figure.Figure")["own_members"]
+    source = api.get_source("figure.Figure.format", max_lines=1)["source"]
+    assert source.count("\n") == 1 and "more lines truncated" in source
+
+
+def test_rc_lookup_by_dotless_alias_and_registry_limits():
+    api = codemode.UltraPlotCodeAPI()
+    key = api.rc_info("legendlinewidth", limit=1)[0]
+    assert key["key"] == "legend.linewidth"
+    alias = api.aliases("legendlinewidth", scope="rc", limit=1)[0]
+    assert alias["canonical"] == key["key"]
+    assert "legendlinewidth" in alias["aliases"]
+    assert len(api.rc_info(limit=2)) == 2
+    cycles = api.list_colormaps(kind="cycle", limit=2)
+    assert len(cycles) == 2 and all(r["kind"] == "cycle" for r in cycles)
 
 
 def test_rc_aliases_and_registries():
