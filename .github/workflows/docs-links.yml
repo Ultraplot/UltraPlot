@@ -57,6 +57,9 @@ jobs:
       - name: Install Astro dependencies
         run: npm --prefix docs ci
 
+      - name: Run docs UI unit tests
+        run: npm --prefix docs test
+
       - name: Generate documentation data (no-execute fast mode)
         run: python3 docs/scripts/build_all.py --no-execute
 
@@ -138,6 +141,7 @@ jobs:
           ultraplot/tests/test_docs_bookmarks.py
           ultraplot/tests/test_docs_search.py
           ultraplot/tests/test_docs_fetch_releases.py
+          ultraplot/tests/test_docs_polish.py
           ultraplot/tests/test_docstrings.py
 
       - name: Execute RST guides, gallery, and comparisons in parallel

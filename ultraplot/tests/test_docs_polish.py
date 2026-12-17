@@ -14,26 +14,32 @@ DOCS_DIR = ROOT / "docs"
 UPDATED_GALLERY_EXAMPLES = [
     (
         "examples/geo/01_robin_tracks.py",
+        ("cartopy",),
         ("#163d66", "#b82942", "#d8b48c", "#c5dce2", "coast=True"),
     ),
     (
         "examples/geo/02_orthographic_views.py",
-        ("#b8292f", "#27536b", "#e3c598", "#dce6ea", "coast=True"),
+        ("cartopy",),
+        ("#b8292f", "#f7f4ec", "#27536b", "#e3c598", "#dce6ea", "coast=True"),
     ),
     (
         "examples/geo/03_projections_features.py",
+        ("cartopy",),
         ("#d8b48c", "#c5dce2", "#24354c", "coast=True"),
     ),
     (
         "examples/geo/04_choropleth.py",
+        ("cartopy",),
         ("#f4d98c", "#c95b2b", "#1f4e45", "#4b6b88", "#d98a1c"),
     ),
     (
         "examples/plot_types/07_radar.py",
+        ("pandas",),
         ("#b82942", "#1f6a6d", "#24354c"),
     ),
     (
         "examples/plot_types/11_topic_ribbon.py",
+        ("pandas",),
         (
             "#b8334a",
             "#d97828",
@@ -48,8 +54,14 @@ UPDATED_GALLERY_EXAMPLES = [
 ]
 
 
-@pytest.mark.parametrize("rel_path,expected_tokens", UPDATED_GALLERY_EXAMPLES)
-def test_updated_gallery_examples_render_cleanly(rel_path, expected_tokens):
+@pytest.mark.parametrize(
+    "rel_path,required_deps,expected_tokens", UPDATED_GALLERY_EXAMPLES
+)
+def test_updated_gallery_examples_render_cleanly(
+    rel_path, required_deps, expected_tokens
+):
+    for dep in required_deps:
+        pytest.importorskip(dep)
     script_path = DOCS_DIR / rel_path
     source = script_path.read_text(encoding="utf-8")
     for token in expected_tokens:

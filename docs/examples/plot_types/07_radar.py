@@ -2,8 +2,10 @@
 Radar chart
 ===========
 
-Compare two products on six criteria with :py:meth:`ultraplot.axes.PlotAxes.radar_chart`.
-Each spoke runs from zero at the centre to five at the outer edge.
+Compare two products on six criteria, with each spoke running from zero at the
+centre to five at the outer edge.
+
+Key function: :py:meth:`ultraplot.axes.PlotAxes.radar_chart`.
 """
 
 import pandas as pd
