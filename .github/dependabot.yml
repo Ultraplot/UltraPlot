@@ -16,3 +16,11 @@ updates:
       github-actions:
         patterns:
           - '*'
+  - package-ecosystem: "npm"
+    directory: "/docs"
+    schedule:
+      interval: "weekly"
+    groups:
+      docs-npm:
+        patterns:
+          - "*"
