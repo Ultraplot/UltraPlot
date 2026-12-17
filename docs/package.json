@@ -12,6 +12,7 @@
     "build:all": "npm run generate && npm run build",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "test": "node --experimental-strip-types --test tests/rtdVersions.test.ts",
     "check:links": "python3 scripts/check_links.py --site-dir dist"
   },
   "dependencies": {

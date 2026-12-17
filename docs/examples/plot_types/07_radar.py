@@ -2,8 +2,10 @@
 Radar chart
 ===========
 
-Compare two products on six criteria with :py:meth:`ultraplot.axes.PlotAxes.radar_chart`.
-Each spoke runs from zero at the centre to five at the outer edge.
+Compare two products on six criteria, with each spoke running from zero at the
+centre to five at the outer edge.
+
+Key function: :py:meth:`ultraplot.axes.PlotAxes.radar_chart`.
 """
 
 import pandas as pd
@@ -23,17 +25,17 @@ data = pd.DataFrame(
 )
 
 fig, ax = uplt.subplots(proj="polar", refwidth=3.6)
-# Sanzo Wada, combination 286.
+# Wada-inspired high-contrast archival palette.
 ax.radar_chart(
     data,
     vmin=0,
     vmax=5,
     fill=True,
-    cmap={"Model A": "#ae5224", "Model B": "#00939b"},
+    cmap={"Model A": "#b82942", "Model B": "#1f6a6d"},
     marker_size=0,
     show_grid_label=False,
     grid_interval_ratio=0.2,
-    grid_line_kw={"color": "#40456a", "ls": "solid", "alpha": 0.4},
+    grid_line_kw={"color": "#24354c", "ls": "solid", "alpha": 0.4},
     line_kw_handler=lambda name: {"lw": 1.8},
     label_kw_handler=lambda name: {"size": 10},
 )

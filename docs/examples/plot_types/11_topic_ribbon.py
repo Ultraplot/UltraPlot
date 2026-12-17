@@ -22,15 +22,15 @@ import pandas as pd
 
 import ultraplot as uplt
 
-# Sanzo Wada, combinations 260 and 140.
+# Wada-inspired high-contrast archival palette.
 GROUP_COLORS = {
-    "Group A": "#d46d7a",
-    "Group B": "#eea78c",
-    "Group C": "#f3a257",
-    "Group D": "#b4cdc2",
-    "Group E": "#00b49b",
-    "Group F": "#007190",
-    "Group G": "#34454c",
+    "Group A": "#b8334a",
+    "Group B": "#d97828",
+    "Group C": "#c9a227",
+    "Group D": "#2a7b6f",
+    "Group E": "#1a5678",
+    "Group F": "#4b3b73",
+    "Group G": "#24353c",
 }
 
 TOPIC_TO_GROUP = {
@@ -99,7 +99,7 @@ artists = ax.ribbon(
     topic_label_size=9,
 )
 for label in artists["topic_text"]:
-    label.set_color("#34454c")
+    label.set_color("#1b2723")
 
 ax.format(title="Topic changes by decade")
 fig.show()

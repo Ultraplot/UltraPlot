@@ -202,6 +202,11 @@ const categories = [
 ---
 
 <div class="uplt-stage-root" data-hero-stage>
+  <p id="uplt-stage-hint" class="sr-only">
+    Click or tap a tile to pin its preview and API link. Double-click a tile to open its API
+    reference directly. With a keyboard, press Enter or Space to pin the preview and jump to the API
+    link.
+  </p>
   <!-- Living transparent icon stream (default "All" view) -->
   <div class="uplt-stage-field" data-stage-field aria-label="Interactive gallery of UltraPlot plot types">
     <div class="uplt-stage-lanes" data-stage-lanes>
@@ -216,6 +221,8 @@ const categories = [
                 <a
                   href={tile.href}
                   class="uplt-stage-tile"
+                  aria-describedby="uplt-stage-hint"
+                  title={`${tile.label} — click to pin preview, double-click for API`}
                   data-stage-tile
                   data-name={tile.label}
                   data-group={tile.groupTitle}
@@ -269,6 +276,8 @@ const categories = [
         <a
           href={tile.href}
           class="uplt-stage-tile"
+          aria-describedby="uplt-stage-hint"
+          title={`${tile.label} — tap to pin preview and API link`}
           data-stage-tile
           data-name={tile.label}
           data-group={tile.groupTitle}
@@ -365,6 +374,7 @@ const categories = [
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let pinnedTile = null;
     let shownName = "";
+    let suppressNextFocusTile = null;
 
     function revealControls() {
       if (root.classList.contains("has-controls")) return;
@@ -380,7 +390,8 @@ const categories = [
       }
     }
 
-    function clearSelection() {
+    function clearSelection({ restoreFocus = false } = {}) {
+      const prevPinned = pinnedTile;
       root.querySelectorAll("[data-stage-tile].is-active").forEach((n) => {
         n.classList.remove("is-active");
         n.removeAttribute("aria-current");
@@ -389,6 +400,10 @@ const categories = [
       shownName = "";
       root.classList.remove("has-selection");
       legendEl?.setAttribute("aria-hidden", "true");
+      if (restoreFocus && prevPinned && prevPinned.isConnected) {
+        suppressNextFocusTile = prevPinned;
+        prevPinned.focus();
+      }
     }
 
     function showLegend(el) {
@@ -398,10 +413,14 @@ const categories = [
 
       if (nameEl) nameEl.textContent = nextName;
       if (cmdEl) cmdEl.textContent = el.dataset.snippet || "";
-      if (apiEl) apiEl.href = el.dataset.api || "#";
+      if (apiEl) {
+        apiEl.href = el.dataset.api || "#";
+        apiEl.setAttribute("aria-label", `Open API documentation for ${nextName}`);
+      }
       if (galEl) {
         if (el.dataset.gallery) {
           galEl.href = el.dataset.gallery;
+          galEl.setAttribute("aria-label", `Open gallery example for ${nextName}`);
           galEl.hidden = false;
         } else {
           galEl.hidden = true;
@@ -420,9 +439,9 @@ const categories = [
       shownName = nextName;
     }
 
-    function selectTile(el) {
+    function selectTile(el, { keepPinned = false } = {}) {
       if (!el) return;
-      if (pinnedTile === el && root.classList.contains("has-selection")) {
+      if (!keepPinned && pinnedTile === el && root.classList.contains("has-selection")) {
         clearSelection();
         return;
       }
@@ -437,15 +456,59 @@ const categories = [
       showLegend(el);
     }
 
+    function navigateToApi(el) {
+      const apiUrl = el?.dataset?.api;
+      if (!apiUrl) return;
+      window.location.assign(apiUrl);
+    }
+
+    function focusApiAction() {
+      if (!apiEl) return;
+      // Flush style so visibility: hidden -> visible takes effect before focus().
+      void legendEl?.offsetHeight;
+      apiEl.focus();
+      if (document.activeElement !== apiEl) {
+        requestAnimationFrame(() => apiEl.focus());
+      }
+    }
+
     function bindTiles(container) {
       container.querySelectorAll("[data-stage-tile]").forEach((tile) => {
-        tile.addEventListener("pointerenter", () => showLegend(tile));
-        tile.addEventListener("focus", () => showLegend(tile));
+        tile.addEventListener("pointerenter", () => {
+          if (pinnedTile && pinnedTile !== tile) return;
+          showLegend(tile);
+        });
+        tile.addEventListener("focus", () => {
+          if (suppressNextFocusTile === tile) {
+            suppressNextFocusTile = null;
+            return;
+          }
+          if (pinnedTile && pinnedTile !== tile) return;
+          showLegend(tile);
+        });
         tile.addEventListener("click", (e) => {
           // Allow modifier clicks (new tab / window) to follow the link directly
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
-          selectTile(tile);
+          if (e.detail === 0) {
+            // Keyboard Enter activation: pin preview and move focus to the API link
+            selectTile(tile, { keepPinned: true });
+            focusApiAction();
+            return;
+          }
+          selectTile(tile, { keepPinned: e.detail >= 2 });
+        });
+        tile.addEventListener("keydown", (e) => {
+          if (e.key !== " " && e.key !== "Enter") return;
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          selectTile(tile, { keepPinned: true });
+          focusApiAction();
+        });
+        tile.addEventListener("dblclick", (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          navigateToApi(tile);
         });
       });
     }
@@ -459,6 +522,8 @@ const categories = [
           return `<a
             href="${tile.href}"
             class="uplt-stage-tile"
+            aria-describedby="uplt-stage-hint"
+            title="${safeLabel} — click to pin preview, double-click for API"
             data-stage-tile
             data-name="${safeLabel}"
             data-group="${safeGroup}"
@@ -510,11 +575,15 @@ const categories = [
       });
     });
 
-    closeBtn?.addEventListener("click", () => clearSelection());
+    closeBtn?.addEventListener("click", () => {
+      const fromLegend = Boolean(legendEl && legendEl.contains(document.activeElement));
+      clearSelection({ restoreFocus: fromLegend });
+    });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && root.classList.contains("has-selection")) {
-        clearSelection();
+        const fromLegend = Boolean(legendEl && legendEl.contains(document.activeElement));
+        clearSelection({ restoreFocus: fromLegend });
       }
     });
 
@@ -973,7 +1042,7 @@ const categories = [
     }
     .uplt-stage-legend,
     .uplt-stage-controls {
-      transition-duration: 0.01ms !important;
+      transition: none !important;
       transform: none !important;
     }
   }
@@ -1039,6 +1108,11 @@ const categories = [
     .uplt-stage-legend-cmd {
       display: inline;
       max-width: 100%;
+    }
+
+    .uplt-stage-legend-btn,
+    .uplt-stage-legend-link {
+      padding: 4px 2px;
     }
 
     .uplt-stage-controls {

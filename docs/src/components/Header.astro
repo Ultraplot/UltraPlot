@@ -1,6 +1,7 @@
 ---
 import { TOP_NAV } from "../lib/navigation";
 import { isActivePath, withBase } from "../lib/url";
+import RtdVersionSwitcher from "./RtdVersionSwitcher.astro";
 
 interface Props {
   showSidebarToggle?: boolean;
@@ -58,6 +59,8 @@ const currentPath = Astro.url.pathname;
     </div>
 
     <div class="uplt-header-right">
+      <RtdVersionSwitcher variant="header" />
+
       <button
         type="button"
         class="uplt-search-trigger"
@@ -242,12 +245,46 @@ const currentPath = Astro.url.pathname;
   }
 
   @media (max-width: 640px) {
+    .uplt-header-inner {
+      padding: 0 0.75rem;
+      gap: 0.45rem;
+    }
+    .uplt-header-left {
+      gap: 0.55rem;
+    }
+    .uplt-brand {
+      gap: 0.4rem;
+    }
+    .uplt-brand-mark {
+      width: 20px;
+      height: 20px;
+    }
+    .uplt-brand-word {
+      font-size: 1.04rem;
+    }
+    .uplt-header-right {
+      gap: 0.35rem;
+    }
     .uplt-search-trigger {
       min-width: auto;
-      gap: 0.4rem;
+      padding: 0.34rem 0.55rem;
+      gap: 0.35rem;
     }
     .uplt-search-label {
       display: none;
+    }
+    .uplt-icon-btn {
+      width: 1.9rem;
+      height: 1.9rem;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .uplt-search-kbd {
+      display: none;
+    }
+    .uplt-search-trigger {
+      padding: 0.38rem;
     }
   }
 </style>

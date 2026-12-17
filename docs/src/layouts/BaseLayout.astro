@@ -44,11 +44,29 @@ const fullTitle =
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0e1513" />
     <meta name="google-site-verification" content="jrFbkSQGBUPSYP5LERld7DDSm1UtbMY9O5o3CdzHJzU" />
+    <meta name="readthedocs-addons-api-version" content="1" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={withBase("/images/logo_social.png")} />
     <link rel="icon" type="image/svg+xml" href={withBase("/images/logo_blank.svg")} />
     <title>{fullTitle}</title>
+    <script is:inline>
+      (() => {
+        document.addEventListener("readthedocs-addons-data-ready", (event) => {
+          try {
+            const detail = event && event.detail;
+            const data =
+              typeof detail?.data === "function" ? detail.data() : detail?.data ?? detail;
+            if (data && typeof data === "object") {
+              window.__upltRtdAddonsPayload = data;
+              if (typeof window.__upltRtdApplyPayload === "function") {
+                window.__upltRtdApplyPayload(data);
+              }
+            }
+          } catch {}
+        });
+      })();
+    </script>
   </head>
   <body>
     {!hideHeader && <Header showSidebarToggle={showSidebarToggle} />}

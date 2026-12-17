@@ -27,21 +27,25 @@ lat_a = 25 * np.sin(np.deg2rad(lon * 1.5))
 lat_b = -15 * np.cos(np.deg2rad(lon * 1.2))
 
 fig, ax = uplt.subplots(proj="robin", proj_kw={"lon0": 0}, refwidth=4)
-# Sanzo Wada, combination 299.
+# Wada-inspired high-contrast archival palette.
 ax.plot(
-    lon, lat_a, transform=ccrs.PlateCarree(), color="#007190", lw=2, label="Track A"
+    lon, lat_a, transform=ccrs.PlateCarree(), color="#163d66", lw=2, label="Track A"
 )
 ax.plot(
-    lon, lat_b, transform=ccrs.PlateCarree(), color="#c53c69", lw=2, label="Track B"
+    lon, lat_b, transform=ccrs.PlateCarree(), color="#b82942", lw=2, label="Track B"
 )
 ax.format(
     title="Global trajectories",
     land=True,
-    landcolor="#eea78c",
-    landalpha=0.65,
+    landcolor="#d8b48c",
+    landalpha=0.88,
+    ocean=True,
+    oceancolor="#c5dce2",
+    coast=True,
+    coastlinewidth=0.5,
     lonlines=60,
     latlines=30,
-    gridalpha=0.18,
+    gridalpha=0.22,
 )
 ax.legend(loc="bottom", frame=False)
 

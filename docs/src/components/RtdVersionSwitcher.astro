@@ -1,0 +1,130 @@
+---
+interface Props {
+  variant?: "hero" | "header";
+}
+
+const { variant = "header" } = Astro.props;
+---
+
+<div
+  class:list={["uplt-rtd-switcher", `uplt-rtd-switcher--${variant}`]}
+  data-rtd-switcher
+  hidden
+>
+  <select
+    class="uplt-rtd-select"
+    aria-label="Documentation version"
+    data-rtd-select
+  >
+  </select>
+  <svg
+    class="uplt-rtd-chevron"
+    width="12"
+    height="12"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+</div>
+
+<script>
+  import { initRtdVersionSwitchers } from "../lib/rtdVersions";
+
+  initRtdVersionSwitchers();
+</script>
+
+<style>
+  .uplt-rtd-switcher {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .uplt-rtd-switcher[hidden] {
+    display: none;
+  }
+
+  .uplt-rtd-select {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-block;
+    max-width: 7.75rem;
+    padding: 0.36rem 1.6rem 0.36rem 0.7rem;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.25;
+    cursor: pointer;
+    text-overflow: ellipsis;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .uplt-rtd-select :global(option) {
+    background: var(--bg-elevated);
+    color: var(--ink);
+  }
+
+  .uplt-rtd-switcher--header .uplt-rtd-select {
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--ink-muted);
+  }
+
+  .uplt-rtd-switcher--header .uplt-rtd-select:hover,
+  .uplt-rtd-switcher--header .uplt-rtd-select:focus-visible {
+    border-color: var(--accent-border);
+    color: var(--ink);
+  }
+
+  .uplt-rtd-switcher--hero .uplt-rtd-select {
+    padding: 6px 25px 6px 11px;
+    border: 1px solid rgba(242, 245, 243, 0.22);
+    background: rgba(14, 25, 23, 0.52);
+    color: var(--stage-mist);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .uplt-rtd-switcher--hero .uplt-rtd-select:hover,
+  .uplt-rtd-switcher--hero .uplt-rtd-select:focus-visible {
+    border-color: rgba(242, 245, 243, 0.48);
+    color: var(--stage-ink);
+  }
+
+  .uplt-rtd-chevron {
+    position: absolute;
+    right: 0.52rem;
+    pointer-events: none;
+    color: var(--ink-muted);
+    opacity: 0.82;
+  }
+
+  .uplt-rtd-switcher--hero .uplt-rtd-chevron {
+    color: var(--stage-mist);
+  }
+
+  @media (max-width: 640px) {
+    .uplt-rtd-select {
+      max-width: 5.25rem;
+      padding: 0.3rem 1.35rem 0.3rem 0.55rem;
+      font-size: 0.72rem;
+    }
+
+    .uplt-rtd-switcher--hero .uplt-rtd-select {
+      max-width: 5.5rem;
+      padding: 5px 22px 5px 9px;
+      font-size: 0.74rem;
+    }
+
+    .uplt-rtd-chevron {
+      right: 0.42rem;
+    }
+  }
+</style>

@@ -37,16 +37,16 @@ country_values = {
 
 fig, ax = uplt.subplots(proj="cyl", refwidth=4)
 
-# Sanzo Wada, combination 294.
+# Wada-inspired high-contrast archival palette.
 ax.choropleth(
     country_values,
     country=True,
-    cmap=("#f5ecc2", "#437742"),
+    cmap=("#f4d98c", "#c95b2b", "#1f4e45"),
     edgecolor="white",
-    linewidth=0.6,
+    linewidth=0.7,
     colorbar="b",
     colorbar_kw={"label": "Index value"},
-    missing_kw={"facecolor": "#fdbf68", "hatch": "//", "edgecolor": "white"},
+    missing_kw={"facecolor": "#d98a1c", "hatch": "//", "edgecolor": "white"},
 )
 
 ax.format(
@@ -54,7 +54,7 @@ ax.format(
     lonlim=(8, 52),
     latlim=(-36, -4),
     ocean=True,
-    oceancolor="#97acc8",
+    oceancolor="#4b6b88",
     grid=False,
     labels=False,
 )
