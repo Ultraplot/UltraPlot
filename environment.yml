@@ -5,7 +5,10 @@ dependencies:
   - python>=3.10,<3.15
   - numpy
   - matplotlib>=3.9
+  - ffmpeg  # animation encoder for ultraplot.animation
+  # CI/Nox omit Basemap for Matplotlib >=3.11; retain legacy/docs coverage here.
   - basemap >=1.4.1
+  - astropy
   - cartopy
   - xarray
   - seaborn
@@ -23,4 +26,5 @@ dependencies:
   - markdown
   - requests
   - pip:
+      - mpltern
       - pycirclize

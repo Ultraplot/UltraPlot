@@ -13,10 +13,49 @@ from typing import Any, Callable, Mapping, Optional, Sequence, Union
 from matplotlib.projections.polar import PolarAxes as MplPolarAxes
 
 from ... import constructor
-from ...config import rc
+from ..._config import rc
+from ...internals import warnings
+
+#: Settings ``pycirclize.config`` writes into the global rcParams the moment it
+#: is imported. Importing a library must not change how unrelated figures are
+#: saved, so `_import_pycirclize` puts these back.
+_PYCIRCLIZE_RC_LEAKS = ("savefig.bbox", "savefig.pad_inches", "svg.fonttype")
+
+_PYCIRCLIZE_INSTALL_MESSAGE = (
+    "This plot requires the optional pyCirclize dependency, which is not "
+    "available in this Python environment. Chord diagrams, radar charts, "
+    "phylogenies, and Circos plots need it.\n"
+    "Install it in the environment running your code:\n"
+    "    pip install 'ultraplot[circos]'\n"
+    "Then restart Python or your notebook kernel and run the plot again."
+)
 
 
 def _import_pycirclize():
+    """
+    Import pycirclize without letting it restyle the session.
+
+    ``pycirclize.config`` runs ``mpl.rcParams.update(...)`` at import time,
+    setting ``savefig.bbox='tight'`` and ``savefig.pad_inches=0.5``. Since the
+    import is lazy, the first chord, radar, phylogeny or circos plot in a
+    session would otherwise silently change the size and padding of every
+    figure saved afterwards.
+    """
+    import matplotlib as mpl
+
+    restore = {key: mpl.rcParams[key] for key in _PYCIRCLIZE_RC_LEAKS}
+    try:
+        return _import_pycirclize_unguarded()
+    except ImportError as exc:
+        warnings._warn_ultraplot(str(exc))
+        raise
+    finally:
+        for key, value in restore.items():
+            if mpl.rcParams[key] != value:
+                mpl.rcParams[key] = value
+
+
+def _import_pycirclize_unguarded():
     try:
         import pycirclize
     except ImportError as exc:
@@ -26,17 +65,9 @@ def _import_pycirclize():
             try:
                 import pycirclize
             except ImportError as exc2:
-                raise ImportError(
-                    "pycirclize is required for circos plots. Install it with "
-                    "`pip install 'ultraplot[circos]'` or ensure "
-                    "`pyCirclize/src` is on PYTHONPATH."
-                ) from exc2
+                raise ImportError(_PYCIRCLIZE_INSTALL_MESSAGE) from exc2
         else:
-            raise ImportError(
-                "pycirclize is required for circos plots. Install it with "
-                "`pip install 'ultraplot[circos]'` or ensure "
-                "`pyCirclize/src` is on PYTHONPATH."
-            ) from exc
+            raise ImportError(_PYCIRCLIZE_INSTALL_MESSAGE) from exc
     return pycirclize
 
 

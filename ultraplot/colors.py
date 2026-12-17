@@ -31,7 +31,7 @@ import matplotlib.colors as mcolors
 import numpy as np
 import numpy.ma as ma
 
-from .config import rc
+from ._config import rc
 
 
 def _cycle_handler(value):
@@ -536,7 +536,7 @@ def _make_segment_data(values, coords=None, ratios=None):
         coords = np.atleast_1d(coords)
         if ratios is not None:
             warnings._warn_ultraplot(
-                f"Segment coordinates were provided, ignoring " f"ratios={ratios!r}."
+                f"Segment coordinates were provided, ignoring ratios={ratios!r}."
             )
         if len(coords) != len(values) or coords[0] != 0 or coords[-1] != 1:
             raise ValueError(f"Coordinates must range from 0 to 1, got {coords!r}.")
@@ -793,8 +793,7 @@ class _Colormap(object):
             data = "\n".join(" ".join(f"{num:0.6f}" for num in line) for line in data)
         else:
             raise ValueError(
-                f"Invalid extension {ext!r}. Options are: "
-                "'hex', 'txt', 'rgb', 'rgba'."
+                f"Invalid extension {ext!r}. Options are: 'hex', 'txt', 'rgb', 'rgba'."
             )
         return data
 
@@ -2085,13 +2084,19 @@ class PerceptualColormap(ContinuousColormap):
 
         # Make hues circular, set extremes i.e. copy HSL values
         self._lut = self._lut_hsl.copy()
-        self._set_extremes()  # generally just used end values in segmentdata
-        self._isinit = True
 
-        # Now convert values to RGB and clip colors
-        for i in range(self.N + 3):
+        # Convert the regular color entries to RGB
+        # Note: as of mpl 3.11 setting lut is not performed when
+        # updating set_extremes, as such there is an ordering effect
+        # here that we need to consider.
+        for i in range(self.N):
             self._lut[i, :3] = to_rgb(self._lut[i, :3], self._space)
-        self._lut[:, :3] = _clip_colors(self._lut[:, :3], self._clip)
+        self._lut[: self.N, :3] = _clip_colors(self._lut[: self.N, :3], self._clip)
+
+        self._isinit = True
+        # Order here is important as
+        # mpl.3.11 only updates when init is set to true
+        self._set_extremes()  # generally just used end values in segmentdata
 
     @docstring._snippet_manager
     def set_gamma(self, gamma=None, gamma1=None, gamma2=None):
@@ -3106,6 +3111,29 @@ class ColormapDatabase(mcm.ColormapRegistry):
         # The colormap is initialized with all the base colormaps.
         # These are converted to ultraplot's own colormap objects
         # on the fly when they are first accessed.
+
+    def __contains__(self, key):
+        # Work around for mpl 3.11.2 as it is not allowed to
+        # this piece of code will allow look up to both occur in our flattened representation (e.g. 'fire') as well as the original "Fire"
+        try:
+            key = self._translate_deprecated(key)
+            key = self._translate_key(key, mirror=True)
+        except (KeyError, TypeError, ValueError):
+            return False
+
+        # Directly registered colormap
+        if self._has_item(key):
+            return True
+
+        # Dynamically generated shifted colormap
+        if key.endswith("_s"):
+            key = key.removesuffix("_s")
+
+        # Dynamically generated reversed colormap
+        if key.endswith("_r"):
+            key = key.removesuffix("_r")
+
+        return self._has_item(key)
 
     def _translate_deprecated(self, key):
         """

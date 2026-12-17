@@ -105,12 +105,39 @@ def _container_projection_name(external_axes_class):
     return "_ultraplot_container_" + token.replace(".", "_").replace("-", "_").lower()
 
 
-def _wrap_external_projection(figure, projection):
+def _ensure_matplotlib_projection(proj):
+    if not isinstance(proj, str):
+        return False
+    if proj in mproj.get_projection_names():
+        return True
+    if proj.lower() == "ternary":
+        if "ternary" not in mproj.get_projection_names():
+            try:
+                import mpltern  # noqa: F401
+            except ImportError as err:
+                raise ImportError(
+                    "The 'ternary' projection requires the optional 'mpltern' "
+                    "package. Install it with `pip install mpltern`."
+                ) from err
+        return "ternary" in mproj.get_projection_names()
+    return False
+
+
+def _pop_mpltern_kwargs(external_axes_class, kwargs, external_axes_kwargs):
+    if external_axes_class is not None and getattr(
+        external_axes_class, "__module__", ""
+    ).startswith("mpltern"):
+        for key in ("ternary_sum", "corners", "rotation"):
+            if key in kwargs:
+                external_axes_kwargs[key] = kwargs.pop(key)
+
+
+def _wrap_external_projection(figure, projection, *, extra_kwargs=None):
     if projection is None:
         return ProjectionResolution()
 
     external_axes_class = None
-    external_axes_kwargs = {}
+    external_axes_kwargs = dict(extra_kwargs or {})
     projection_name = projection if isinstance(projection, str) else None
     if projection_name is not None:
         if projection.startswith("ultraplot_") or projection.startswith(
@@ -123,11 +150,12 @@ def _wrap_external_projection(figure, projection):
             return ProjectionResolution(projection=projection)
     elif hasattr(projection, "_as_mpl_axes"):
         try:
-            external_axes_class, external_axes_kwargs = (
+            external_axes_class, resolved_kwargs = (
                 figure._process_projection_requirements(projection=projection)
             )
-        except Exception:
+        except (AttributeError, KeyError, TypeError, ValueError):
             return ProjectionResolution(projection=projection)
+        external_axes_kwargs.update(resolved_kwargs)
     else:
         return ProjectionResolution(projection=projection)
 
@@ -144,6 +172,7 @@ def _wrap_external_projection(figure, projection):
         container_name = _container_projection_name(external_axes_class)
     else:
         container_name = "_ultraplot_container_" + projection_name
+        external_axes_kwargs["projection"] = projection_name
     if container_name not in mproj.get_projection_names():
         container_class = create_external_axes_container(
             external_axes_class, projection_name=container_name
@@ -162,11 +191,22 @@ def _wrap_external_projection(figure, projection):
 @register_projection_binding(
     "astropy_wcs_string",
     lambda proj, context: isinstance(proj, str)
-    and proj.lower() in ("astro", "astropy", "wcs", "ultraplot_astro"),
+    and proj.lower()
+    in (
+        "astro",
+        "astropy",
+        "wcs",
+        "ultraplot_astro",
+        "ultraplot_astropy",
+        "ultraplot_wcs",
+    ),
 )
 def _resolve_astropy_wcs_string(proj, context):
     _get_axes_module().get_astro_axes_class(load=True)
-    return ProjectionResolution(projection="ultraplot_astro")
+    return ProjectionResolution(
+        projection="ultraplot_astro",
+        kwargs=dict(context.proj_kw),
+    )
 
 
 @register_projection_binding(
@@ -188,7 +228,9 @@ def _resolve_native_ultraplot_string(proj, context):
     ),
 )
 def _resolve_astropy_wcs_object(proj, context):
-    return ProjectionResolution(projection="ultraplot_astro", kwargs={"wcs": proj})
+    kw = dict(context.proj_kw)
+    kw["wcs"] = proj
+    return ProjectionResolution(projection="ultraplot_astro", kwargs=kw)
 
 
 @register_projection_binding(
@@ -215,6 +257,7 @@ def _resolve_cartopy_projection_object(proj, context):
     ),
 )
 def _resolve_basemap_projection_object(proj, context):
+    constructor._warn_basemap_deprecated()
     return ProjectionResolution(
         projection="ultraplot_basemap",
         kwargs={"map_projection": proj},
@@ -244,11 +287,14 @@ def _resolve_geographic_projection_name(proj, context):
 
 @register_projection_binding(
     "registered_matplotlib_string",
-    lambda proj, context: isinstance(proj, str)
-    and proj in mproj.get_projection_names(),
+    lambda proj, context: _ensure_matplotlib_projection(proj),
 )
 def _resolve_registered_matplotlib_string(proj, context):
-    return ProjectionResolution(projection=proj)
+    resolved = proj if proj in mproj.get_projection_names() else proj.lower()
+    kwargs = (
+        {"_external_projection_kw": dict(context.proj_kw)} if context.proj_kw else {}
+    )
+    return ProjectionResolution(projection=resolved, kwargs=kwargs)
 
 
 def resolve_projection(proj, *, figure, proj_kw=None, backend=None):
@@ -276,8 +322,11 @@ def resolve_projection(proj, *, figure, proj_kw=None, backend=None):
             )
         resolution = ProjectionResolution(projection=proj)
 
-    final = _wrap_external_projection(figure, resolution.projection)
     merged_kwargs = dict(resolution.kwargs)
+    extra_kwargs = merged_kwargs.pop("_external_projection_kw", None)
+    final = _wrap_external_projection(
+        figure, resolution.projection, extra_kwargs=extra_kwargs
+    )
     merged_kwargs.update(final.kwargs)
     projection = (
         final.projection if final.projection is not None else resolution.projection
@@ -302,8 +351,27 @@ def finalize_projection_kwargs(figure, kwargs):
     """
     Finalize an already-parsed projection dictionary.
     """
-    projection = kwargs.get("projection")
+    merged = dict(kwargs)
+    projection = merged.get("projection")
     if projection is None:
-        return kwargs
-    final = _wrap_external_projection(figure, projection)
-    return final.as_kwargs(kwargs)
+        return merged
+    extra_kwargs = merged.pop("_external_projection_kw", None) or {}
+    if isinstance(projection, str) and projection.startswith("_ultraplot_container_"):
+        external_axes_class = merged.get("external_axes_class")
+        external_axes_kwargs = dict(merged.get("external_axes_kwargs") or {})
+        if extra_kwargs:
+            external_axes_kwargs.update(extra_kwargs)
+        _pop_mpltern_kwargs(external_axes_class, merged, external_axes_kwargs)
+        if external_axes_kwargs or "external_axes_kwargs" in merged:
+            merged["external_axes_kwargs"] = external_axes_kwargs
+        return merged
+    final = _wrap_external_projection(figure, projection, extra_kwargs=extra_kwargs)
+    if "external_axes_class" in final.kwargs:
+        external_axes_kwargs = dict(final.kwargs.get("external_axes_kwargs") or {})
+        _pop_mpltern_kwargs(
+            final.kwargs["external_axes_class"], merged, external_axes_kwargs
+        )
+        final_kwargs = dict(final.kwargs)
+        final_kwargs["external_axes_kwargs"] = external_axes_kwargs
+        final = ProjectionResolution(projection=final.projection, kwargs=final_kwargs)
+    return final.as_kwargs(merged)

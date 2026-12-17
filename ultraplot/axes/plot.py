@@ -11,7 +11,17 @@ import re
 import sys
 from collections.abc import Callable, Iterable
 from numbers import Integral, Number
-from typing import Any, Iterable, Mapping, Optional, Sequence, TypeAlias, Union
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Iterable,
+    Mapping,
+    Optional,
+    Sequence,
+    TypeAlias,
+    Union,
+)
 
 import matplotlib as mpl
 import matplotlib.artist as martist
@@ -32,10 +42,13 @@ import numpy.ma as ma
 from numpy.typing import ArrayLike
 from packaging import version
 
+from .. import _sharing as psharing
 from .. import colors as pcolors
 from .. import constructor, utils
-from ..config import rc
+from .._config import rc
 from ..internals import (
+    _alias_kwargs,
+    _canonicalize_kwargs,
     _get_aliases,
     _not_none,
     _pop_kwargs,
@@ -58,6 +71,16 @@ except ModuleNotFoundError:
     PlateCarree = object
 
 __all__ = ["PlotAxes"]
+
+if TYPE_CHECKING:
+    from .plot_types.treemap import (
+        Bounds,
+        TreemapColors,
+        TreemapData,
+        TreemapInput,
+        TreemapResult,
+        ValueFormat,
+    )
 
 
 # Constants
@@ -111,7 +134,7 @@ _args_2d_docstring = """
       coordinates. Otherwise, the `y` coordinates are ``np.arange(0, y.shape[0])``
       and the `x` coordinates are ``np.arange(0, y.shape[1])``.
     * For ``pcolor`` and ``pcolormesh``, calculate coordinate *edges* using
-      `~ultraplot.utils.edges` or `:func:`~ultraplot.utils.edges2d`` if *centers* were provided.
+      `~ultraplot.utils.edges` or :func:`~ultraplot.utils.edges2d` if *centers* were provided.
       For all other methods, calculate coordinate *centers* if *edges* were provided.
     * If the `x` or `y` coordinates are `pint.Quantity`, auto-add the pint unit registry
       to matplotlib's unit registry using `~pint.UnitRegistry.setup_matplotlib`. If the
@@ -519,23 +542,21 @@ inbounds : bool, default: :rc:`axes.inbounds`
     See also :rcraw:`axes.inbounds` and :rcraw:`cmap.inbounds`.
 """
 _error_means_docstring = """
-mean, means : bool, default: False
+means : bool, default: False
     Whether to plot the means of each column for 2D `{y}` coordinates. Means
     are calculated with `numpy.nanmean`. If no other arguments are specified,
     this also sets ``barstd=True`` (and ``boxstd=True`` for violin plots).
-median, medians : bool, default: False
+medians : bool, default: False
     Whether to plot the medians of each column for 2D `{y}` coordinates. Medians
     are calculated with `numpy.nanmedian`. If no other arguments arguments are
     specified, this also sets ``barstd=True`` (and ``boxstd=True`` for violin plots).
 """
 _error_bars_docstring = """
-bars : bool, default: None
-    Shorthand for `barstd`, `barstds`.
-barstd, barstds : bool, float, or 2-tuple of float, optional
+barstds : bool, float, or 2-tuple of float, optional
     Valid only if `mean` or `median` is ``True``. Standard deviation multiples for
     *thin error bars* with optional whiskers (i.e., caps). If scalar, then +/- that
     multiple is used. If ``True``, the default standard deviation range of +/-3 is used.
-barpctile, barpctiles : bool, float, or 2-tuple of float, optional
+barpctiles : bool, float, or 2-tuple of float, optional
     Valid only if `mean` or `median` is ``True``. As with `barstd`, but instead
     using percentiles for the error bars. If scalar, that percentile range is
     used (e.g., ``90`` shows the 5th to 95th percentiles). If ``True``, the default
@@ -544,9 +565,7 @@ bardata : array-like, optional
     Valid only if `mean` and `median` are ``False``. If shape is 2 x N, these
     are the lower and upper bounds for the thin error bars. If shape is N, these
     are the absolute, symmetric deviations from the central points.
-boxes : bool, default: None
-    Shorthand for `boxstd`, `boxstds`.
-boxstd, boxstds, boxpctile, boxpctiles, boxdata : optional
+boxstds, boxpctiles, boxdata : optional
     As with `barstd`, `barpctile`, and `bardata`, but for *thicker error bars*
     representing a smaller interval than the thin error bars. If `boxstds` is
     ``True``, the default standard deviation range of +/-1 is used. If `boxpctiles`
@@ -573,16 +592,12 @@ boxmc, boxmarkercolor, boxmec, boxmarkeredgecolor : color-spec, default: 'w'
     Color, face color, and edge color for the `boxmarker` marker.
 """
 _error_shading_docstring = """
-shade : bool, default: None
-    Shorthand for `shadestd`.
-shadestd, shadestds, shadepctile, shadepctiles, shadedata : optional
+shadestds, shadepctiles, shadedata : optional
     As with `barstd`, `barpctile`, and `bardata`, but using *shading* to indicate
     the error range. If `shadestds` is ``True``, the default standard deviation
     range of +/-2 is used. If `shadepctiles` is ``True``, the default
     percentile range of 10 to 90 is used.
-fade : bool, default: None
-    Shorthand for `fadestd`.
-fadestd, fadestds, fadepctile, fadepctiles, fadedata : optional
+fadestds, fadepctiles, fadedata : optional
     As with `shadestd`, `shadepctile`, and `shadedata`, but for an additional,
     more faded, *secondary* shaded region. If `fadestds` is ``True``, the default
     standard deviation range of +/-3 is used. If `fadepctiles` is ``True``,
@@ -631,7 +646,7 @@ cmap : colormap-spec, default: \
     Otherwise :rcraw:`cmap.sequential` is used.
 cmap_kw : dict-like, optional
     Passed to :class:`~ultraplot.constructor.Colormap`.
-c, color, colors : color-spec or sequence of color-spec, optional
+colors : color-spec or sequence of color-spec, optional
     The color(s) used to create a :class:`~ultraplot.colors.DiscreteColormap`.
     If not passed, `cmap` is used.
 norm : norm-spec, default: \
@@ -646,6 +661,10 @@ norm : norm-spec, default: \
     Otherwise `~matplotlib.colors.Normalize` is used.
 norm_kw : dict-like, optional
     Passed to `~ultraplot.constructor.Norm`.
+vcenter : float, optional
+    The data value at the center of a diverging normalizer. If `norm` is omitted,
+    selects `~ultraplot.colors.DivergingNorm`. Also accepted in `norm_kw`.
+    For a pre-constructed normalizer, set the center in its constructor instead.
 extend : {'neither', 'both', 'min', 'max'}, default: 'neither'
     Direction for drawing colorbar "extensions" indicating
     out-of-bounds data on the end of the colorbar.
@@ -700,8 +719,6 @@ vmin, vmax : float, optional
     `vmin` and `vmax` are the minimum and maximum of the data values.
 """
 _manual_levels_docstring = """
-N
-    Shorthand for `levels`.
 levels : int or sequence of float, default: :rc:`cmap.levels`
     The number of level edges or a sequence of level edges. If the former, `locator`
     is used to generate this many level edges at "nice" intervals. If the latter,
@@ -782,7 +799,7 @@ labels_kw : dict-like, optional
     Ignored if `labels` is ``False``. Extra keyword args for the labels.
     For contour plots, this is passed to `~matplotlib.axes.Axes.clabel`.
     Otherwise, this is passed to `~matplotlib.axes.Axes.text`.
-formatter, fmt : formatter-spec, optional
+formatter : formatter-spec, optional
     The `~matplotlib.ticker.Formatter` used to format number labels.
     Passed to the `~ultraplot.constructor.Formatter` constructor.
 formatter_kw : dict-like, optional
@@ -911,7 +928,7 @@ Parameters
 
 Other parameters
 ----------------
-stack, stacked : bool, default: False
+stacked : bool, default: False
     Whether to "stack" lines from successive columns of {y} data
     or plot lines on top of each other.
 %(plot.cycle)s
@@ -1137,7 +1154,7 @@ width : float or array-like, default: 0.8
 absolute_width : bool, default: False
     Whether to make the `width` units *absolute*. If ``True``,
     this restores the default matplotlib behavior.
-stack, stacked : bool, default: False
+stacked : bool, default: False
     Whether to "stack" bars from successive columns of {y}
     data or plot bars side-by-side in groups.
 bar_labels : bool, default rc["bar.bar_labels"]
@@ -1185,11 +1202,12 @@ Inputs such as arrays (`x` or `y`) or dataframes (`pandas` or `xarray`) are pass
 Parameters
 ----------
 %(plot.args_1d_{which})s
-stemlinewdith: str, default `rc["lollipop.stemlinewidth"]`
-stemcolor: str, default `rc["lollipop.stemcolor"]`
-    Line color of the lines connecting the dots to the {which}-axis. Defaults to `rc["lollipop.linecolor"]`.
-stemlinestyle: str, default: `rc["lollipop.stemlinestyle"]`
-    The style of the lines connecting the dots to the {which}-axis. Defaults to `rc["lollipop.linestyle"]`.
+stemlinewidth : str, default: :rc:`lollipop.stemlinewidth`
+    The width of the lines connecting the dots to the {which}-axis.
+stemcolor : str, default: :rc:`lollipop.stemcolor`
+    Line color of the lines connecting the dots to the {which}-axis. Defaults to :rc:`lollipop.linecolor`.
+stemlinestyle : str, default: :rc:`lollipop.stemlinestyle`
+    The style of the lines connecting the dots to the {which}-axis. Defaults to :rc:`lollipop.linestyle`.
 s, size, ms, markersize : float or array-like or unit-spec, optional
     The marker size area(s). If this is an array matching the shape of `x` and `y`,
     the units are scaled by `smin` and `smax`. If this contains unit string(s), it
@@ -1253,7 +1271,7 @@ Plot individual, grouped, or overlaid shading patches.
 Parameters
 ----------
 %(plot.args_1d_multi{y})s
-stack, stacked : bool, default: False
+stacked : bool, default: False
     Whether to "stack" area patches from successive columns of {y}
     data or plot area patches on top of each other.
 %(plot.args_1d_shared)s
@@ -1304,7 +1322,7 @@ Other parameters
 ----------------
 fill : bool, default: True
     Whether to fill the box with a color.
-mean, means : bool, default: False
+means : bool, default: False
     If ``True``, this passes ``showmeans=True`` and ``meanline=True`` to
     `matplotlib.axes.Axes.boxplot`. Adds mean lines alongside the median.
 %(plot.cycle)s
@@ -1512,10 +1530,10 @@ bins : int or sequence of float, optional
 %(plot.weights)s
 histtype : {{'bar', 'barstacked', 'step', 'stepfilled'}}, optional
     The histogram type. See `matplotlib.axes.Axes.hist` for details.
-width, rwidth : float, default: 0.8 or 1
+rwidth : float, default: 0.8 or 1
     The bar width(s) for bar-type histograms relative to the bin size. Default
     is ``0.8`` for multiple columns of unstacked data and ``1`` otherwise.
-stack, stacked : bool, optional
+stacked : bool, optional
     Whether to "stack" successive columns of {y} data for bar-type histograms
     or show side-by-side in groups. Setting this to ``False`` is equivalent to
     ``histtype='bar'`` and to ``True`` is equivalent to ``histtype='barstacked'``.
@@ -1536,7 +1554,7 @@ kde_kw : dict, optional
     The remaining keys style the resulting curve and are passed to
     `matplotlib.axes.Axes.plot`, e.g. ``color``, ``linestyle``, ``linewidth``.
     By default each curve takes the color of its histogram.
-fill, filled : bool, optional
+fill : bool, optional
     Whether to "fill" step-type histograms or just plot the edges. Setting
     this to ``False`` is equivalent to ``histtype='step'`` and to ``True``
     is equivalent to ``histtype='stepfilled'``.
@@ -1627,7 +1645,7 @@ Other parameters
 %(artist.patch)s
 %(axes.edgefix)s
 %(plot.labels_1d)s
-labelpad, labeldistance : float, optional
+labeldistance : float, optional
     The distance at which labels are drawn in radial coordinates.
 
 See also
@@ -1695,13 +1713,13 @@ g : networkx.Graph
 layout : callable or dict, optional
     A layout function or a precomputed dict mapping nodes to 2D positions. If a function
     is given, it is called as ``layout(g, **layout_kw)`` to compute positions. See :func:`networkx.drawing.nx_pylab.draw` for more information.
-nodes : bool or iterable, default: rc["graph.draw_nodes"]
+nodes : bool or iterable, default: :rc:`graph.draw_nodes`
     Which nodes to draw. If `True`, all nodes are drawn. If an iterable is provided, only
     the specified nodes are included. This effectively acts as `nodelist` in :func:`networkx.drawing.nx_pylab.draw_networkx_nodes`.
-edges : bool or iterable, default: rc["graph.draw_edges"]
+edges : bool or iterable, default: :rc:`graph.draw_edges`
     Which edges to draw. If `True`, all edges are drawn. If an iterable of edge tuples is
     provided, only those edges are included. This effectively acts as `edgelist` in :func:`networkx.drawing.nx_pylab.draw_networkx_edges`.
-labels : bool or iterable, default: `rc["graph.draw_labels`]
+labels : bool or iterable, default: :rc:`graph.draw_labels`
     Whether to show node labels. If `True`, labels are drawn using node names. If an
     iterable is given, only those nodes are labeled.
 layout_kw : dict, default: {}
@@ -2486,6 +2504,7 @@ class PlotAxes(base.Axes):
             topic_label_box=topic_label_box,
         )
 
+    @docstring._snippet_manager
     def circos(
         self,
         sectors: Mapping[str, Any],
@@ -2741,6 +2760,7 @@ class PlotAxes(base.Axes):
         """
         return self.radar_chart(*args, **kwargs)
 
+    @docstring._snippet_manager
     def circos(
         self,
         sectors: Mapping[str, Any],
@@ -3056,13 +3076,13 @@ class PlotAxes(base.Axes):
         posobj = self._call_native(name, x, *ypos, **kwargs)
         return cbook.silent_list(type(negobj).__name__, (negobj, posobj))
 
+    @_alias_kwargs("plot.labels")
     def _add_auto_labels(
         self,
         obj,
         cobj=None,
         labels=False,
         labels_kw=None,
-        fmt=None,
         formatter=None,
         formatter_kw=None,
         precision=None,
@@ -3074,12 +3094,10 @@ class PlotAxes(base.Axes):
         # TODO: Add quiverkey to this!
         if not labels:
             return
-        labels_kw = labels_kw or {}
+        labels_kw = _canonicalize_kwargs("plot.labels", labels_kw or {})
         formatter_kw = formatter_kw or {}
         formatter = _not_none(
-            fmt_labels_kw=labels_kw.pop("fmt", None),
             formatter_labels_kw=labels_kw.pop("formatter", None),
-            fmt=fmt,
             formatter=formatter,
             default="simple",
         )
@@ -3101,15 +3119,13 @@ class PlotAxes(base.Axes):
             case _:
                 raise RuntimeError(f"Not possible to add labels to object {obj!r}.")
 
+    @_alias_kwargs("plot.text")
     def _add_quadmesh_labels(
         self,
         obj,
         fmt,
         *,
-        c=None,
         color=None,
-        colors=None,
-        size=None,
         fontsize=None,
         **kwargs,
     ):
@@ -3119,8 +3135,7 @@ class PlotAxes(base.Axes):
         """
         # Parse input args
         obj.update_scalarmappable()
-        color = _not_none(c=c, color=color, colors=colors)
-        fontsize = _not_none(size=size, fontsize=fontsize, default=rc["font.smallsize"])
+        fontsize = _not_none(fontsize, rc["font.smallsize"])
         kwargs.setdefault("ha", "center")
         kwargs.setdefault("va", "center")
 
@@ -3157,15 +3172,13 @@ class PlotAxes(base.Axes):
 
         return labs
 
+    @_alias_kwargs("plot.text")
     def _add_collection_labels(
         self,
         obj,
         fmt,
         *,
-        c=None,
         color=None,
-        colors=None,
-        size=None,
         fontsize=None,
         **kwargs,
     ):
@@ -3177,8 +3190,7 @@ class PlotAxes(base.Axes):
         # NOTE: This function also hides grid boxes filled with NaNs to avoid ugly
         # issue where edge colors surround NaNs. Should maybe move this somewhere else.
         obj.update_scalarmappable()  # update 'edgecolors' list
-        color = _not_none(c=c, color=color, colors=colors)
-        fontsize = _not_none(size=size, fontsize=fontsize, default=rc["font.smallsize"])
+        fontsize = _not_none(fontsize, rc["font.smallsize"])
         kwargs.setdefault("ha", "center")
         kwargs.setdefault("va", "center")
 
@@ -3209,16 +3221,14 @@ class PlotAxes(base.Axes):
         obj.set_edgecolors(edgecolors)
         return labs
 
+    @_alias_kwargs("plot.contour_labels")
     def _add_contour_labels(
         self,
         obj,
         cobj,
         fmt,
         *,
-        c=None,
-        color=None,
         colors=None,
-        size=None,
         fontsize=None,
         inline_spacing=None,
         **kwargs,
@@ -3231,8 +3241,7 @@ class PlotAxes(base.Axes):
         # Parse input args
         zorder = max(3, obj.get_zorder() + 1)
         kwargs.setdefault("zorder", zorder)
-        colors = _not_none(c=c, color=color, colors=colors)
-        fontsize = _not_none(size=size, fontsize=fontsize, default=rc["font.smallsize"])
+        fontsize = _not_none(fontsize, rc["font.smallsize"])
         inline_spacing = _not_none(inline_spacing, 2.5)
 
         # Separate clabel args from text Artist args
@@ -3264,6 +3273,7 @@ class PlotAxes(base.Axes):
 
         return labs
 
+    @_alias_kwargs("plot.error_bars")
     def _add_error_bars(
         self,
         x,
@@ -3275,16 +3285,10 @@ class PlotAxes(base.Axes):
         default_barpctiles=False,
         default_boxpctiles=False,
         default_marker=False,
-        bars=None,
-        boxes=None,
-        barstd=None,
         barstds=None,
-        barpctile=None,
         barpctiles=None,
         bardata=None,
-        boxstd=None,
         boxstds=None,
-        boxpctile=None,
         boxpctiles=None,
         boxdata=None,
         capsize=None,
@@ -3299,10 +3303,6 @@ class PlotAxes(base.Axes):
         # But also want default behavior where some default error indicator is shown
         # if user requests means/medians only. Result is the below kludge.
         kwargs, vert = _get_vert(**kwargs)
-        barstds = _not_none(bars=bars, barstd=barstd, barstds=barstds)
-        boxstds = _not_none(boxes=boxes, boxstd=boxstd, boxstds=boxstds)
-        barpctiles = _not_none(barpctile=barpctile, barpctiles=barpctiles)
-        boxpctiles = _not_none(boxpctile=boxpctile, boxpctiles=boxpctiles)
         if distribution is not None and not any(
             typ + mode in key
             for key in kwargs
@@ -3392,6 +3392,7 @@ class PlotAxes(base.Axes):
         kwargs["distribution"] = distribution
         return (*eobjs, kwargs)
 
+    @_alias_kwargs("plot.error_shading")
     def _add_error_shading(
         self,
         x,
@@ -3399,16 +3400,10 @@ class PlotAxes(base.Axes):
         *_,
         distribution=None,
         color_key="color",
-        shade=None,
-        shadestd=None,
         shadestds=None,
-        shadepctile=None,
         shadepctiles=None,
         shadedata=None,
-        fade=None,
-        fadestd=None,
         fadestds=None,
-        fadepctile=None,
         fadepctiles=None,
         fadedata=None,
         shadelabel=False,
@@ -3419,10 +3414,6 @@ class PlotAxes(base.Axes):
         Add up to 2 error indicators: more opaque "shading" and less opaque "fading".
         """
         kwargs, vert = _get_vert(**kwargs)
-        shadestds = _not_none(shade=shade, shadestd=shadestd, shadestds=shadestds)
-        fadestds = _not_none(fade=fade, fadestd=fadestd, fadestds=fadestds)
-        shadepctiles = _not_none(shadepctile=shadepctile, shadepctiles=shadepctiles)
-        fadepctiles = _not_none(fadepctile=fadepctile, fadepctiles=fadepctiles)
         drawshade = any(
             _ is not None and _ is not False
             for _ in (shadestds, shadepctiles, shadedata)
@@ -3994,7 +3985,8 @@ class PlotAxes(base.Axes):
         # pandas DataFrame specifically is passed to hist, boxplot, or violinplot, rows
         # of data assumed! Converting to ndarray necessary.
         if kw_format:
-            self.format(**kw_format)
+            with psharing.preserve_axis_sharing():
+                self.format(**kw_format)
         ys = tuple(map(inputs._to_numpy_array, ys))
         if x is not None:  # pie() and hist()
             x = inputs._to_numpy_array(x)
@@ -4102,7 +4094,8 @@ class PlotAxes(base.Axes):
 
             # Apply formatting
             if kw_format:
-                self.format(**kw_format)
+                with psharing.preserve_axis_sharing():
+                    self.format(**kw_format)
 
         # Apply title for legend or colorbar
         if autoguide and autoformat:
@@ -4190,19 +4183,19 @@ class PlotAxes(base.Axes):
             return False
         return values.shape[0] == point_count
 
+    @_alias_kwargs(("plot.colormap", "plot.levels"))
     def _parse_cmap(
         self,
         *args,
         cmap=None,
         cmap_kw=None,
-        c=None,
-        color=None,
         colors=None,
         norm=None,
         norm_kw=None,
         extend=None,
         vmin=None,
         vmax=None,
+        vcenter=None,
         discrete=None,
         default_cmap=None,
         default_discrete=True,
@@ -4228,6 +4221,9 @@ class PlotAxes(base.Axes):
             The colormap extend setting.
         vmin, vmax : float, optional
             The normalization range.
+        vcenter : float, optional
+            The central value for a diverging normalizer. Selects a diverging
+            normalizer when `norm` is not specified.
         sequential, diverging, cyclic, qualitative : bool, optional
             Toggle various colormap types.
         discrete : bool, optional
@@ -4275,8 +4271,19 @@ class PlotAxes(base.Axes):
             vmax = norm.vmax
         vmin = _not_none(vmin=vmin, norm_kw_vmin=norm_kw.pop("vmin", None))
         vmax = _not_none(vmax=vmax, norm_kw_vmax=norm_kw.pop("vmax", None))
+        vcenter = _not_none(
+            vcenter=vcenter, norm_kw_vcenter=norm_kw.pop("vcenter", None)
+        )
+        if vcenter is not None:
+            if isinstance(norm, mcolors.Normalize):
+                raise ValueError(
+                    "If 'norm' is a Normalize instance, 'vcenter' must not be "
+                    "set. Pass it through the Normalize constructor instead."
+                )
+            norm_kw["vcenter"] = vcenter
+            if norm is None:
+                norm = "diverging"
         extend = _not_none(extend, "neither")
-        colors = _not_none(c=c, color=color, colors=colors)  # in case untranslated
         modes = {
             key: kwargs.pop(key, None)
             for key in ("sequential", "diverging", "cyclic", "qualitative")
@@ -4466,7 +4473,7 @@ class PlotAxes(base.Axes):
             Whether to simply return the property cycle or apply it. The cycle is
             only applied (and therefore reset) if it differs from the current one.
         """
-        cycle_kw = cycle_kw or {}
+        cycle_kw = dict(cycle_kw or {})
         # Ignore singular column plotting
         if ncycle != 1:
             cycle_kw.setdefault("N", ncycle)
@@ -4763,10 +4770,10 @@ class PlotAxes(base.Axes):
             levels = np.append(levels, levels[-1] + width * np.sign(levels[-1]))
         return levels, kwargs
 
+    @_alias_kwargs("plot.levels")
     def _parse_level_vals(
         self,
         *args,
-        N=None,
         levels=None,
         values=None,
         extend=None,
@@ -4789,8 +4796,6 @@ class PlotAxes(base.Axes):
         ----------
         *args
             The sample data. Passed to `_parse_level_lim`.
-        N
-            Shorthand for `levels`.
         levels : int or sequence of float, optional
             The levels list or (approximate) number of levels to create.
         values : int or sequence of float, optional
@@ -4854,7 +4859,7 @@ class PlotAxes(base.Axes):
         explicit_limits = vmin is not None or vmax is not None
         line_contours = min_levels == 1
         keep_explicit_line_limits = line_contours and explicit_limits
-        levels = _not_none(N=N, levels=levels, norm_kw_levs=norm_kw.pop("levels", None))
+        levels = _not_none(levels=levels, norm_kw_levs=norm_kw.pop("levels", None))
         if positive and negative:
             warnings._warn_ultraplot(
                 "Incompatible args positive=True and negative=True. Using former."
@@ -5050,8 +5055,8 @@ class PlotAxes(base.Axes):
                     unique = "neither"
             elif under is not None:  # turn off under-bounds unique bin
                 if extend == "both":
-                    unique = "min"
-                elif extend == "max":
+                    unique = "max"
+                elif extend == "min":
                     unique = "neither"
 
         # Generate DiscreteNorm for filled-contour style bins. For line contours
@@ -5346,10 +5351,8 @@ class PlotAxes(base.Axes):
         """
         objs = self._call_native("loglog", *args, **kwargs)
         if rc["formatter.log"]:
-            self.format(
-                xformatter="log",
-                yformatter="log",
-            )
+            with psharing.preserve_axis_sharing():
+                self.format(xformatter="log", yformatter="log")
         return objs
 
     @docstring._snippet_manager
@@ -5360,9 +5363,8 @@ class PlotAxes(base.Axes):
 
         objs = self._call_native("semilogy", *args, **kwargs)
         if rc["formatter.log"]:
-            self.format(
-                yformatter="log",
-            )
+            with psharing.preserve_axis_sharing():
+                self.format(yformatter="log")
         return objs
 
     @docstring._snippet_manager
@@ -5372,9 +5374,8 @@ class PlotAxes(base.Axes):
         """
         objs = self._call_native("semilogx", *args, **kwargs)
         if rc["formatter.log"]:
-            self.format(
-                xformatter="log",
-            )
+            with psharing.preserve_axis_sharing():
+                self.format(xformatter="log")
         return objs
 
     @inputs._preprocess_or_redirect("x", "y", allow_extra=True)
@@ -5614,6 +5615,7 @@ class PlotAxes(base.Axes):
         self._update_guide(obj, **guide_kw)
         return obj
 
+    @_alias_kwargs("plot.stacked")
     def _apply_lines(
         self,
         xs,
@@ -5622,7 +5624,6 @@ class PlotAxes(base.Axes):
         colors,
         *,
         vert=True,
-        stack=None,
         stacked=None,
         negpos=False,
         **kwargs,
@@ -5637,7 +5638,6 @@ class PlotAxes(base.Axes):
             kw["colors"] = colors
         kw.update(_pop_props(kw, "collection"))
         kw, extents = self._inbounds_extent(**kw)
-        stack = _not_none(stack=stack, stacked=stacked)
         xs, ys1, ys2, kw = self._parse_1d_args(xs, ys1, ys2, vert=vert, **kw)
         guide_kw = _pop_params(kw, self._update_guide)
 
@@ -5648,7 +5648,7 @@ class PlotAxes(base.Axes):
         objs, sides = [], []
         for _, n, x, y1, y2, kw in self._iter_arg_cols(xs, ys1, ys2, **kw):
             kw = self._parse_cycle(n, **kw)
-            if stack:
+            if stacked:
                 y1 = y1 + y0  # avoid in-place modification
                 y2 = y2 + y0
                 y0 = y0 + y2 - y1  # irrelevant that we added y0 to both
@@ -5833,6 +5833,7 @@ class PlotAxes(base.Axes):
         kwargs = _parse_vert(default_vert=False, **kwargs)
         return self._apply_scatter(*args, **kwargs)
 
+    @_alias_kwargs("plot.stacked")
     def _apply_fill(
         self,
         xs,
@@ -5842,7 +5843,6 @@ class PlotAxes(base.Axes):
         *,
         vert=True,
         negpos=None,
-        stack=None,
         stacked=None,
         **kwargs,
     ):
@@ -5891,7 +5891,6 @@ class PlotAxes(base.Axes):
         kw.update(_pop_props(kw, "patch"))
         kw, extents = self._inbounds_extent(**kw)
         name = "fill_between" if vert else "fill_betweenx"
-        stack = _not_none(stack=stack, stacked=stacked)
         xs, ys1, ys2, kw = self._parse_1d_args(xs, ys1, ys2, vert=vert, **kw)
         edgefix_kw = _pop_params(kw, self._fix_patch_edges)
         guide_kw = _pop_params(kw, self._update_guide)
@@ -5905,7 +5904,7 @@ class PlotAxes(base.Axes):
             kw = self._parse_cycle(n, **kw)
 
             # If stacking requested, adjust y arrays
-            if stack:
+            if stacked:
                 y1 = y1 + y0
                 y2 = y2 + y0
                 y0 = y0 + y2 - y1
@@ -6156,6 +6155,7 @@ class PlotAxes(base.Axes):
             x_step = x_step.astype("timedelta64[ns]")
         return width * x_step
 
+    @_alias_kwargs("plot.stacked")
     def _apply_bar(
         self,
         xs,
@@ -6164,7 +6164,6 @@ class PlotAxes(base.Axes):
         bs,
         *,
         absolute_width=None,
-        stack=None,
         stacked=None,
         negpos=False,
         orientation="vertical",
@@ -6179,7 +6178,6 @@ class PlotAxes(base.Axes):
         bar_labels = kw.pop("bar_labels", rc["bar.bar_labels"])
         bar_labels_kw = kw.pop("bar_labels_kw", {})
         name = "barh" if orientation == "horizontal" else "bar"
-        stack = _not_none(stack=stack, stacked=stacked)
         xs, hs, kw = self._parse_1d_args(xs, hs, orientation=orientation, **kw)
         edgefix_kw = _pop_params(kw, self._fix_patch_edges)
         if absolute_width is None:
@@ -6212,7 +6210,7 @@ class PlotAxes(base.Axes):
             )  # tolerate scalar `bottom`/`left`
             if not absolute_width:
                 w = self._convert_bar_width(x, w)
-            if stack:
+            if stacked:
                 b = b + b0
                 b0 = b0 + h
             else:  # instead "group" the bars (this is no-op if we have 1 column)
@@ -6238,8 +6236,10 @@ class PlotAxes(base.Axes):
                 self._inbounds_xylim(extents, x, y, orientation=orientation)
 
             if alphas[i] is not None:
-                for child in obj.get_children():
-                    child.set_alpha(alphas[i])
+                # With negpos, each sign has its own BarContainer.
+                for container in obj if negpos else (obj,):
+                    for child in container.get_children():
+                        child.set_alpha(alphas[i])
             objs.append((*eb, obj) if eb else obj)
 
         self._update_guide(objs, **guide_kw)
@@ -6330,12 +6330,13 @@ class PlotAxes(base.Axes):
     @inputs._preprocess_or_redirect("x", "explode")
     @docstring._concatenate_inherited
     @docstring._snippet_manager
-    def pie(self, x, explode, *, labelpad=None, labeldistance=None, **kwargs):
+    @_alias_kwargs("plot.pie")
+    def pie(self, x, explode, *, labeldistance=None, **kwargs):
         """
         %(plot.pie)s
         """
         kw = kwargs.copy()
-        pad = _not_none(labeldistance=labeldistance, labelpad=labelpad, default=1.15)
+        labeldistance = _not_none(labeldistance, 1.15)
         wedge_kw = kw.pop("wedgeprops", None) or {}
         wedge_kw.update(_pop_props(kw, "patch"))
         edgefix_kw = _pop_params(kw, self._fix_patch_edges)
@@ -6351,7 +6352,7 @@ class PlotAxes(base.Axes):
             "pie",
             x,
             explode=explode,
-            labeldistance=pad,
+            labeldistance=labeldistance,
             wedgeprops=wedge_kw,
             **kw,
         )
@@ -6413,16 +6414,28 @@ class PlotAxes(base.Axes):
             mticker.FixedFormatter([str(label) for label in label_values])
         )
 
+    @staticmethod
+    def _is_marker_vertices(marker: Any) -> bool:
+        """
+        Return whether *marker* is a 2D numeric ``(N, 2)`` vertex array.
+        """
+        try:
+            arr = np.asarray(marker)
+        except ValueError:
+            return False
+        return (
+            arr.ndim == 2 and arr.shape[1] == 2 and np.issubdtype(arr.dtype, np.number)
+        )
+
+    @_alias_kwargs(("plot.statistics", "plot.boxplot"))
     def _apply_boxplot(
         self,
         x,
         y,
         *,
-        mean=None,
         means=None,
         vert=True,
         fill=None,
-        filled=None,
         marker=None,
         markersize=None,
         **kwargs,
@@ -6433,8 +6446,6 @@ class PlotAxes(base.Axes):
         # Global and fill properties
         kw = kwargs.copy()
         kw.update(_pop_props(kw, "patch"))
-        fill = _not_none(fill=fill, filled=filled)
-        means = _not_none(mean=mean, means=means, showmeans=kw.get("showmeans"))
         linewidth = kw.pop("linewidth", rc["patch.linewidth"])
         edgecolor = kw.pop("edgecolor", "black")
         fillcolor = kw.pop("facecolor", None)
@@ -6444,7 +6455,7 @@ class PlotAxes(base.Axes):
         )
         if fill is None:
             fill = fillcolor is not None or fillalpha is not None
-            fill = fill or kw.get("cycle") is not None
+            fill = fill or kw.get("cycle") is not None or kw.get("patch_artist", False)
 
         # Parse non-color properties
         # NOTE: Output dict keys are plural but we use singular for keyword args
@@ -6460,9 +6471,19 @@ class PlotAxes(base.Axes):
         ):
             prefix = key.rstrip("es")  # singular form
             props[key] = iprops = _pop_props(kw, "line", prefix=prefix)
-            iprops.setdefault("color", edgecolor)
+            patch_box = key == "boxes" and kw.get("patch_artist", False)
+            artist_type = mpatches.PathPatch if patch_box else mlines.Line2D
+            iprops.update(
+                cbook.normalize_kwargs(kw.pop(prefix + "props", {}), artist_type)
+            )
+            if patch_box:
+                if "color" not in iprops:
+                    iprops.setdefault("edgecolor", edgecolor)
+            else:
+                iprops.setdefault("color", edgecolor)
             iprops.setdefault("linewidth", linewidth)
-            iprops.setdefault("markeredgecolor", edgecolor)
+            if not patch_box:
+                iprops.setdefault("markeredgecolor", edgecolor)
 
         # Parse color properties
         x, y, kw = self._parse_1d_args(
@@ -6553,11 +6574,27 @@ class PlotAxes(base.Axes):
                     for key, value in aprops.items()
                 }
                 obj.update(iprops)
-                # "Filled" boxplot by adding patch beneath line path
-                if key == "boxes" and (
-                    fillcolor[i] is not None
-                    or fillalpha is not None
-                    or hatch[i] is not None
+                # Filled boxes may already be patches when patch_artist=True.
+                if key == "boxes" and isinstance(obj, mpatches.Patch):
+                    obj.set_fill(fill)
+                    if fillcolor[i] is not None and not {
+                        "facecolor",
+                        "color",
+                    }.intersection(aprops):
+                        obj.set_facecolor(fillcolor[i])
+                    if fillalpha is not None and "alpha" not in aprops:
+                        obj.set_alpha(fillalpha)
+                    if hatch[i] is not None:
+                        obj.set_hatch(hatch[i])
+                    artists.setdefault("patches", []).append(obj)
+                elif (
+                    key == "boxes"
+                    and fill
+                    and (
+                        fillcolor[i] is not None
+                        or fillalpha is not None
+                        or hatch[i] is not None
+                    )
                 ):
                     patch = mpatches.PathPatch(
                         obj.get_path(),
@@ -6567,12 +6604,28 @@ class PlotAxes(base.Axes):
                         hatch=hatch[i],
                     )
                     self.add_artist(patch)
+                    artists.setdefault("patches", []).append(patch)
                 # Outlier markers
                 if key == "fliers":
                     if marker is not None:
-                        obj.set_marker(marker)
+                        imarker = (
+                            marker[i]
+                            if isinstance(marker, (list, np.ndarray))
+                            and not self._is_marker_vertices(marker)
+                            else marker
+                        )
+                        if imarker is not None:
+                            obj.set_marker(imarker)
                     if markersize is not None:
-                        obj.set_markersize(markersize)
+                        imarkersize = (
+                            markersize[i]
+                            if isinstance(markersize, (list, np.ndarray))
+                            else markersize
+                        )
+                        if isinstance(imarkersize, str):
+                            imarkersize = utils.units(imarkersize, "pt")
+                        if imarkersize is not None:
+                            obj.set_markersize(imarkersize)
 
         return artists
 
@@ -6609,17 +6662,14 @@ class PlotAxes(base.Axes):
         kwargs = _parse_vert(default_vert=False, **kwargs)
         return self._apply_boxplot(*args, **kwargs)
 
+    @_alias_kwargs(("plot.statistics", "plot.violinplot"))
     def _apply_violinplot(
         self,
         x,
         y,
         vert=True,
-        mean=None,
         means=None,
-        median=None,
         medians=None,
-        showmeans=None,
-        showmedians=None,
         showextrema=None,
         **kwargs,
     ):
@@ -6630,8 +6680,6 @@ class PlotAxes(base.Axes):
         kw = kwargs.copy()
         kw.update(_pop_props(kw, "patch"))
         kw.setdefault("capsize", 0)  # caps are redundant for violin plots
-        means = _not_none(mean=mean, means=means, showmeans=showmeans)
-        medians = _not_none(median=median, medians=medians, showmedians=showmedians)
         if showextrema:
             kw["default_barpctiles"] = True
             if not means and not medians:
@@ -6770,6 +6818,285 @@ class PlotAxes(base.Axes):
         """
         kwargs = _parse_vert(default_vert=False, **kwargs)
         return self._apply_violinplot(*args, **kwargs)
+
+    def treemap(
+        self,
+        sizes: "TreemapInput",
+        labels: Sequence[Any] | str | None = None,
+        *,
+        data: "TreemapData | None" = None,
+        color: "TreemapColors | None" = None,
+        cmap: str | mcolors.Colormap | None = None,
+        norm: mcolors.Normalize | None = None,
+        vmin: float | None = None,
+        vmax: float | None = None,
+        rect: "Bounds | None" = None,
+        pad: float | None = None,
+        group_pad: float | None = None,
+        group_labels: bool | None = None,
+        show_values: bool | None = None,
+        value_format: "ValueFormat | None" = None,
+        text_kw: Mapping[str, Any] | None = None,
+        group_kw: Mapping[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> "TreemapResult":
+        """Draw an area-proportional treemap of flat or hierarchical data.
+
+        Requires Cartesian axes with linear scales.
+
+        Parameters
+        ----------
+        sizes : sequence of float, mapping, or pandas.Series
+            Nonnegative tile sizes. Zero-sized leaves are omitted. A mapping
+            supplies labels from its keys; nested mappings define groups, whose
+            areas are proportional to the sum of their descendants. A Series
+            supplies labels from its index unless ``labels`` is given. Values
+            must be finite, with at least one positive value in each group.
+            No extra package is needed.
+        labels : sequence of str or str, optional
+            Labels for a flat sequence, in input order. A string is literal
+            text repeated for each tile, even when ``data`` is provided.
+            Pass column values explicitly, for example ``labels=df['name']``.
+        data : mapping or pandas.DataFrame, optional
+            Look up a string ``sizes`` argument in this object.
+        color, colors, c : color or sequence of colors, optional
+            Colors for nonzero leaves in input order, repeated as needed.
+            By default, top-level categories use the current cycle, and leaves
+            within a group share shades of the group's color.
+        cycle : cycle-spec, optional
+            Property cycle for top-level categories, assigned in input order.
+            Uses the axes' current patch cycle by default.
+        cycle_kw : dict, optional
+            Keyword arguments passed to `~ultraplot.constructor.Cycle`.
+        cmap : colormap, optional
+            Color leaves by size. Mutually exclusive with explicit leaf colors,
+            including ``facecolor`` and its aliases.
+        norm : matplotlib.colors.Normalize, optional
+            Normalization for ``cmap``. Cannot be combined with vmin/vmax.
+        vmin, vmax : float, optional
+            Colormap bounds when ``norm`` is omitted.
+        rect : tuple of float, default: :rc:`treemap.rect`
+            Bounding rectangle as (x, y, width, height), in data coordinates.
+            The axes uses equal scaling so tile areas are not distorted.
+        pad, group_pad : float, default: :rc:`treemap.pad`, :rc:`treemap.group_pad`
+            Gaps between leaf tiles and group frames in data coordinates.
+            Padding and group headings reduce the visible area of each tile;
+            use zero padding and ``group_labels=False`` for exact area ratios.
+        group_labels : bool, default: :rc:`treemap.group_labels`
+            Reserve a header for each group name.
+        show_values : bool, default: :rc:`treemap.show_values`
+            Add the numeric size below each leaf label.
+        value_format : str or callable, default: :rc:`treemap.value_format`
+            Format string or function used by ``show_values``.
+        text_kw, group_kw : dict, optional
+            Leaf text properties and group rectangle properties. Text is
+            clipped to its tile. Other keyword arguments style leaf rectangles.
+            Explicit properties override the ``treemap.patch.*``,
+            ``treemap.group.*``, and ``treemap.text.*`` rc defaults. Group label
+            color, size, and weight follow ``treemap.group.text.*``. Omitted options
+            are resolved from rc at call time; explicit False and zero win.
+
+        Returns
+        -------
+        TreemapResult
+            ``patches``, ``texts``, ``paths``, and ``values`` follow input leaf
+            order, omitting zeros. ``texts`` includes None for unlabeled tiles.
+            ``groups`` and ``group_texts`` contain group artists. ``mappable``
+            is a ScalarMappable for a colorbar when using ``cmap``, else None.
+
+        Examples
+        --------
+        >>> fig, ax = uplt.subplots()
+        >>> artists = ax.treemap({'A': 6, 'B': 3, 'C': 1}, show_values=True)
+        >>> artists = ax.treemap({'Group': {'A': 6, 'B': 3}, 'Other': 1})
+        >>> data = {'amount': [2, 3, 4], 'name': ['A', 'B', 'C']}
+        >>> artists = ax.treemap('amount', labels=data['name'], data=data)
+        >>> artists = ax.treemap([2, 3, 4], labels='Category')
+        """
+        from .plot_types.treemap import treemap
+
+        if data is not None:
+            sizes, _ = inputs._from_data(data, sizes, None)
+        return treemap(
+            self,
+            sizes,
+            labels,
+            color=color,
+            cmap=cmap,
+            norm=norm,
+            vmin=vmin,
+            vmax=vmax,
+            rect=rect,
+            pad=pad,
+            group_pad=group_pad,
+            group_labels=group_labels,
+            show_values=show_values,
+            value_format=value_format,
+            text_kw=text_kw,
+            group_kw=group_kw,
+            **kwargs,
+        )
+
+    def raincloud(
+        self,
+        dataset: Any = None,
+        *,
+        data: Any = None,
+        positions: ArrayLike | None = None,
+        labels: Sequence[Any] | str | None = None,
+        orientation: Literal["vertical", "horizontal"] | None = None,
+        vert: bool | None = None,
+        autoformat: bool | None = None,
+        legend: bool | str | int | None = None,
+        legend_kw: Mapping[str, Any] | None = None,
+        side: Literal["low", "high"] | None = None,
+        jitter: float | None = None,
+        offset: float | None = None,
+        cloud: bool | None = None,
+        rain: bool | None = None,
+        box: bool | None = None,
+        seed: int | np.random.Generator | None = None,
+        color: Any = None,
+        cycle: Any = None,
+        cycle_kw: Mapping[str, Any] | None = None,
+        cloud_kw: Mapping[str, Any] | None = None,
+        rain_kw: Mapping[str, Any] | None = None,
+        box_kw: Mapping[str, Any] | None = None,
+    ) -> dict[str, list[Any]]:
+        """
+        Plot half violins, individual observations, and narrow boxplots.
+
+        Parameters
+        ----------
+        dataset : array-like, sequence of array-like, DataFrame, or str
+            A vector represents one distribution. Columns of a 2D array or
+            DataFrame represent distributions. A list or tuple of vectors
+            represents separate distributions, including unequal sample sizes.
+            Masked and non-finite observations are ignored. Empty groups retain
+            their positions and labels but are skipped with a warning.
+        data : mapping, optional
+            Resolve a string ``dataset`` as a key in this mapping, following
+            other plotting methods. ``raincloud(data=array)`` is also accepted
+            as an alternative to passing the observations positionally.
+        positions : sequence of float, optional
+            Distinct group centres. Defaults to ``range(number_of_groups)``.
+        labels : str or sequence of str, optional
+            A string repeats as literal tick and legend text for each group.
+            A sequence supplies one label per distribution, in input order.
+            To use a column's values, pass it explicitly as ``labels=df["name"]``.
+            When omitted, automatic formatting infers labels from pandas or xarray.
+        orientation : {'vertical', 'horizontal'}, default: :rc:`raincloud.orientation`
+            Direction of the measured variable. For horizontal plots, group
+            centres lie on the y axis.
+        vert : bool, optional
+            Alternative to ``orientation``, as with box and violin plots.
+        autoformat : bool, optional
+            Infer labels from input metadata. Defaults to :rc:`autoformat`.
+        legend : bool or str, optional
+            Automatically add a legend using one representative per group.
+        legend_kw : dict, optional
+            Additional legend options, e.g. ``{'title': 'Condition'}``.
+        side : {'low', 'high'}, default: :rc:`raincloud.side`
+            Place the cloud below or above its group centre on the categorical
+            axis. Observations are placed on the opposite side.
+        jitter : float, default: :rc:`raincloud.jitter`
+            Half-width of uniform jitter in categorical-axis data units.
+        offset : float, default: :rc:`raincloud.offset`
+            Distance of the cloud baseline and the centre of the observations
+            from the group centre, in categorical-axis data units.
+        cloud, rain, box : bool, optional
+            Whether to draw each component. Defaults to :rc:`raincloud.cloud`,
+            :rc:`raincloud.rain`, and :rc:`raincloud.box`, respectively.
+            At least one must be enabled.
+            Boxplots show the median, interquartile range, and Tukey whiskers;
+            these are distribution summaries, not confidence intervals.
+        seed : int, numpy.random.Generator, or None, optional
+            Random seed for reproducible jitter, or a generator to use directly.
+            Defaults to :rc:`raincloud.seed`. Set that rc value to ``None`` or
+            pass a fresh generator for unseeded jitter. Does not change NumPy's
+            global random state.
+        color : color-spec, optional
+            Colour shared by all groups. Otherwise each group uses one cycle
+            colour shared across its three components.
+        cycle : cycle-spec, optional
+            Property cycle used for group colours.
+        cycle_kw : dict, optional
+            Additional arguments for constructing the cycle.
+        cloud_kw, rain_kw, box_kw : dict, optional
+            Component options passed to `violinplot`, `scatter`, and `boxplot`,
+            respectively. Override default styling and widths. Layout options
+            such as positions and orientation must be supplied to this method.
+            Artist aliases supported by these methods are accepted, e.g.
+            ``rain_kw={'ms': 25, 'lw': 1}`` or
+            ``cloud_kw={'fc': 'blue', 'ec': 'navy', 'lw': 1}``.
+            Defaults come from the ``raincloud.cloud.*``, ``raincloud.rain.*``,
+            and ``raincloud.box.*`` rc settings. Explicit component options take
+            precedence over these defaults.
+
+        Returns
+        -------
+        dict
+            ``cloud`` contains violin PolyCollections, ``rain`` contains scatter
+            PathCollections, and ``box`` contains boxplot artist dictionaries.
+            Each list follows input group order, with ``None`` for disabled
+            components or empty groups.
+            Filled box patches are included under ``box[i]['patches']``.
+            Optional violin summary artists are available as ``cloud_extras``.
+
+        Examples
+        --------
+        >>> rng = np.random.default_rng(42)
+        >>> data = [rng.normal(size=80), rng.normal(1, size=60)]
+        >>> fig, ax = uplt.subplots()
+        >>> artists = ax.raincloud(data, labels=['Control', 'Treatment'])
+
+        See also
+        --------
+        PlotAxes.violinplot
+        PlotAxes.scatter
+        PlotAxes.boxplot
+        """
+        from .plot_types.raincloud import raincloud
+
+        if dataset is None:
+            dataset = data
+        elif data is not None:
+            dataset, positions = inputs._from_data(data, dataset, positions)
+        if orientation not in (None, "vertical", "horizontal"):
+            raise ValueError("orientation must be 'vertical' or 'horizontal'")
+        orientation = (
+            "vertical"
+            if _parse_vert(
+                vert=vert,
+                orientation=orientation,
+                default_vert=rc["raincloud.orientation"] == "vertical",
+            )["vert"]
+            else "horizontal"
+        )
+
+        return raincloud(
+            self,
+            dataset,
+            positions=positions,
+            labels=labels,
+            orientation=orientation,
+            autoformat=autoformat,
+            legend=legend,
+            legend_kw=legend_kw,
+            side=side,
+            jitter=jitter,
+            offset=offset,
+            cloud=cloud,
+            rain=rain,
+            box=box,
+            seed=seed,
+            color=color,
+            cycle=cycle,
+            cycle_kw=cycle_kw,
+            cloud_kw=cloud_kw,
+            rain_kw=rain_kw,
+            box_kw=box_kw,
+        )
 
     def _apply_ridgeline(
         self,
@@ -7132,17 +7459,15 @@ class PlotAxes(base.Axes):
         kwargs = _parse_vert(default_vert=False, **kwargs)
         return self._apply_ridgeline(data, **kwargs)
 
+    @_alias_kwargs("plot.hist")
     def _apply_hist(
         self,
         xs,
         bins,
         *,
-        width=None,
         rwidth=None,
-        stack=None,
         stacked=None,
         fill=None,
-        filled=None,
         histtype=None,
         orientation="vertical",
         kde=False,
@@ -7159,15 +7484,13 @@ class PlotAxes(base.Axes):
         _, xs, kw = self._parse_1d_args(
             xs, autoreverse=False, orientation=orientation, **kwargs
         )
-        fill = _not_none(fill=fill, filled=filled)
-        stack = _not_none(stack=stack, stacked=stacked)
         if fill is not None:
             histtype = _not_none(histtype, "stepfilled" if fill else "step")
-        if stack is not None:
-            histtype = _not_none(histtype, "barstacked" if stack else "bar")
+        if stacked is not None:
+            histtype = _not_none(histtype, "barstacked" if stacked else "bar")
         kw["bins"] = bins
         kw["label"] = kw.pop("labels", None)  # multiple labels are natively supported
-        kw["rwidth"] = _not_none(width=width, rwidth=rwidth)  # latter is native
+        kw["rwidth"] = rwidth
         kw["histtype"] = histtype = _not_none(histtype, "bar")
         kw.update(_pop_props(kw, "patch"))
         edgefix_kw = _pop_params(kw, self._fix_patch_edges)
@@ -7445,7 +7768,8 @@ class PlotAxes(base.Axes):
             kw["xtickminor"] = False
         if self.yaxis.isDefault_minloc:
             kw["ytickminor"] = False
-        self.format(**kw)
+        with psharing.preserve_axis_sharing():
+            self.format(**kw)
         return obj
 
     @inputs._preprocess_or_redirect("x", "y", "u", "v", ("c", "color", "colors"))
@@ -7632,9 +7956,16 @@ class PlotAxes(base.Axes):
         # Update kwargs and handle cmap
         kw.update(_pop_props(kw, "collection"))
 
+        # NOTE: Matplotlib colors either the vertices, from the positional z, or
+        # the faces, from the 'facecolors' keyword. Since the input parser pads
+        # missing positional arguments with None, forwarding a null z would make
+        # matplotlib warn that the positional parameter has no effect.
+        values = z
+        if z is None:
+            values = kw.get("facecolors", None)
         center_levels = kw.pop("center_levels", None)
         kw = self._parse_cmap(
-            triangulation.x, triangulation.y, z, center_levels=center_levels, **kw
+            triangulation.x, triangulation.y, values, center_levels=center_levels, **kw
         )
 
         # Handle patch edges, labels, and guide parameters
@@ -7643,8 +7974,9 @@ class PlotAxes(base.Axes):
         guide_kw = _pop_params(kw, self._update_guide)
 
         # Plot with the native tripcolor method
+        zs = () if z is None else (z,)
         with self._keep_grid_bools():
-            m = self._call_native("tripcolor", triangulation, z, **kw)
+            m = self._call_native("tripcolor", triangulation, *zs, **kw)
 
         # Fix edges and add labels
         self._fix_patch_edges(m, **edgefix_kw, **kw)
@@ -7692,11 +8024,18 @@ class PlotAxes(base.Axes):
         """
         kw = kwargs.copy()
         kw.update(_pop_props(kw, "line"))  # takes valid Line2D properties
-        default_cmap = pcolors.DiscreteColormap(["w", "k"], "_no_name")
-        center_levels = kw.pop("center_levels", None)
-        kw = self._parse_cmap(
-            z, center_levels=center_levels, default_cmap=default_cmap, **kw
-        )
+        # NOTE: Matplotlib's spy draws an image when no marker is given, and a
+        # Line2D of markers otherwise. Only the image understands a colormap, so
+        # parsing one for the marker path would hand 'cmap' to a Line2D.
+        markers = kw.get("marker", None) is not None or kw.get("markersize") is not None
+        if not markers:
+            default_cmap = pcolors.DiscreteColormap(["w", "k"], "_no_name")
+            center_levels = kw.pop("center_levels", None)
+            kw = self._parse_cmap(
+                z, center_levels=center_levels, default_cmap=default_cmap, **kw
+            )
+        else:
+            kw.pop("center_levels", None)
         guide_kw = _pop_params(kw, self._update_guide)
         m = self._call_native("spy", z, **kw)
         self._update_guide(m, queue_colorbar=False, **guide_kw)

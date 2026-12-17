@@ -34,13 +34,15 @@ import numpy as np
 from .. import constructor
 from .. import proj as pproj
 from .. import ticker as pticker
-from ..config import rc
+from .._config import rc
 from ..internals import (
+    _alias_kwargs,
     _not_none,
     _pop_params,
     _pop_props,
     _pop_rc,
     _version_cartopy,
+    _version_mpl,
     docstring,
     ic,  # noqa: F401
     labels,
@@ -557,7 +559,6 @@ nsteps : int, default: :rc:`grid.nsteps`
     The number of interpolation steps used to draw gridlines.
 lonlocator, latlocator : locator-spec, optional
     Used to determine the longitude and latitude gridline locations.
-    Aliases: ``lonlines`` and ``latlines``, respectively.
     Passed to the `~ultraplot.constructor.Locator` constructor. Can be
     string, float, list of float, or `matplotlib.ticker.Locator` instance.
 
@@ -569,13 +570,10 @@ lonlocator, latlocator : locator-spec, optional
     at nice degree-minute-second intervals when the map extent is very small.
 lonlocator_kw, latlocator_kw : dict-like, optional
     Keyword arguments passed to the `matplotlib.ticker.Locator` class.
-    Aliases: ``lonlines_kw`` and ``latlines_kw``, respectively.
 lonminorlocator, latminorlocator : optional
     As with `lonlocator` and `latlocator` but for the "minor" gridlines.
-    Aliases: ``lonminorlines`` and ``latminorlines``, respectively.
 lonminorlocator_kw, latminorlocator_kw : optional
     As with `lonlocator_kw`, and `latlocator_kw` but for the "minor" gridlines.
-    Aliases: ``lonminorlines_kw`` and ``latminorlines_kw``, respectively.
 lonlabels, latlabels, labels : str, bool, or sequence, :rc:`grid.labels`
     Whether to add non-inline longitude and latitude gridline labels, and on
     which sides of the map. Use the keyword `labels` to set both at once. The
@@ -897,6 +895,8 @@ class _GeoAxis(object):
         # Wrap up to the longitude/latitude range to avoid
         # giant lists of 10,000 gridline locations.
         if len(ticks) == 0:
+            return ticks
+        if len(ticks) == 1:
             return ticks
         range_ = np.max(ticks) - np.min(ticks)
         vmin = max(vmin, ticks[0] - range_)
@@ -1561,6 +1561,10 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
     `map_projection` keyword argument.
     """
 
+    _format_sharing_exclude = frozenset(
+        {"labelpad", "labelcolor", "labelsize", "labelweight"}
+    )
+
     @docstring._snippet_manager
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """
@@ -1594,6 +1598,46 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         self._edge_lon_labels: list[mtext.Text] = []
         self._edge_lat_labels: list[mtext.Text] = []
         super().__init__(*args, **kwargs)
+
+    def _sync_shared_tick_state(
+        self,
+        which: str,
+        *,
+        copy_major_locator: bool = False,
+        copy_minor_locator: bool = False,
+        copy_major_formatter: bool = False,
+    ) -> None:
+        """
+        Copy explicit tick-state changes from this axis to shared GeoAxes siblings.
+        """
+        if which not in {"x", "y"}:
+            raise ValueError(f"Invalid axis: {which!r}")
+        if not any((copy_major_locator, copy_minor_locator, copy_major_formatter)):
+            return
+        if which == "x":
+            if not self.figure._sharex_limits:
+                return
+            this_axis = self._lonaxis
+            siblings = list(self._shared_axes["x"].get_siblings(self))
+        else:
+            if not self.figure._sharey_limits:
+                return
+            this_axis = self._lataxis
+            siblings = list(self._shared_axes["y"].get_siblings(self))
+        for sibling in siblings:
+            if sibling is self or not isinstance(sibling, GeoAxes):
+                continue
+            sibling_axis = sibling._lataxis if which == "y" else sibling._lonaxis
+            if copy_major_locator:
+                sibling_axis.set_major_locator(this_axis.get_major_locator())
+            if copy_minor_locator:
+                sibling_axis.set_minor_locator(this_axis.get_minor_locator())
+            if copy_major_formatter:
+                sibling_axis.set_major_formatter(this_axis.get_major_formatter())
+            if copy_major_locator or copy_major_formatter:
+                sibling._update_major_gridlines()
+            if copy_minor_locator:
+                sibling._update_minor_gridlines()
 
     @docstring._snippet_manager
     def hawkeye(
@@ -1838,24 +1882,25 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         labels: bool,
         limits: bool,
     ) -> None:
-        level = getattr(self.figure, f"_share{which}")
-        if getattr(self, f"_panel_share{which}_group") and self._is_panel_group_member(
-            other
-        ):
-            level = 3
-        if level not in range(5):  # must be internal error
-            raise ValueError(f"Invalid sharing level sharex={level!r}.")
+        panel_group = getattr(
+            self, f"_panel_share{which}_group"
+        ) and self._is_panel_group_member(other)
         if other in (None, self) or not isinstance(other, GeoAxes):
             return
         # Share future axis label changes. Implemented in _apply_axis_sharing().
         # Matplotlib only uses these attributes in __init__() and cla() to share
         # tickers -- all other builtin sharing features derives from shared x axes
-        if level > 0 and labels:
+        share_labels = panel_group or getattr(self.figure, f"_share{which}_labels")
+        share_limits = panel_group or getattr(self.figure, f"_share{which}_limits")
+        share_ticklabels = panel_group or getattr(
+            self.figure, f"_share{which}_ticklabels"
+        )
+        if (share_labels and labels) or (share_limits and limits) or share_ticklabels:
             setattr(self, f"_share{which}", other)
         # Share future axis tickers, limits, and scales
         # NOTE: Only difference between levels 2 and 3 is level 3 hides ticklabels
         # labels. But this is done after the fact -- tickers are still shared.
-        if level > 1 and limits:
+        if share_limits and limits:
             self._share_limits_with(other, which=which)
 
     @override
@@ -2036,7 +2081,7 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         """
 
         # Share axis labels
-        if self._sharex and self.figure._sharex >= 1:
+        if self._sharex and self.figure._sharex_labels:
             if self.figure._is_share_label_group_member(self, "x"):
                 pass
             elif self.figure._is_share_label_group_member(self._sharex, "x"):
@@ -2044,7 +2089,7 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
             else:
                 labels._transfer_label(self.xaxis.label, self._sharex.xaxis.label)
                 self.xaxis.label.set_visible(False)
-        if self._sharey and self.figure._sharey >= 1:
+        if self._sharey and self.figure._sharey_labels:
             if self.figure._is_share_label_group_member(self, "y"):
                 pass
             elif self.figure._is_share_label_group_member(self._sharey, "y"):
@@ -2054,12 +2099,12 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
                 self.yaxis.label.set_visible(False)
 
         # Share interval x
-        if self._sharex and self.figure._sharex >= 2:
+        if self._sharex and self.figure._sharex_limits:
             self._lonaxis.set_view_interval(*self._sharex._lonaxis.get_view_interval())
             self._lonaxis.set_minor_locator(self._sharex._lonaxis.get_minor_locator())
 
         # Share interval y
-        if self._sharey and self.figure._sharey >= 2:
+        if self._sharey and self.figure._sharey_limits:
             self._lataxis.set_view_interval(*self._sharey._lataxis.get_view_interval())
             self._lataxis.set_minor_locator(self._sharey._lataxis.get_minor_locator())
 
@@ -2684,33 +2729,19 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         self,
         *,
         lonlocator: Any,
-        lonlines: Any,
         latlocator: Any,
-        latlines: Any,
         lonlocator_kw: MutableMapping | None,
-        lonlines_kw: MutableMapping | None,
         latlocator_kw: MutableMapping | None,
-        latlines_kw: MutableMapping | None,
     ) -> None:
         """
         Update major longitude/latitude locators.
         """
-        lonlocator = _not_none(lonlocator=lonlocator, lonlines=lonlines)
-        latlocator = _not_none(latlocator=latlocator, latlines=latlines)
         if lonlocator is not None:
-            lonlocator_kw = _not_none(
-                lonlocator_kw=lonlocator_kw,
-                lonlines_kw=lonlines_kw,
-                default={},
-            )
+            lonlocator_kw = lonlocator_kw or {}
             locator = constructor.Locator(lonlocator, **lonlocator_kw)
             self._lonaxis.set_major_locator(locator)
         if latlocator is not None:
-            latlocator_kw = _not_none(
-                latlocator_kw=latlocator_kw,
-                latlines_kw=latlines_kw,
-                default={},
-            )
+            latlocator_kw = latlocator_kw or {}
             locator = constructor.Locator(latlocator, **latlocator_kw)
             self._lataxis.set_major_locator(locator)
 
@@ -2718,37 +2749,19 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         self,
         *,
         lonminorlocator: Any,
-        lonminorlines: Any,
         latminorlocator: Any,
-        latminorlines: Any,
         lonminorlocator_kw: MutableMapping | None,
-        lonminorlines_kw: MutableMapping | None,
         latminorlocator_kw: MutableMapping | None,
-        latminorlines_kw: MutableMapping | None,
     ) -> None:
         """
         Update minor longitude/latitude locators.
         """
-        lonminorlocator = _not_none(
-            lonminorlocator=lonminorlocator, lonminorlines=lonminorlines
-        )
-        latminorlocator = _not_none(
-            latminorlocator=latminorlocator, latminorlines=latminorlines
-        )
         if lonminorlocator is not None:
-            lonminorlocator_kw = _not_none(
-                lonminorlocator_kw=lonminorlocator_kw,
-                lonminorlines_kw=lonminorlines_kw,
-                default={},
-            )
+            lonminorlocator_kw = lonminorlocator_kw or {}
             locator = constructor.Locator(lonminorlocator, **lonminorlocator_kw)
             self._lonaxis.set_minor_locator(locator)
         if latminorlocator is not None:
-            latminorlocator_kw = _not_none(
-                latminorlocator_kw=latminorlocator_kw,
-                latminorlines_kw=latminorlines_kw,
-                default={},
-            )
+            latminorlocator_kw = latminorlocator_kw or {}
             locator = constructor.Locator(latminorlocator, **latminorlocator_kw)
             self._lataxis.set_minor_locator(locator)
 
@@ -2897,17 +2910,17 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
             if _is_rectilinear_projection(self):
                 self._add_geoticks("x", lonticklen, ticklen)
                 self._add_geoticks("y", latticklen, ticklen)
-                # If latlim is set to None it resets
-                # the view; this affects the visible range
-                # we need to force this to prevent
-                # side effects
-                if latlim == (None, None):
-                    latlim = self._lataxis.get_view_interval()
-                if lonlim == (None, None):
-                    lonlim = self._lonaxis.get_view_interval()
-                self._update_extent(
-                    lonlim=lonlim, latlim=latlim, boundinglat=boundinglat
-                )
+                # Basemap still installs ticks through Axis.set_ticks(), which can
+                # expand native limits. Cartopy uses FixedLocator and therefore
+                # does not need (and must not receive) this extent reset.
+                if self._name == "basemap":
+                    if latlim == (None, None):
+                        latlim = self._lataxis.get_view_interval()
+                    if lonlim == (None, None):
+                        lonlim = self._lonaxis.get_view_interval()
+                    self._update_extent(
+                        lonlim=lonlim, latlim=latlim, boundinglat=boundinglat
+                    )
             else:
                 warnings._warn_ultraplot(
                     f"Projection is not rectilinear. Ignoring {lonticklen=} and {latticklen=} settings."
@@ -2918,7 +2931,9 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
     # 2) enter rc context and resolve label/locator/formatter inputs
     # 3) apply extent, features, and gridlines
     # 4) apply tick lengths and defer to parent format
+    @shared._format_wrapper(exclude=_format_sharing_exclude)
     @docstring._snippet_manager
+    @_alias_kwargs("geo.format")
     def format(
         self,
         *,
@@ -2939,21 +2954,13 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
         latmax: float | None = None,
         nsteps: int | None = None,
         lonlocator: Any = None,
-        lonlines: Any = None,
         latlocator: Any = None,
-        latlines: Any = None,
         lonminorlocator: Any = None,
-        lonminorlines: Any = None,
         latminorlocator: Any = None,
-        latminorlines: Any = None,
         lonlocator_kw: MutableMapping | None = None,
-        lonlines_kw: MutableMapping | None = None,
         latlocator_kw: MutableMapping | None = None,
-        latlines_kw: MutableMapping | None = None,
         lonminorlocator_kw: MutableMapping | None = None,
-        lonminorlines_kw: MutableMapping | None = None,
         latminorlocator_kw: MutableMapping | None = None,
-        latminorlines_kw: MutableMapping | None = None,
         lonformatter: Any = None,
         latformatter: Any = None,
         lonformatter_kw: MutableMapping | None = None,
@@ -3033,23 +3040,15 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
             self._format_update_latmax(latmax)
             self._format_update_major_locators(
                 lonlocator=lonlocator,
-                lonlines=lonlines,
                 latlocator=latlocator,
-                latlines=latlines,
                 lonlocator_kw=lonlocator_kw,
-                lonlines_kw=lonlines_kw,
                 latlocator_kw=latlocator_kw,
-                latlines_kw=latlines_kw,
             )
             self._format_update_minor_locators(
                 lonminorlocator=lonminorlocator,
-                lonminorlines=lonminorlines,
                 latminorlocator=latminorlocator,
-                latminorlines=latminorlines,
                 lonminorlocator_kw=lonminorlocator_kw,
-                lonminorlines_kw=lonminorlines_kw,
                 latminorlocator_kw=latminorlocator_kw,
-                latminorlines_kw=latminorlines_kw,
             )
             (
                 loninline,
@@ -3096,6 +3095,18 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
                 latlabelrotation=latlabelrotation,
                 labelpad=labelpad,
                 nsteps=nsteps,
+            )
+            self._sync_shared_tick_state(
+                "x",
+                copy_major_locator=lonlocator is not None,
+                copy_minor_locator=lonminorlocator is not None,
+                copy_major_formatter=lonformatter is not None,
+            )
+            self._sync_shared_tick_state(
+                "y",
+                copy_major_locator=latlocator is not None,
+                copy_minor_locator=latminorlocator is not None,
+                copy_major_formatter=latformatter is not None,
             )
         self._format_apply_ticklen(
             lonlim=lonlim,
@@ -3306,8 +3317,28 @@ class GeoAxes(shared._SharedAxes, plot.PlotAxes):
             # Turn off the ticks otherwise they are double for basemap.
             ax.set_major_formatter(mticker.NullFormatter())
 
-        # Always show the ticks
-        ax.set_ticks(tick_positions)
+        # Always show the ticks. Cartopy gridliner positions are geographic
+        # longitude/latitude coordinates, while the native matplotlib axes use
+        # projection coordinates. Transform them explicitly and install a fixed
+        # locator rather than calling Axis.set_ticks(), which would expand the view
+        # limits to include every tick. Out-of-view fixed ticks are harmless because
+        # Matplotlib filters them at draw time.
+        if self._name == "cartopy":
+            zeros = np.zeros_like(tick_positions)
+            vertices = (
+                np.column_stack((tick_positions, zeros))
+                if x_or_y == "x"
+                else np.column_stack((zeros, tick_positions))
+            )
+            projected = _project_vertices(
+                self,
+                vertices,
+                transform=ccrs.PlateCarree(globe=self.projection.globe),
+            )[:, "xy".index(x_or_y)]
+            projected = projected[np.isfinite(projected)]
+            ax.set_major_locator(mticker.FixedLocator(projected))
+        else:
+            ax.set_ticks(tick_positions)
         ax.set_visible(True)
 
         # Note: set grid_alpha to 0 as it is controlled through the gridlines_major
@@ -4026,6 +4057,39 @@ class _CartopyAxes(GeoAxes, _GeoAxes):
         super().draw(renderer, *args, **kwargs)
         self._adjust_panel_positions(tol=self._PANEL_TOL)
 
+    def _update_native_title_position(self, renderer: Any) -> None:
+        """Place titles above visible grid labels, ignoring empty bboxes."""
+        if _version_mpl < "3.11":
+            return super()._update_native_title_position(renderer)
+        maxes.Axes._update_title_position(self, renderer)
+        if self._autotitlepos is not None and not self._autotitlepos:
+            return
+        top = -np.inf
+        gridliners = (
+            [a for a in self.artists if isinstance(a, cgridliner.Gridliner)]
+            if _version_cartopy >= "0.23"
+            else self._gridliners
+        )
+        for gl in gridliners:
+            if not (gl.top_labels or gl.geo_labels):
+                continue
+            gl._draw_gridliner(renderer=renderer)
+            for label in gl.top_label_artists + gl.geo_label_artists:
+                # Matplotlib 3.11 returns Bbox.null() for invisible text.
+                # Its ymax is infinite, so it must not move the titles.
+                if not label.get_visible():
+                    continue
+                bbox = label.get_tightbbox(renderer)
+                if bbox is not None and np.isfinite(bbox.extents).all():
+                    top = max(top, bbox.ymax)
+        if not np.isfinite(top):
+            return
+        y = self.transAxes.inverted().transform((0, top))[1]
+        if y > 1:
+            for title in (self.title, self._left_title, self._right_title):
+                x, current_y = title.get_position()
+                title.set_position((x, max(current_y, y)))
+
     def get_tightbbox(self, renderer: Any, *args: Any, **kwargs: Any) -> Any:
         # Perform extra post-processing steps
         # For now this just draws the gridliners
@@ -4541,14 +4605,14 @@ def _choropleth_iter_rings(geometry: Any) -> Iterator[Any]:
     )
 
 
-def _choropleth_project_vertices(
+def _project_vertices(
     ax: GeoAxes,
     vertices: Any,
     *,
     transform: Any = None,
 ) -> np.ndarray:
     """
-    Project polygon-ring vertices into the target map coordinate system.
+    Project coordinate vertices into the target map coordinate system.
     """
     vertices = np.asarray(vertices, dtype=float)
     xy = vertices[:, :2]
@@ -4556,7 +4620,9 @@ def _choropleth_project_vertices(
         src = transform
         if src is None:
             if ccrs is None:
-                raise RuntimeError("choropleth() requires cartopy for cartopy GeoAxes.")
+                raise RuntimeError(
+                    "Cartopy is required to project Cartopy coordinates."
+                )
             src = ccrs.PlateCarree()
         out = ax.projection.transform_points(src, xy[:, 0], xy[:, 1])
         return np.asarray(out[:, :2], dtype=float)
@@ -4597,7 +4663,7 @@ def _choropleth_geometry_path(
 
     paths = []
     for ring in _choropleth_iter_rings(geometry):
-        projected = _choropleth_project_vertices(ax, ring, transform=transform)
+        projected = _project_vertices(ax, ring, transform=transform)
         path = _choropleth_close_path(projected)
         if path is not None:
             paths.append(path)

@@ -208,3 +208,251 @@ def test_astro_axes_panels_preserve_explicit_top_right_labels():
     assert not axs[1].coords[1].get_axislabel_position()
     assert pax_right._is_ticklabel_on("labelright")
     assert not pax_right._is_ticklabel_on("labelleft")
+
+
+def _make_3d_wcs():
+    wcs = WCS(naxis=3)
+    wcs.wcs.crpix = [10.0, 10.0, 1.0]
+    wcs.wcs.cdelt = [-0.01, 0.01, 1e6]
+    wcs.wcs.crval = [180.0, 0.0, 1.4e9]
+    wcs.wcs.ctype = ["RA---TAN", "DEC--TAN", "FREQ"]
+    wcs.wcs.cunit = ["deg", "deg", "Hz"]
+    return wcs
+
+
+def test_grid_and_figure_format_and_add_subplot_kwargs():
+    wcs = _make_test_wcs()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fig, axs = uplt.subplots(ncols=2, proj=[wcs, wcs])
+        axs.format(xlabel="RA", ylabel="Dec", xlim=(0, 20), ylim=(0, 20), grid=True)
+        fig.format(suptitle="Astro Title")
+        fig2 = uplt.figure()
+        ax2 = fig2.add_subplot(111, projection=wcs, xlabel="RA direct")
+
+    uplt_warnings = [
+        str(w.message)
+        for w in caught
+        if issubclass(w.category, uplt.internals.UltraPlotWarning)
+    ]
+    assert not uplt_warnings, f"Unexpected UltraPlotWarnings: {uplt_warnings}"
+    assert axs[0].get_xlabel() == "RA"
+    assert axs[0].get_ylabel() == "Dec"
+    assert axs[0].get_xlim() == (0.0, 20.0)
+    assert axs[0].coords[0]._grid_lines_kwargs["visible"] is True
+    assert axs[0].coords[1]._grid_lines_kwargs["visible"] is True
+    assert ax2.get_xlabel() == "RA direct"
+    uplt.close(fig)
+    uplt.close(fig2)
+
+
+def test_proj_kw_forwarding_slices_frame_and_aliases():
+    from astropy.visualization.wcsaxes.frame import EllipticalFrame
+
+    wcs2 = _make_test_wcs()
+    wcs3 = _make_3d_wcs()
+
+    fig1, ax1 = uplt.subplots(proj=wcs3, proj_kw={"slices": ("x", "y", 0)})
+    assert isinstance(ax1[0], paxes.AstroAxes)
+    assert ax1[0]._get_coord_helper("x") is ax1[0].coords[0]
+    assert ax1[0]._get_coord_helper("y") is ax1[0].coords[1]
+    uplt.close(fig1)
+
+    fig2, ax2 = uplt.subplots(proj=wcs3, proj_kw={"slices": ("y", "x", 0)})
+    assert isinstance(ax2[0], paxes.AstroAxes)
+    assert ax2[0]._get_coord_helper("x") is ax2[0].coords[1]
+    assert ax2[0]._get_coord_helper("y") is ax2[0].coords[0]
+    ax2[0].format(xgrid=True, ygrid=False)
+    assert ax2[0].coords[1]._grid_lines_kwargs["visible"] is True
+    assert ax2[0].coords[0]._grid_lines_kwargs["visible"] is False
+    uplt.close(fig2)
+
+    fig3, ax3 = uplt.subplots(proj=wcs2, proj_kw={"frame_class": EllipticalFrame})
+    assert isinstance(ax3[0], paxes.AstroAxes)
+    assert isinstance(ax3[0].coords.frame, EllipticalFrame)
+    uplt.close(fig3)
+
+    fig4, ax4 = uplt.subplots(proj="astro", proj_kw={"wcs": wcs2})
+    assert isinstance(ax4[0], paxes.AstroAxes)
+    assert ax4[0].wcs is wcs2
+    uplt.close(fig4)
+
+    fig5, ax5 = uplt.subplots(proj="ultraplot_wcs", proj_kw={"wcs": wcs2})
+    assert isinstance(ax5[0], paxes.AstroAxes)
+    assert ax5[0].wcs is wcs2
+    uplt.close(fig5)
+
+
+def test_ape14_sliced_and_high_level_wcs_wrappers():
+    from astropy.wcs.wcsapi import HighLevelWCSWrapper, SlicedLowLevelWCS
+
+    wcs3 = _make_3d_wcs()
+    sliced = SlicedLowLevelWCS(wcs3, slices=(0, slice(None), slice(None)))
+    wrapped = HighLevelWCSWrapper(sliced)
+
+    for wcs_obj in (sliced, wrapped):
+        fig, axs = uplt.subplots(proj=wcs_obj)
+        assert isinstance(axs[0], paxes.AstroAxes)
+        axs[0].imshow(np.zeros((10, 10)))
+        fig.canvas.draw()
+        uplt.close(fig)
+
+
+def test_grid_label_kw_frame_and_locator_formatting():
+    from astropy import units as u
+
+    wcs = _make_test_wcs()
+    fig, axs = uplt.subplots(proj=wcs)
+    ax = axs[0]
+
+    # Setting xgridcolor without xgrid must NOT turn gridlines on.
+    ax.format(xgrid=False)
+    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
+    ax.format(xgridcolor="red")
+    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
+    assert ax.coords[0]._grid_lines_kwargs["edgecolor"] == "red"
+
+    # Unified grid and gridcolor apply to both axes.
+    ax.format(grid=True, gridcolor="blue")
+    assert ax.coords[0]._grid_lines_kwargs["visible"] is True
+    assert ax.coords[1]._grid_lines_kwargs["visible"] is True
+    assert ax.coords[0]._grid_lines_kwargs["edgecolor"] == "blue"
+    assert ax.coords[1]._grid_lines_kwargs["edgecolor"] == "blue"
+
+    ax.format(grid=False)
+    assert ax.coords[0]._grid_lines_kwargs["visible"] is False
+    assert ax.coords[1]._grid_lines_kwargs["visible"] is False
+
+    # xlabel_kw without xlabel still applies styling.
+    ax.set_xlabel("Initial RA")
+    ax.format(xlabel_kw={"color": "green"})
+    assert ax.get_xlabel() == "Initial RA"
+
+    # edgecolor / linewidth propagate to coords.frame.
+    ax.format(edgecolor="purple", linewidth=2.5)
+    assert ax.coords.frame.get_color() == "purple"
+    assert ax.coords.frame.get_linewidth() == pytest.approx(2.5)
+
+    # Plain numeric iterable locator and Astropy Quantity locator both work.
+    ax.format(xlocator=[359.5, 0.0, 0.5], ylocator=[-89.5, -89.0] * u.deg)
+    fig.canvas.draw()
+    uplt.close(fig)
+
+
+def test_plot_axes_integration_and_astronomy_workflows(tmp_path):
+    from astropy import units as u
+    from astropy.coordinates import SkyCoord
+    from astropy.visualization.wcsaxes import SphericalCircle
+
+    wcs = _make_test_wcs()
+    data = np.arange(400, dtype=float).reshape(20, 20)
+    fig, axs = uplt.subplots(proj=wcs)
+    ax = axs[0]
+
+    # imshow uses UltraPlot default cmap ('Fire'), preserves origin='lower',
+    # and supports inline colorbar='r'.
+    im = ax.imshow(data, colorbar="r")
+    assert im.origin == "lower"
+    assert uplt.rc["image.cmap"].lower() in im.get_cmap().name.lower()
+
+    # Explicit ax.colorbar and fig.colorbar work.
+    cbar_ax = ax.colorbar(im, loc="b")
+    assert cbar_ax is not None
+    cbar_fig = fig.colorbar(im, loc="t")
+    assert cbar_fig is not None
+
+    # Contour / contourf with world transform work.
+    yy, xx = np.mgrid[0:20, 0:20]
+    world_ra, world_dec = wcs.all_pix2world(xx, yy, 0)
+    cs = ax.contour(world_ra, world_dec, data, transform=ax.get_transform("icrs"))
+    csf = ax.contourf(
+        world_ra, world_dec, data, alpha=0.3, transform=ax.get_transform("icrs")
+    )
+    assert cs is not None and csf is not None
+
+    # SphericalCircle, plot_coord, scatter_coord, get_coords_overlay work.
+    coord = SkyCoord(ra=[0.0, 0.1] * u.deg, dec=[-89.8, -89.7] * u.deg, frame="icrs")
+    ax.plot_coord(coord, color="cyan")
+    ax.scatter_coord(coord, color="yellow")
+    circle = SphericalCircle(
+        (0.0 * u.deg, -89.8 * u.deg),
+        0.1 * u.deg,
+        edgecolor="white",
+        facecolor="none",
+        transform=ax.get_transform("icrs"),
+    )
+    ax.add_patch(circle)
+    overlay = ax.get_coords_overlay("galactic")
+    assert overlay is not None
+
+    # Unshared panels and insets work without raising or turning on dummy ticks.
+    pax_top = ax.panel("top", share=False)
+    pax_right = ax.panel("right", share=False)
+    iax = ax.inset([0.6, 0.6, 0.35, 0.35])
+    iax.plot([0, 1], [0, 1])
+    assert pax_top is not None and pax_right is not None
+    fig.canvas.draw()
+    uplt.close(fig)
+
+    # All-sky AIT projection saves cleanly with bbox_inches="tight".
+    ait = WCS(naxis=2)
+    ait.wcs.crpix = [180.0, 90.0]
+    ait.wcs.cdelt = [-1.0, 1.0]
+    ait.wcs.crval = [0.0, 0.0]
+    ait.wcs.ctype = ["RA---AIT", "DEC--AIT"]
+    fig_ait, axs_ait = uplt.subplots(proj=ait)
+    axs_ait[0].imshow(np.zeros((180, 360)))
+    out = tmp_path / "allsky_ait.png"
+    fig_ait.savefig(out, bbox_inches="tight")
+    assert out.exists() and out.stat().st_size > 0
+    uplt.close(fig_ait)
+
+
+def test_different_sky_fields_and_scales_do_not_share():
+    wcs_a = _make_test_wcs()
+    wcs_a.wcs.crval = [150.0, 20.0]
+
+    wcs_b = _make_test_wcs()
+    wcs_b.wcs.crval = [210.0, -30.0]
+
+    wcs_scale = _make_test_wcs()
+    wcs_scale.wcs.crval = [150.0, 20.0]
+    wcs_scale.wcs.cdelt = [-0.2, 0.2]
+
+    for other_wcs in (wcs_b, wcs_scale):
+        fig, axs = uplt.subplots(ncols=2, proj=[wcs_a, other_wcs])
+        axs[0].imshow(np.zeros((20, 20)))
+        axs[1].imshow(np.zeros((40, 40)))
+        fig.canvas.draw()
+
+        assert not axs[0].get_shared_y_axes().joined(axs[0], axs[1])
+        assert axs[0].coords[1].get_ticklabel_visible()
+        assert axs[1].coords[1].get_ticklabel_visible()
+        assert axs[0].get_ylim() != axs[1].get_ylim()
+        uplt.close(fig)
+
+
+def test_set_axis_sharing_restores_astro_ticklabels():
+    wcs = _make_test_wcs()
+    fig, axs = uplt.subplots(ncols=2, proj=[wcs, wcs])
+    axs.imshow(np.zeros((16, 16)))
+    fig.canvas.draw()
+
+    assert not axs[1].coords[1].get_ticklabel_visible()
+    fig.set_axis_sharing("y", ticklabels=False)
+    fig.canvas.draw()
+
+    assert axs[1].coords[1].get_ticklabel_visible()
+    assert not axs[1].yaxis.get_tick_params().get(axs[1]._label_key("labelleft"), False)
+    uplt.close(fig)
+
+
+def test_grid_command_result_length_mismatch_raises():
+    wcs = _make_test_wcs()
+    fig1, axs2 = uplt.subplots(ncols=2, proj=[wcs, wcs], share=0)
+    fig2, axs3 = uplt.subplots(ncols=3, proj=[wcs, wcs, wcs], share=0)
+    transforms_2 = axs2.get_transform("icrs")
+    with pytest.raises(ValueError, match="Expected a result tuple of length 3, got 2"):
+        axs3.plot([0, 1], [0, 1], transform=transforms_2)
+    uplt.close(fig1)
+    uplt.close(fig2)

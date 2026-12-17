@@ -273,13 +273,13 @@ axs.format(
 #      projections global extent by calling :meth:`~cartopy.mpl.geoaxes.GeoAxes.set_global`.
 #      This is a deviation from cartopy, which determines map boundaries automatically
 #      based on the coordinates of the plotted content. To revert to cartopy's
-#      default behavior, set :rcraw:`geo.extent` to ``'auto`` or pass ``extent='auto'``
+#      default behavior, set :rcraw:`geo.extent` to ``'auto'`` or pass ``extent='auto'``
 #      to :func:`~ultraplot.axes.GeoAxes.format`.
 #    * By default, UltraPlot gives circular boundaries to polar cartopy and basemap
 #      projections like :class:`~cartopy.crs.NorthPolarStereo` (see `this example
 #      <https://cartopy.readthedocs.io/stable/gallery/lines_and_polygons/always_circular_stereo.html>`__
 #      from the cartopy website). To disable this feature, set :rcraw:`geo.round` to
-#      ``False`` or pass ``round=False` to :func:`~ultraplot.axes.GeoAxes.format`. Please note
+#      ``False`` or pass ``round=False`` to :func:`~ultraplot.axes.GeoAxes.format`. Please note
 #      that older versions of cartopy cannot add gridlines to maps bounded by circles.
 #    * To make things more consistent, the :class:`~ultraplot.constructor.Proj` constructor
 #      function lets you supply native `PROJ <https://proj.org>`__ keyword names
@@ -332,7 +332,7 @@ uplt.rc.reset()
 # (i.e., Plate Carrée) coordinates the *default* coordinate system for all plotting
 # commands by internally passing ``transform=ccrs.PlateCarree()`` to cartopy commands
 # and ``latlon=True`` to basemap commands. And again, when `basemap`_ is the backend,
-# plotting is done "cartopy-style" by calling methods from the `ultraplot.axes.GeoAxes`
+# plotting is done "cartopy-style" by calling methods from the :class:`~ultraplot.axes.GeoAxes`
 # instance rather than the :class:`~mpl_toolkits.basemap.Basemap` instance.
 #
 # To ensure that a 2D :class:`~ultraplot.axes.PlotAxes` command like
@@ -516,6 +516,36 @@ fig.format(
 
 
 # %% [raw] raw_mimetype="text/restructuredtext"
+# .. note:: Cartopy gridline label placement
+#
+#    With the Cartopy backend, UltraPlot uses Cartopy's gridliner to position
+#    geographic labels. Cartopy can hide labels that would overlap; UltraPlot
+#    enables this by default through :rcraw:`grid.checkoverlap`. Therefore, a
+#    missing longitude label does not necessarily mean its meridian is misplaced.
+#
+#    To keep *all* labels, set ``uplt.rc["grid.checkoverlap"] = False`` before
+#    drawing the figure. This setting is checked at draw time and applies to
+#    all Cartopy axes drawn while it is active. Alternatively, use
+#    `lonlocator`, `latlocator`, `lonformatter`, or `latformatter` with
+#    :meth:`~ultraplot.axes.GeoAxes.format` to override the label density or
+#    formatting on individual axes. The two maps below have the same extent:
+#    the left has densely spaced meridians (some labels may be omitted), and
+#    the right uses an explicit, sparser locator.
+#
+# %%
+import ultraplot as uplt
+
+fig, axs = uplt.subplots(
+    ncols=2, proj="cyl", proj_kw={"lon0": 180}, refwidth=2.7, share=0
+)
+axs.format(
+    lonlim=(70, 220), latlim=(-30, 60), coast=True, lonlabels=True, lonlocator=20
+)
+axs[0].format(title="Cartopy: automatic overlap check")
+axs[1].format(title="UltraPlot: sparser labels", lonlocator=40)
+
+
+# %% [raw] raw_mimetype="text/restructuredtext"
 # .. _ug_geo_layout:
 #
 # Geographic axes in mixed subplot layouts
@@ -645,7 +675,7 @@ import ultraplot as uplt
 # Set TeX Gyre Heros as the primary font but fall back to DejaVu Sans
 uplt.rc["font.family"] = ["TeX Gyre Heros", "DejaVu Sans"]
 uplt.rc.reso = "hi"
-fig = uplt.figure(refwidth=2.5)
+fig = uplt.figure(refwidth=2.5, share=0)
 ax = fig.subplot(121, proj="cyl")
 ax.format(lonlim=(-7.5, 2), latlim=(49.5, 59))
 ax = fig.subplot(122, proj="cyl")

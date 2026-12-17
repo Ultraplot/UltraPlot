@@ -43,6 +43,7 @@ from .. import legend as plegend
 from .. import ticker as pticker
 from ..colorbar import (
     UltraColorbar,
+    _anchor_inset_colorbar_bounds,
     _apply_inset_colorbar_layout,
     _determine_label_rotation,
     _get_axis_for,
@@ -52,8 +53,11 @@ from ..colorbar import (
     _register_inset_colorbar_reflow,
     _solve_inset_colorbar_bounds,
 )
-from ..config import rc
+from .._config import rc
 from ..internals import (
+    _alias_kwargs,
+    _canonicalize_kwargs,
+    _format_alias_scopes,
     _kwargs_to_args,
     _not_none,
     _pop_kwargs,
@@ -85,25 +89,24 @@ ABC_STRING = "abcdefghijklmnopqrstuvwxyz"
 
 # Projection docstring
 _proj_docstring = """
-proj, projection :
-str, `cartopy.crs.Projection`, or `~mpl_toolkits.basemap.Basemap`, optional
+projection : str, `cartopy.crs.Projection`, or `~mpl_toolkits.basemap.Basemap`, optional
     The map projection specification(s). If ``'cart'`` or ``'cartesian'``
-    (the default), a `~ultraplot.axes.CartesianAxes` is created. If ``'polar'``,
+    (the default), a :class:`~ultraplot.axes.CartesianAxes` is created. If ``'polar'``,
     a :class:`~ultraplot.axes.PolarAxes` is created. Otherwise, the argument is
-    interpreted by `~ultraplot.constructor.Proj`, and the result is used
-    to make a `~ultraplot.axes.GeoAxes` (in this case the argument can be
-    a `cartopy.crs.Projection` instance, a `~mpl_toolkits.basemap.Basemap`
+    interpreted by :class:`~ultraplot.constructor.Proj`, and the result is used
+    to make a :class:`~ultraplot.axes.GeoAxes` (in this case the argument can be
+    a :class:`cartopy.crs.Projection` instance, a :class:`~mpl_toolkits.basemap.Basemap`
     instance, or a projection name listed in :ref:`this table <proj_table>`).
 """
 _proj_kw_docstring = """
-proj_kw, projection_kw : dict-like, optional
+projection_kw : dict-like, optional
     Keyword arguments passed to `~mpl_toolkits.basemap.Basemap` or
     cartopy `~cartopy.crs.Projection` classes on instantiation.
 """
 _backend_docstring = """
 backend : {'cartopy', 'basemap'}, default: :rc:`geo.backend`
-    Whether to use `~mpl_toolkits.basemap.Basemap` or
-    `~cartopy.crs.Projection` for map projections.
+    Whether to use :class:`~mpl_toolkits.basemap.Basemap` or
+    :class:`~cartopy.crs.Projection` for map projections.
 
     .. deprecated:: 3.0.0
         The ``'basemap'`` backend is deprecated and may be removed in a
@@ -364,9 +367,7 @@ titleabove : bool, default: :rc:`title.above`
 abctitlepad : float, default: :rc:`abc.titlepad`
     The horizontal padding between a-b-c labels and titles in the same location.
     %(units.pt)s
-ltitle, ctitle, rtitle, ultitle, uctitle, urtitle, lltitle, lctitle, lrtitle : str or sequence, optional
-    Shorthands for the below keywords.
-    lefttitle, centertitle, righttitle, upperlefttitle, uppercentertitle, upperrighttitle : str or sequence, optional
+lefttitle, centertitle, righttitle, upperlefttitle, uppercentertitle, upperrighttitle : str or sequence, optional
 lowerlefttitle, lowercentertitle, lowerrighttitle : str or sequence, optional
     Additional titles in specific positions (see `title` for details). This works as
     an alternative to the ``ax.format(title='Title', titleloc=loc)`` workflow and
@@ -377,9 +378,6 @@ a, alpha, fc, facecolor, ec, edgecolor, lw, linewidth, ls, linestyle : default:
     shorthands. Their defaults values are the ``'axes'`` properties.
 """
 _figure_format_docstring = """
-rowlabels, collabels, llabels, tlabels, rlabels, blabels
-    Aliases for `leftlabels` and `toplabels`, and for `leftlabels`,
-    `toplabels`, `rightlabels`, and `bottomlabels`, respectively.
 leftlabels, toplabels, rightlabels, bottomlabels : sequence of str, optional
     Labels for the subplots lying along the left, top, right, and
     bottom edges of the figure. The length of each list must match
@@ -395,8 +393,6 @@ leftlabelsharedpad, toplabelsharedpad, rightlabelsharedpad, bottomlabelsharedpad
     %(units.pt)s
 leftlabels_kw, toplabels_kw, rightlabels_kw, bottomlabels_kw : dict-like, optional
     Additional settings used to update the labels with ``text.update()``.
-figtitle
-    Alias for `suptitle`.
 suptitle : str, optional
     The figure "super" title, centered between the left edge of the leftmost
     subplot and the right edge of the rightmost subplot.
@@ -484,15 +480,14 @@ norm_kw : dict-like, optional
 vmin, vmax : float, optional
     Ignored if `mappable` is a `~matplotlib.cm.ScalarMappable`. These are the minimum
     and maximum colorbar values. Passed to `~ultraplot.constructor.Norm`.
-label, title : str, optional
-    The colorbar label. The `title` keyword is also accepted for
-    consistency with `~matplotlib.axes.Axes.legend`.
+label : str, optional
+    The colorbar label.
 reverse : bool, optional
     Whether to reverse the direction of the colorbar. This is done automatically
     when descending levels are used with `~ultraplot.colors.DiscreteNorm`.
 rotation : float, default: 0
     The tick label rotation.
-grid, edges, drawedges : bool, default: :rc:`colorbar.grid`
+drawedges : bool, default: :rc:`colorbar.grid`
     Whether to draw "grid" dividers between each distinct color.
 extend : {'neither', 'both', 'min', 'max'}, optional
     Direction for drawing colorbar "extensions" (i.e. color keys for out-of-bounds
@@ -508,36 +503,35 @@ extendsize : unit-spec, default: :rc:`colorbar.extend` or :rc:`colorbar.insetext
 extendrect : bool, default: False
     Whether to draw colorbar "extensions" as rectangles. If ``False`` then
     the extensions are drawn as triangles.
-locator, ticks : locator-spec, optional
+ticks : locator-spec, optional
     Used to determine the colorbar tick positions. Passed to the
     `~ultraplot.constructor.Locator` constructor function. By default
     `~matplotlib.ticker.AutoLocator` is used for continuous color levels
     and `~ultraplot.ticker.DiscreteLocator` is used for discrete color levels.
 locator_kw : dict-like, optional
     Keyword arguments passed to `matplotlib.ticker.Locator` class.
-minorlocator, minorticks
-    As with `locator`, `ticks` but for the minor ticks. By default
+minorticks
+    As with `ticks` but for the minor ticks. By default
     `~matplotlib.ticker.AutoMinorLocator` is used for continuous color levels
     and `~ultraplot.ticker.DiscreteLocator` is used for discrete color levels.
 minorlocator_kw
     As with `locator_kw`, but for the minor ticks.
-format, formatter, ticklabels : formatter-spec, optional
+format : formatter-spec, optional
     The tick label format. Passed to the `~ultraplot.constructor.Formatter`
     constructor function.
 formatter_kw : dict-like, optional
     Keyword arguments passed to `matplotlib.ticker.Formatter` class.
-frame, frameon : bool, optional
+frameon : bool, optional
     For inset colorbars, indicates whether to draw a background "frame",
     just like `~matplotlib.axes.Axes.legend`. Defaults to
-    :rc:`colorbar.frameon` for inset colorbars. For outer colorbars, this is a
-    backwards-compatible alias for `outline`; when omitted, outer colorbars
-    still default to :rc:`colorbar.outline`.
+    :rc:`colorbar.frameon` for inset colorbars. For outer colorbars it controls
+    the outline when `outline` is omitted.
 tickminor : bool, optional
     Whether to add minor ticks using `~matplotlib.colorbar.ColorbarBase.minorticks_on`.
 tickloc, ticklocation : {'bottom', 'top', 'left', 'right'}, optional
     Where to draw tick marks on the colorbar. Default is toward the outside
     of the subplot for outer colorbars and ``'bottom'`` for inset colorbars.
-tickdir, tickdirection : {'out', 'in', 'inout'}, default: :rc:`tick.dir`
+tickdirection : {'out', 'in', 'inout'}, default: :rc:`tick.dir`
     Direction of major and minor colorbar ticks.
 ticklen : unit-spec, default: :rc:`tick.len`
     Major tick lengths for the colorbar ticks.
@@ -550,7 +544,7 @@ tickwidthratio : float, default: :rc:`tick.widthratio`
     Relative scaling of `tickwidth` used to determine minor tick widths.
 ticklabelcolor, ticklabelsize, ticklabelweight: default: :rc:`tick.labelcolor`, :rc:`tick.labelsize`, :rc:`tick.labelweight`.
     The font color, size, and weight for colorbar tick labels
-labelloc, labellocation : {'bottom', 'top', 'left', 'right'}
+labellocation : {'bottom', 'top', 'left', 'right'}
     The colorbar label location. Inherits from `tickloc` by default. Default is toward
     the outside of the subplot for outer colorbars and ``'bottom'`` for inset colorbars.
 labelcolor, labelsize, labelweight: default: :rc:`label.color`, :rc:`label.size`, and :rc:`label.weight`.
@@ -558,7 +552,7 @@ labelcolor, labelsize, labelweight: default: :rc:`label.color`, :rc:`label.size`
 a, alpha, framealpha, fc, facecolor, framecolor, ec, edgecolor, ew, edgewidth : default: :rc:`colorbar.framealpha`, :rc:`colorbar.framecolor`
     For inset colorbars only. Controls the transparency and color of
     the background frame.
-lw, linewidth, c, color : optional
+linewidth, color : optional
     Controls the line width and edge color for both the colorbar
     outline and the level dividers.
 %(axes.edgefix)s
@@ -614,15 +608,14 @@ labels : list of str, optional
     group of artists, the tuple group is expanded into unique legend entries --
     otherwise, the tuple group elements are drawn on top of eachother). For details
     on matplotlib legend handlers and tuple groups, see the matplotlib `legend guide
--<https://matplotlib.org/stable/tutorials/intermediate/legend_guide.html>`__.
+<https://matplotlib.org/stable/tutorials/intermediate/legend_guide.html>`__.
 """
 _legend_kwargs_docstring = """
-frame, frameon : bool, optional
+frameon : bool, optional
     Toggles the legend frame. For centered-row legends, a frame
     independent from matplotlib's built-in legend frame is created.
-ncol, ncols : int, optional
-    The number of columns. `ncols` is an alias, added
-    for consistency with `~matplotlib.pyplot.subplots`.
+ncols : int, optional
+    The number of columns.
 order : {'C', 'F'}, optional
     Whether legend handles are drawn in row-major (``'C'``) or column-major
     (``'F'``) order. Analagous to `numpy.array` ordering. The matplotlib
@@ -793,8 +786,18 @@ class _SideColorbarLocator:
         )
         tight_bbox = None
         if renderer is not None:
-            axis = parent.yaxis if side in ("left", "right") else parent.xaxis
-            tight_bbox = axis.get_tightbbox(renderer)
+            if hasattr(parent, "draw_wcsaxes"):
+                parent.draw_wcsaxes(renderer)
+                wcs_bboxes = [
+                    b
+                    for b in getattr(parent, "_bboxes", ())
+                    if b is not None and (b.width != 0 or b.height != 0)
+                ]
+                if wcs_bboxes:
+                    tight_bbox = mtransforms.Bbox.union(wcs_bboxes)
+            else:
+                axis = parent.yaxis if side in ("left", "right") else parent.xaxis
+                tight_bbox = axis.get_tightbbox(renderer)
         bboxes = [parent.bbox]
         if tight_bbox is not None:
             bboxes.append(tight_bbox)
@@ -972,6 +975,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         autoshare = _not_none(autoshare, True)
 
         # Remove format-related args and initialize
+        kwargs = _canonicalize_kwargs(_format_alias_scopes, kwargs)
         rc_kw, rc_mode = _pop_rc(kwargs)
         kw_format = _pop_props(kwargs, "patch")  # background properties
         if "zorder" in kw_format:  # special case: refers to the entire axes
@@ -1065,12 +1069,12 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         # features which is necessary on first run. Default otherwise is mode '2'
         self.format(rc_kw=rc_kw, rc_mode=1, skip_figure=True, **kw_format)
 
+    @_alias_kwargs("inset")
     def _add_inset_axes(
         self,
         bounds,
         transform=None,
         *,
-        proj=None,
         projection=None,
         zoom=None,
         zoom_kw=None,
@@ -1089,7 +1093,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         zorder = _not_none(zorder, 4)
 
         # Parse projection and inherit from the current axes by default
-        proj = _not_none(proj=proj, projection=projection)
+        proj = projection
         if proj is None:
             if self._name in ("cartopy", "basemap"):
                 proj = copy.copy(self.projection)
@@ -1240,6 +1244,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         return ax
 
     @warnings._rename_kwargs("0.10", rasterize="rasterized")
+    @_alias_kwargs("colorbar")
     def _add_colorbar(
         self,
         mappable,
@@ -1250,55 +1255,42 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         space: Optional[Union[float, str]] = None,
         pad: Optional[Union[float, str]] = None,
         width: Optional[Union[float, str]] = None,
-        length: Optional[Union[float, str]] = None,
         span: Optional[Union[int, Tuple[int, int]]] = None,
         row: Optional[int] = None,
         col: Optional[int] = None,
         rows: Optional[Union[int, Tuple[int, int]]] = None,
         cols: Optional[Union[int, Tuple[int, int]]] = None,
-        shrink: Optional[Union[float, str]] = None,
+        length: Optional[Union[float, str]] = None,
         label=None,
-        title=None,
         reverse=False,
         rotation=None,
-        grid=None,
-        edges=None,
         drawedges=None,
         extend=None,
         extendsize=None,
         extendfrac=None,
         ticks=None,
-        locator=None,
         locator_kw=None,
         format=None,
-        formatter=None,
-        ticklabels=None,
         formatter_kw=None,
         minorticks=None,
-        minorlocator=None,
         minorlocator_kw=None,
         tickminor=None,
         ticklen=None,
         ticklenratio=None,
-        tickdir=None,
         tickdirection=None,
         tickwidth=None,
         tickwidthratio=None,
         ticklabelsize=None,
         ticklabelweight=None,
         ticklabelcolor=None,
-        labelloc=None,
         labellocation=None,
         labelsize=None,
         labelweight=None,
         labelcolor=None,
-        c=None,
         color=None,
-        lw=None,
         linewidth=None,
         edgefix=None,
         rasterized=None,
-        frame: Optional[bool] = None,
         frameon: Optional[bool] = None,
         outline: Union[bool, None] = None,
         labelrotation: Union[str, float] = None,
@@ -1313,55 +1305,42 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             space=space,
             pad=pad,
             width=width,
-            length=length,
             span=span,
             row=row,
             col=col,
             rows=rows,
             cols=cols,
-            shrink=shrink,
+            length=length,
             label=label,
-            title=title,
             reverse=reverse,
             rotation=rotation,
-            grid=grid,
-            edges=edges,
             drawedges=drawedges,
             extend=extend,
             extendsize=extendsize,
             extendfrac=extendfrac,
             ticks=ticks,
-            locator=locator,
             locator_kw=locator_kw,
             format=format,
-            formatter=formatter,
-            ticklabels=ticklabels,
             formatter_kw=formatter_kw,
             minorticks=minorticks,
-            minorlocator=minorlocator,
             minorlocator_kw=minorlocator_kw,
             tickminor=tickminor,
             ticklen=ticklen,
             ticklenratio=ticklenratio,
-            tickdir=tickdir,
             tickdirection=tickdirection,
             tickwidth=tickwidth,
             tickwidthratio=tickwidthratio,
             ticklabelsize=ticklabelsize,
             ticklabelweight=ticklabelweight,
             ticklabelcolor=ticklabelcolor,
-            labelloc=labelloc,
             labellocation=labellocation,
             labelsize=labelsize,
             labelweight=labelweight,
             labelcolor=labelcolor,
-            c=c,
             color=color,
-            lw=lw,
             linewidth=linewidth,
             edgefix=edgefix,
             rasterized=rasterized,
-            frame=frame,
             frameon=frameon,
             outline=outline,
             labelrotation=labelrotation,
@@ -1369,6 +1348,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             **kwargs,
         )
 
+    @_alias_kwargs("legend")
     def _add_legend(
         self,
         handles=None,
@@ -1379,9 +1359,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         width=None,
         pad=None,
         space=None,
-        frame=None,
         frameon=None,
-        ncol=None,
         ncols=None,
         alphabetize=False,
         center=None,
@@ -1411,9 +1389,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             width=width,
             pad=pad,
             space=space,
-            frame=frame,
             frameon=frameon,
-            ncol=ncol,
             ncols=ncols,
             alphabetize=alphabetize,
             center=center,
@@ -1486,7 +1462,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                     iax._panel_sharex_group = True
                     iax._sharex_setup(bottom)  # parent is bottom-most
             paxs = shared(self._panel_dict["top"])
-            if paxs and self.figure._sharex > 0:
+            if paxs and self.figure._axis_sharing_enabled("x"):
                 self._panel_sharex_group = True
             for iax in paxs:
                 iax._panel_sharex_group = True
@@ -1502,7 +1478,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                     iax._panel_sharey_group = True
                     iax._sharey_setup(left)  # parent is left-most
             paxs = shared(self._panel_dict["right"])
-            if paxs and self.figure._sharey > 0:
+            if paxs and self.figure._axis_sharing_enabled("y"):
                 self._panel_sharey_group = True
             for iax in paxs:
                 iax._panel_sharey_group = True
@@ -1510,7 +1486,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
 
         # External axes sharing, sometimes overrides panel axes sharing
         # Share x axes within compatible groups
-        if self.figure._sharex > 0:
+        if self.figure._axis_sharing_enabled("x"):
             axes_x = self._get_share_axes("x")
             for group in self.figure._partition_share_axes(axes_x, "x"):
                 if not group:
@@ -1520,7 +1496,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                     child._sharex_setup(parent)
 
         # Share y axes within compatible groups
-        if self.figure._sharey > 0:
+        if self.figure._axis_sharing_enabled("y"):
             axes_y = self._get_share_axes("y")
             for group in self.figure._partition_share_axes(axes_y, "y"):
                 if not group:
@@ -1653,20 +1629,33 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         handler_map_full = handler_map_full.copy()
         handler_map_full.update(handler_map or {})
         # Prefer synthetic tagging to exclude helper artists; see _ultraplot_synthetic flag on artists.
+        seen = set()
         for ax in axs:
-            for attr in ("lines", "patches", "collections", "containers"):
-                for handle in getattr(ax, attr, []):  # guard against API changes
-                    label = handle.get_label()
-                    handler = plegend.Legend.get_legend_handler(
-                        handler_map_full, handle
-                    )  # noqa: E501
-                    if (
-                        handler
-                        and label
-                        and label[0] != "_"
-                        and not getattr(handle, "_ultraplot_synthetic", False)
-                    ):
-                        handles.append(handle)
+            targets = [ax]
+            get_external = getattr(ax, "get_external_axes", None)
+            if callable(get_external):
+                ext = get_external()
+                if ext is not None and ext is not ax:
+                    targets.append(ext)
+            for target in targets:
+                for attr in ("lines", "patches", "collections", "containers"):
+                    for handle in getattr(
+                        target, attr, []
+                    ):  # guard against API changes
+                        if id(handle) in seen:
+                            continue
+                        label = handle.get_label()
+                        handler = plegend.Legend.get_legend_handler(
+                            handler_map_full, handle
+                        )  # noqa: E501
+                        if (
+                            handler
+                            and label
+                            and label[0] != "_"
+                            and not getattr(handle, "_ultraplot_synthetic", False)
+                        ):
+                            seen.add(id(handle))
+                            handles.append(handle)
         return handles
 
     def _get_share_axes(self, sx, panels=False):
@@ -2043,10 +2032,9 @@ class Axes(_ExternalModeMixin, maxes.Axes):
     def _parse_colorbar_inset(
         self,
         loc=None,
+        bbox_to_anchor=None,
         width=None,
         length=None,
-        shrink=None,
-        frame=None,
         frameon=None,
         label=None,
         labelsize=None,
@@ -2062,12 +2050,8 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         Return the axes and adjusted keyword args for an inset colorbar.
         """
         # Basic colorbar properties
-        frame_enabled = _not_none(
-            frame=frame, frameon=frameon, default=rc["colorbar.frameon"]
-        )
-        length = _not_none(
-            length=length, shrink=shrink, default=rc["colorbar.insetlength"]
-        )  # noqa: E501
+        frame_enabled = _not_none(frameon, rc["colorbar.frameon"])
+        length = _not_none(length, rc["colorbar.insetlength"])
         width = _not_none(width, rc["colorbar.insetwidth"])
         pad = _not_none(pad, rc["colorbar.insetpad"])
         length_raw = length
@@ -2119,6 +2103,9 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                 tick_fontsize=tick_fontsize,
                 label_fontsize=label_fontsize,
             )
+        bounds_inset, bounds_frame = _anchor_inset_colorbar_bounds(
+            bounds_inset, bounds_frame, loc, bbox_to_anchor
+        )
 
         # Create axes and frame
         ax = self._add_colorbar_child_axes(bounds_inset)
@@ -2139,6 +2126,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             "length_raw": length_raw,
             "width_raw": width_raw,
             "pad_raw": pad_raw,
+            "bbox_to_anchor": bbox_to_anchor,
         }
         ax._inset_colorbar_frame = frame_artist
 
@@ -2163,7 +2151,6 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         align=None,
         width=None,
         length=None,
-        shrink=None,
         space=None,
         pad=None,
         tickloc=None,
@@ -2174,7 +2161,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         """
         Return the axes and adjusted keyword args for a side colorbar on an inset axes.
         """
-        length = _not_none(length=length, shrink=shrink, default=rc["colorbar.length"])
+        length = _not_none(length, rc["colorbar.length"])
         width = _not_none(width, rc["colorbar.width"])
         pad = _not_none(space, pad, rc["subplots.panelpad"])
         side = _translate_loc(loc, "panel")
@@ -2561,21 +2548,22 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                 self._shared_axes[which].remove(sibling)
                 if which in "xy":
                     setattr(sibling, f"_share{which}", None)
-                this_ax = getattr(self, f"{which}axis")
-                sib_ax = getattr(sibling, f"{which}axis")
-                # Reset formatters by creating new Ticker objects.
-                # A deepcopy can trigger redraws.
-                new_major = maxis.Ticker()
-                if this_ax.major:
-                    new_major.locator = copy.copy(this_ax.major.locator)
-                    new_major.formatter = copy.copy(this_ax.major.formatter)
-                this_ax.major = new_major
-
-                new_minor = maxis.Ticker()
-                if this_ax.minor:
-                    new_minor.locator = copy.copy(this_ax.minor.locator)
-                    new_minor.formatter = copy.copy(this_ax.minor.formatter)
-                this_ax.minor = new_minor
+        if which in "xy" and len(siblings) > 1:
+            # Matplotlib shares the actual Ticker objects, not just their state.
+            # Give every detached axes independent copies so that subsequent
+            # limits select tick locations from that axes' own view interval.
+            # A deepcopy can trigger redraws, so shallow-copy each component.
+            for sibling in siblings:
+                axis = getattr(sibling, f"{which}axis")
+                for name in ("major", "minor"):
+                    ticker = getattr(axis, name)
+                    new_ticker = maxis.Ticker()
+                    if ticker:
+                        new_ticker.locator = copy.copy(ticker.locator)
+                        new_ticker.formatter = copy.copy(ticker.formatter)
+                        new_ticker.locator.set_axis(axis)
+                        new_ticker.formatter.set_axis(axis)
+                    setattr(axis, name, new_ticker)
 
     def _sharex_setup(self, sharex, **kwargs):
         """
@@ -2962,10 +2950,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             if self.number is None:
                 pass
             elif self.number > len(title):
-                raise ValueError(
-                    f"Invalid title list length {len(title)} "
-                    f"for axes with number {self.number}."
-                )
+                pass
             else:
                 kw["text"] = title[self.number - 1]
         else:
@@ -3015,7 +3000,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
 
         # Adjust the above-axes positions with builtin algorithm
         # WARNING: Make sure the name of this private function doesn't change
-        super()._update_title_position(renderer)
+        self._update_native_title_position(renderer)
 
         # Sync the title position with the a-b-c label position
         aobj = self._title_dict["abc"]
@@ -3287,29 +3272,22 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                     ax.yaxis.label = label
 
     @docstring._snippet_manager
+    @_alias_kwargs("axes.format")
+    @_alias_kwargs("figure.format")
     def format(
         self,
         *,
         title=None,
         title_kw=None,
         abc_kw=None,
-        ltitle=None,
         lefttitle=None,
-        ctitle=None,
         centertitle=None,
-        rtitle=None,
         righttitle=None,
-        ultitle=None,
         upperlefttitle=None,
-        uctitle=None,
         uppercentertitle=None,
-        urtitle=None,
         upperrighttitle=None,
-        lltitle=None,
         lowerlefttitle=None,
-        lctitle=None,
         lowercentertitle=None,
-        lrtitle=None,
         lowerrighttitle=None,
         share_xlabels=None,
         share_ylabels=None,
@@ -3331,6 +3309,14 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         change them for specific axes. But many :ref:`other configuration
         settings <ug_format>` can be passed to ``format`` too.
 
+        Notes
+        -----
+        Formatting an indexed axes with parameters that require independent axis
+        labels, limits, scales, locators, formatters, or tick locations may reduce
+        the corresponding sharing component for the entire figure. Inspect or
+        restore sharing with `~ultraplot.figure.Figure.get_axis_sharing` and
+        `~ultraplot.figure.Figure.set_axis_sharing`.
+
         Other parameters
         ----------------
         %(figure.format)s
@@ -3345,8 +3331,12 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         ultraplot.gridspec.SubplotGrid.format
         ultraplot.config.Configurator.context
         """
-        if self.figure is not None:
-            self.figure._layout_dirty = True
+        if self.figure is not None and getattr(self, "_format_layout_required", True):
+            invalidate = getattr(self.figure, "_invalidate_layout", None)
+            if invalidate is None:
+                self.figure._layout_dirty = True
+            else:
+                invalidate()
         skip_figure = kwargs.pop("skip_figure", False)  # internal keyword arg
         params = _pop_params(kwargs, self.figure._format_signature)
 
@@ -3367,51 +3357,15 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                 self._abc_pad = units(pad)
             self._update_abc(**abc_kw)
             self._update_title(None, title, **title_kw)
-            self._update_title(
-                "left",
-                _not_none(ltitle=ltitle, lefttitle=lefttitle),
-                **title_kw,
-            )
-            self._update_title(
-                "center",
-                _not_none(ctitle=ctitle, centertitle=centertitle),
-                **title_kw,
-            )
-            self._update_title(
-                "right",
-                _not_none(rtitle=rtitle, righttitle=righttitle),
-                **title_kw,
-            )
-            self._update_title(
-                "upper left",
-                _not_none(ultitle=ultitle, upperlefttitle=upperlefttitle),
-                **title_kw,
-            )
-            self._update_title(
-                "upper center",
-                _not_none(uctitle=uctitle, uppercentertitle=uppercentertitle),
-                **title_kw,
-            )
-            self._update_title(
-                "upper right",
-                _not_none(urtitle=urtitle, upperrighttitle=upperrighttitle),
-                **title_kw,
-            )
-            self._update_title(
-                "lower left",
-                _not_none(lltitle=lltitle, lowerlefttitle=lowerlefttitle),
-                **title_kw,
-            )
-            self._update_title(
-                "lower center",
-                _not_none(lctitle=lctitle, lowercentertitle=lowercentertitle),
-                **title_kw,
-            )
-            self._update_title(
-                "lower right",
-                _not_none(lrtitle=lrtitle, lowerrighttitle=lowerrighttitle),
-                **title_kw,
-            )
+            self._update_title("left", lefttitle, **title_kw)
+            self._update_title("center", centertitle, **title_kw)
+            self._update_title("right", righttitle, **title_kw)
+            self._update_title("upper left", upperlefttitle, **title_kw)
+            self._update_title("upper center", uppercentertitle, **title_kw)
+            self._update_title("upper right", upperrighttitle, **title_kw)
+            self._update_title("lower left", lowerlefttitle, **title_kw)
+            self._update_title("lower center", lowercentertitle, **title_kw)
+            self._update_title("lower right", lowerrighttitle, **title_kw)
 
             # Update the axes style
             # NOTE: This will also raise an error if unknown args are encountered
@@ -3429,7 +3383,16 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             return
         if self._inset_parent is not None or self._panel_parent is not None:
             return
-        self.figure.format(rc_kw=rc_kw, rc_mode=rc_mode, skip_axes=True, **params)
+        # Pass our own entry-time verdict. Figure.format() reads figure
+        # staleness to catch layout changes made outside format(), but by now
+        # this call has applied its own paint changes and dirtied the figure.
+        self.figure.format(
+            rc_kw=rc_kw,
+            rc_mode=rc_mode,
+            skip_axes=True,
+            _pending_layout=getattr(self, "_format_layout_required", True),
+            **params,
+        )
 
     def draw(self, renderer=None, *args, **kwargs):
         # Perform extra post-processing steps
@@ -3444,9 +3407,13 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             self.indicate_inset_zoom()
         self._apply_align_text(renderer)
         needs_inset_reflow = bool(getattr(self, "_inset_colorbar_needs_reflow", False))
+        has_inset_colorbar = bool(
+            getattr(self, "_inset_colorbar_layout", None)
+            and getattr(self, "_inset_colorbar_obj", None)
+        )
         has_inset_frame = bool(
             getattr(self, "_inset_colorbar_frame", None) is not None
-            and getattr(self, "_inset_colorbar_obj", None)
+            and has_inset_colorbar
         )
         super().draw(renderer, *args, **kwargs)
         if has_inset_frame:
@@ -3456,7 +3423,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                     labelloc=getattr(self, "_inset_colorbar_labelloc", None),
                     renderer=renderer,
                 )
-        if has_inset_frame and needs_inset_reflow:
+        if has_inset_colorbar and needs_inset_reflow:
             _reflow_inset_colorbar_frame(
                 self._inset_colorbar_obj,
                 labelloc=getattr(self, "_inset_colorbar_labelloc", None),
@@ -3468,6 +3435,10 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             self._inset_colorbar_needs_reflow = False
             # Re-draw synchronously so the current render pass sees reflowed bounds.
             super().draw(renderer, *args, **kwargs)
+
+    def _update_native_title_position(self, renderer):
+        """Apply the native axes title positioning algorithm."""
+        super()._update_title_position(renderer)
 
     def get_tightbbox(self, renderer, *args, **kwargs):
         # Perform extra post-processing steps
@@ -3673,14 +3644,15 @@ class Axes(_ExternalModeMixin, maxes.Axes):
 
     @docstring._obfuscate_params
     @docstring._snippet_manager
-    def colorbar(self, mappable, values=None, loc=None, location=None, **kwargs):
+    @_alias_kwargs("colorbar")
+    def colorbar(self, mappable, values=None, loc=None, **kwargs):
         """
         Add an inset colorbar or an outer colorbar along the edge of the axes.
 
         Parameters
         ----------
         %(axes.colorbar_args)s
-            loc, location : int or str, default: :rc:`colorbar.loc`
+            loc : int or str, default: :rc:`colorbar.loc`
                 The colorbar location. Valid location keys are shown in the below table.
 
                 .. _colorbar_table:
@@ -3700,12 +3672,10 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                 "filled"            ``'fill'``
                 ==================  =======================================
 
-            shrink
-                Alias for `length`. This is included for consistency with
-                `matplotlib.figure.Figure.colorbar`.
             length : float or unit-spec, default: :rc:`colorbar.length` or :rc:`colorbar.insetlength`
-                The colorbar length. For outer colorbars, units are relative to the axes
-                width or height (default is :rcraw:`colorbar.length`). For inset
+                The colorbar length (also accepted as ``shrink``). For outer colorbars,
+                units are relative to the axes width or height (default is
+                :rcraw:`colorbar.length`). For inset
                 colorbars, floats interpreted as em-widths and strings interpreted
                 by `~ultraplot.utils.units` (default is :rcraw:`colorbar.insetlength`).
             width : unit-spec, default: :rc:`colorbar.width` or :rc:`colorbar.insetwidth`
@@ -3715,6 +3685,11 @@ class Axes(_ExternalModeMixin, maxes.Axes):
                 Strings are interpreted by `~ultraplot.utils.units`.
             %(axes.colorbar_space)s
                 Has no visible effect if `length` is ``1``.
+            bbox_to_anchor : 2-tuple, 4-tuple, or `matplotlib.transforms.Bbox`, optional
+                For inset colorbars, anchor the full colorbar footprint using the
+                same semantics as `~matplotlib.axes.Axes.legend`. The colorbar
+                `loc` selects the corresponding anchor corner. Outer colorbar
+                placement is unchanged.
             Other parameters
             ----------------
             %(axes.colorbar_kwargs)s
@@ -3728,7 +3703,6 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         # infer align setting from keywords stored on object.
         orientation = kwargs.get("orientation", None)
         kwargs = guides._flush_guide_kw(mappable, "colorbar", kwargs)
-        loc = _not_none(loc=loc, location=location)
         if orientation is not None:  # possibly infer loc from orientation
             if orientation not in ("vertical", "horizontal"):
                 raise ValueError(
@@ -3750,12 +3724,12 @@ class Axes(_ExternalModeMixin, maxes.Axes):
 
     @docstring._concatenate_inherited  # also obfuscates params
     @docstring._snippet_manager
+    @_alias_kwargs("legend")
     def legend(
         self,
         handles=None,
         labels=None,
         loc=None,
-        location=None,
         span: Optional[Union[int, Tuple[int, int]]] = None,
         row: Optional[int] = None,
         col: Optional[int] = None,
@@ -3769,7 +3743,7 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         Parameters
         ----------
         %(axes.legend_args)s
-        loc, location : int or str, default: :rc:`legend.loc`
+        loc : int or str, default: :rc:`legend.loc`
             The legend location. Valid location keys are shown in the below table.
 
             .. _legend_table:
@@ -3813,7 +3787,6 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         # Translate location and possibly infer from orientation. Also optionally
         # infer align setting from keywords stored on object.
         kwargs = guides._flush_guide_kw(handles, "legend", kwargs)
-        loc = _not_none(loc=loc, location=location)
         loc = _translate_loc(loc, "legend", default=rc["legend.loc"])
         align = kwargs.pop("align", None)
         align = _translate_loc(align, "align", default="center")
@@ -5432,9 +5405,15 @@ def _reflow_inset_colorbar_frame(
         bounds = solver.solve()
     except Exception:
         return
+    bounds_inset, bounds_frame = _anchor_inset_colorbar_bounds(
+        list(bounds["inset"]),
+        list(bounds["frame"]),
+        loc,
+        layout.get("bbox_to_anchor"),
+    )
     _apply_inset_colorbar_layout(
         cax,
-        bounds_inset=list(bounds["inset"]),
-        bounds_frame=list(bounds["frame"]),
+        bounds_inset=bounds_inset,
+        bounds_frame=bounds_frame,
         frame=frame,
     )

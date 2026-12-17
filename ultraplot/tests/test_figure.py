@@ -59,6 +59,150 @@ def test_unsharing_on_creation():
             assert axi in siblings
 
 
+@pytest.mark.parametrize("kind", ("inset", "panel", "alternate"))
+@pytest.mark.parametrize("wrapped", (False, True))
+def test_auxiliary_axes_format_does_not_change_figure_sharing(kind, wrapped):
+    """Only numbered main subplots may reduce figure-wide sharing."""
+    fig, axs = uplt.subplots(nrows=2, share=True)
+    ax = axs[:1] if wrapped else axs[0]
+    if kind == "inset":
+        other = ax.inset_axes((0.2, 0.2, 0.4, 0.4))
+    elif kind == "panel":
+        other = ax.panel_axes("right")
+    else:
+        other = ax.altx()
+    before = fig.get_axis_sharing()
+
+    other.format(xlim=(-1, 0), ylim=(-2, 0), xlabel="local", ylabel="local")
+
+    assert fig.get_axis_sharing() == before
+
+
+def test_single_subplot_format_does_not_change_nominal_sharing():
+    """There is no sharing contradiction when a figure has only one subplot."""
+    fig, axs = uplt.subplots(share=True)
+    before = fig.get_axis_sharing()
+
+    axs[0].format(xlim=(-1, 0), ylim=(-2, 0), xlabel="x", ylabel="y")
+
+    assert fig.get_axis_sharing() == before
+
+
+def test_public_axis_sharing_state_and_restore():
+    """Sharing reduced by local formatting can be inspected and restored."""
+    fig, axs = uplt.subplots(nrows=2, share=True)
+    assert fig.get_axis_sharing("x") == {
+        "level": 3,
+        "labels": True,
+        "limits": True,
+        "ticklabels": True,
+        "auto": False,
+    }
+    assert set(fig.get_axis_sharing()) == {"x", "y"}
+
+    axs[1].format(xlim=(-1, 0))
+    assert fig.get_axis_sharing("x") == {
+        "level": 1,
+        "labels": True,
+        "limits": False,
+        "ticklabels": False,
+        "auto": False,
+    }
+
+    fig.set_axis_sharing("x", level=3)
+    assert fig.get_axis_sharing("x") == {
+        "level": 3,
+        "labels": True,
+        "limits": True,
+        "ticklabels": True,
+        "auto": False,
+    }
+    assert axs[0].get_shared_x_axes().joined(axs[0], axs[1])
+    assert axs[0].get_xlim() == axs[1].get_xlim() == (-1, 0)
+    fig.canvas.draw()
+    assert not axs[0]._is_ticklabel_on("labelbottom")
+
+
+def test_public_axis_sharing_component_overrides():
+    """Component setters support non-cumulative sharing combinations."""
+    fig, axs = uplt.subplots(nrows=2, share=0)
+    fig.set_axis_sharing("x", limits=True)
+    assert fig.get_axis_sharing("x") == {
+        "level": 2,
+        "labels": False,
+        "limits": True,
+        "ticklabels": False,
+        "auto": False,
+    }
+    axs[0].set_xlim(2, 3)
+    assert axs[1].get_xlim() == (2, 3)
+
+    fig.set_axis_sharing("both", level="labels")
+    for state in fig.get_axis_sharing().values():
+        assert state == {
+            "level": 1,
+            "labels": True,
+            "limits": False,
+            "ticklabels": False,
+            "auto": False,
+        }
+
+
+def test_public_axis_sharing_rejects_invalid_axis():
+    """Public sharing methods reject ambiguous direction selectors."""
+    fig, _ = uplt.subplots()
+    with pytest.raises(ValueError, match="Invalid axis"):
+        fig.get_axis_sharing("z")
+    with pytest.raises(ValueError, match="Invalid axis"):
+        fig.set_axis_sharing("z", level=1)
+
+
+def test_internal_plot_formatting_does_not_reduce_sharing():
+    """Automatic locator and label formatting from plot commands stays shared."""
+    fig, axs = uplt.subplots(nrows=2, share=True)
+    before = fig.get_axis_sharing()
+
+    axs[0].heatmap(np.arange(4).reshape(2, 2))
+
+    assert fig.get_axis_sharing() == before
+
+
+@pytest.mark.parametrize(
+    ("alternate", "which", "limits"),
+    (("altx", "y", (-2, -1)), ("alty", "x", (2, 3))),
+)
+def test_rebuilding_sharing_preserves_alternate_axis_link(alternate, which, limits):
+    """Figure sharing changes must not detach a twin from its parent."""
+    fig, axs = uplt.subplots(nrows=2, share=True)
+    child = getattr(axs[0], alternate)()
+    shared = getattr(axs[0], f"get_shared_{which}_axes")()
+
+    axs[0].format(**{f"{which}lim": limits})
+
+    assert shared.joined(axs[0], child)
+    assert getattr(child, f"get_{which}lim")() == limits
+    shifted = tuple(value + 2 for value in limits)
+    getattr(axs[0], f"set_{which}lim")(*shifted)
+    assert getattr(child, f"get_{which}lim")() == shifted
+
+    fig.set_axis_sharing(which, level=3)
+    assert shared.joined(axs[0], child)
+
+
+def test_rebuilding_sharing_preserves_panel_alternate_axis_link():
+    """Rebuilding a main group must preserve twins owned by its panels."""
+    fig, axs = uplt.subplots(nrows=2, share=True)
+    panel = axs[0].panel_axes("bottom")
+    child = panel.alty()
+    shared = panel.get_shared_x_axes()
+
+    axs[0].format(xlim=(-1, 0))
+
+    assert shared.joined(panel, child)
+    panel.set_xlim(2, 3)
+    assert child.get_xlim() == (2, 3)
+
+
 def test_unsharing_different_rectilinear():
     """
     Even if the projections are rectilinear, the coordinates systems may be different, as such we only allow sharing for the same kind of projections.
@@ -461,13 +605,15 @@ def test_auto_share_splits_mixed_x_unit_domains_after_refresh():
     assert _share_sibling_count(axs[1], "x") == 1
 
 
-def test_explicit_sharey_propagates_scale_changes():
+def test_explicit_sharey_local_scale_change_unshares():
     fig, axs = uplt.subplots(ncols=2, sharey=True)
     axs[0].format(yscale="log")
     fig.canvas.draw()
 
     assert axs[0].get_yscale() == "log"
-    assert axs[1].get_yscale() == "log"
+    assert axs[1].get_yscale() == "linear"
+    assert not fig._sharey_limits
+    assert not fig._sharey_ticklabels
 
 
 @pytest.mark.parametrize("va", ["bottom", "center", "top"])
@@ -824,8 +970,12 @@ def test_align_spanning_axes_no_axes():
     uplt.close(fig)
 
 
-def test_aspect_row_spanning_layout():
-    fig, axs = uplt.subplots([[1, 2], [1, 3]])
+@pytest.mark.parametrize("dpi", [72, 100, 144])
+def test_aspect_row_spanning_layout(dpi):
+    # Auto sizing can already satisfy the reference aspect, leaving no span
+    # to remap (or just a platform-dependent pixel-rounding discrepancy).
+    # Use a deliberately tall slot so equal aspect must reduce its height.
+    fig, axs = uplt.subplots([[1, 2], [1, 3]], figsize=(4, 6), tight=False, dpi=dpi)
     axs[0].set_aspect("equal")
     axs[0].plot([0, 1], [0, 1])
     axs[1].plot([0, 1], [0, 1])
@@ -833,13 +983,20 @@ def test_aspect_row_spanning_layout():
     fig.canvas.draw()
     axes = list(fig._iter_axes(hidden=False, children=False, panels=False))
     spans = fig._find_misaligned_spans(axes)
-    assert len(spans) >= 1
-    assert any(s[0] == "y" for s in spans)
+    assert len(spans) == 1
+    direction, _, _, slot, pos, ref_ax = spans[0]
+    assert direction == "y"
+    assert ref_ax is axs[0]
+    assert pos.height < slot.height
+    assert axs[1].get_position().y1 == pytest.approx(pos.y1)
+    assert axs[2].get_position().y0 == pytest.approx(pos.y0)
     uplt.close(fig)
 
 
-def test_aspect_col_spanning_layout():
-    fig, axs = uplt.subplots([[1, 1], [2, 3]])
+@pytest.mark.parametrize("dpi", [72, 100, 144])
+def test_aspect_col_spanning_layout(dpi):
+    # A fixed wide slot guarantees that equal aspect must reduce its width.
+    fig, axs = uplt.subplots([[1, 1], [2, 3]], figsize=(6, 4), tight=False, dpi=dpi)
     axs[0].set_aspect("equal")
     axs[0].plot([0, 1], [0, 1])
     axs[1].plot([0, 1], [0, 1])
@@ -847,8 +1004,36 @@ def test_aspect_col_spanning_layout():
     fig.canvas.draw()
     axes = list(fig._iter_axes(hidden=False, children=False, panels=False))
     spans = fig._find_misaligned_spans(axes)
-    assert len(spans) >= 1
-    assert any(s[0] == "x" for s in spans)
+    assert len(spans) == 1
+    direction, _, _, slot, pos, ref_ax = spans[0]
+    assert direction == "x"
+    assert ref_ax is axs[0]
+    assert pos.width < slot.width
+    assert axs[1].get_position().x0 == pytest.approx(pos.x0)
+    assert axs[2].get_position().x1 == pytest.approx(pos.x1)
+    uplt.close(fig)
+
+
+@pytest.mark.parametrize("transpose", [False, True])
+def test_aspect_spanning_layout_already_aligned(transpose):
+    layout = np.array([[1, 2], [1, 3]])
+    if transpose:
+        layout = layout.T
+    fig, axs = uplt.subplots(
+        layout,
+        refwidth=2,
+        refheight=2,
+        tight=False,
+        dpi=100,
+        left="0.5in",
+        right="0.5in",
+        top="0.5in",
+        bottom="0.5in",
+        space="0.5in",
+    )
+    axs[0].format(aspect="equal", xlim=(0, 1), ylim=(0, 1))
+    fig.canvas.draw()
+    assert fig._find_misaligned_spans(list(axs)) == []
     uplt.close(fig)
 
 
@@ -943,13 +1128,9 @@ def test_figure_keyword_aliases() -> None:
     uplt.close("all")
 
 
-def test_figure_alias_conflict_warns() -> None:
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
-        fig = uplt.figure(refnum=1, ref=5)
-    assert fig._refnum == 1  # canonical wins
-    assert any("conflicting" in str(w.message).lower() for w in record)
-    uplt.close(fig)
+def test_figure_alias_conflict_raises() -> None:
+    with pytest.raises(TypeError, match="aliases"):
+        uplt.figure(refnum=1, ref=5)
 
 
 def test_clear_drops_subplot_state():

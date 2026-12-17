@@ -8,6 +8,7 @@ import re
 import sys
 from collections.abc import MutableMapping
 from numbers import Integral, Real
+from typing import Any, Callable
 
 import matplotlib as mpl
 import matplotlib.rcsetup as msetup
@@ -525,6 +526,43 @@ def _validate_tuple_float_2(value):
     raise ValueError(f"Value must be a tuple/list of 2 floats, got {value!r}")
 
 
+def _validate_treemap_rect(value: Any) -> tuple[float, float, float, float]:
+    """Validate treemap bounds from Python values or a comma-separated rc entry."""
+    if isinstance(value, str):
+        value = value.strip("()[]").split(",")
+    array = np.asarray(value, dtype=float)
+    if array.shape != (4,) or not np.all(np.isfinite(array)) or np.any(array[2:] <= 0):
+        raise ValueError(
+            "treemap.rect must be (x, y, width, height) with positive dimensions."
+        )
+    x, y, width, height = map(float, array)
+    right, top = x + width, y + height
+    if not (x < right < float("inf") and y < top < float("inf")):
+        raise ValueError("treemap.rect endpoints must be finite and distinct.")
+    return x, y, width, height
+
+
+def _validate_treemap_format(value: Any) -> str | Callable[[float], str]:
+    """Permit format strings in rc files and formatting callables in contexts."""
+    if isinstance(value, str) or callable(value):
+        return value
+    raise ValueError("treemap.value_format must be a format string or callable.")
+
+
+def _validate_nonnegative_float(value: Any) -> float:
+    value = _validate_float(value)
+    if not np.isfinite(value) or value < 0:
+        raise ValueError("Value must be finite and nonnegative.")
+    return value
+
+
+def _validate_treemap_alpha(value: Any) -> float:
+    value = _validate_nonnegative_float(value)
+    if value > 1:
+        raise ValueError("Opacity must be between zero and one.")
+    return value
+
+
 def _rst_table():
     """
     Return the setting names and descriptions in an RST-style table.
@@ -981,6 +1019,13 @@ _addendum_font = (
     "interpreted by `~ultraplot.utils.units`. Numeric units are points."
 )
 _rc_ultraplot_table = {
+    # Interactive navigation settings
+    "navigation.preview": (
+        True,
+        _validate_bool,
+        "Whether to simplify dense artists and ticks while interactively panning "
+        "or rotating. Disable for exact rendering during navigation.",
+    ),
     # Curved quiver settings
     "curved_quiver.arrowsize": (
         1.0,
@@ -1985,6 +2030,141 @@ _rc_ultraplot_table = {
         _validate_float,
         "Z-order for internal political border lines.",
     ),
+    # Treemap settings
+    "treemap.rect": (
+        (0.0, 0.0, 1.0, 1.0),
+        _validate_treemap_rect,
+        "Treemap bounds as (x, y, width, height).",
+    ),
+    "treemap.pad": (
+        0.008,
+        _validate_nonnegative_float,
+        "Gap between treemap leaves, in data coordinates.",
+    ),
+    "treemap.group_pad": (
+        0.018,
+        _validate_nonnegative_float,
+        "Padding around treemap groups, in data coordinates.",
+    ),
+    "treemap.group_labels": (
+        True,
+        _validate_bool,
+        "Whether treemap groups have labeled headers.",
+    ),
+    "treemap.show_values": (
+        False,
+        _validate_bool,
+        "Whether treemap leaves display their numeric size.",
+    ),
+    "treemap.value_format": (
+        "{:g}",
+        _validate_treemap_format,
+        "Format string or callable for treemap values.",
+    ),
+    "treemap.patch.edgecolor": ("white", _validate_color, "Treemap leaf edge color."),
+    "treemap.patch.linewidth": (
+        0.6,
+        _validate_pt,
+        "Treemap leaf edge width." + _addendum_pt,
+    ),
+    "treemap.group.edgecolor": ("white", _validate_color, "Treemap group edge color."),
+    "treemap.group.linewidth": (
+        1.2,
+        _validate_pt,
+        "Treemap group edge width." + _addendum_pt,
+    ),
+    "treemap.group.alpha": (
+        0.12,
+        _validate_treemap_alpha,
+        "Treemap group background opacity.",
+    ),
+    "treemap.text.size": (
+        9.0,
+        _validate_fontsize,
+        "Treemap leaf label font size." + _addendum_pt,
+    ),
+    "treemap.text.color": (
+        "auto",
+        functools.partial(_validate_color, alternative="auto"),
+        "Treemap leaf label color; auto selects dark or white text for contrast.",
+    ),
+    "treemap.group.text.color": (
+        "auto",
+        functools.partial(_validate_color, alternative="auto"),
+        "Treemap group label color. Auto selects dark or white text for contrast.",
+    ),
+    "treemap.group.text.size": (
+        10.0,
+        _validate_fontsize,
+        "Treemap group label font size." + _addendum_pt,
+    ),
+    "treemap.group.text.weight": (
+        "bold",
+        _validate_fontweight,
+        "Treemap group label font weight.",
+    ),
+    # Raincloud plot settings
+    "raincloud.orientation": (
+        "vertical",
+        _validate_belongs("vertical", "horizontal"),
+        "Direction of raincloud observations; categories lie on the other axis.",
+    ),
+    "raincloud.side": (
+        "high",
+        _validate_belongs("low", "high"),
+        "Side of each group centre occupied by the raincloud density.",
+    ),
+    "raincloud.jitter": (
+        0.08,
+        _validate_float,
+        "Half-width of raincloud point jitter in categorical-axis data units.",
+    ),
+    "raincloud.offset": (
+        0.15,
+        _validate_float,
+        "Offset of clouds and points from group centres in categorical-axis data units.",
+    ),
+    "raincloud.cloud": (
+        True,
+        _validate_bool,
+        "Whether to draw raincloud half violins.",
+    ),
+    "raincloud.rain": (True, _validate_bool, "Whether to draw raincloud observations."),
+    "raincloud.box": (True, _validate_bool, "Whether to draw raincloud boxplots."),
+    "raincloud.seed": (
+        0,
+        _validate_or_none(_validate_int),
+        "Random seed for raincloud jitter. None uses fresh random entropy.",
+    ),
+    "raincloud.cloud.width": (
+        0.6,
+        _validate_float,
+        "Full violin width before halving, in categorical-axis data units.",
+    ),
+    "raincloud.cloud.alpha": (0.4, _validate_float, "Raincloud density opacity."),
+    "raincloud.rain.markersize": (
+        12.0,
+        _validate_float,
+        "Raincloud observation marker area in points squared, as for scatter's s.",
+    ),
+    "raincloud.rain.linewidth": (
+        0.0,
+        _validate_pt,
+        "Raincloud observation marker edge width." + _addendum_pt,
+    ),
+    "raincloud.rain.alpha": (0.5, _validate_float, "Raincloud observation opacity."),
+    "raincloud.box.width": (
+        0.12,
+        _validate_float,
+        "Raincloud box width in categorical-axis data units.",
+    ),
+    "raincloud.box.fill": (True, _validate_bool, "Whether to fill raincloud boxes."),
+    "raincloud.box.showfliers": (
+        False,
+        _validate_bool,
+        "Whether raincloud boxplots show outlier markers as well as the rain.",
+    ),
+    "raincloud.box.zorder": (3.0, _validate_float, "Raincloud boxplot drawing order."),
     # Kernel density settings
     "kde.points": (
         200,

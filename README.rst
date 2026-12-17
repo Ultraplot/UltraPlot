@@ -104,24 +104,6 @@ UltraPlot is published on `PyPi <https://pypi.org/project/ultraplot/>`__ and
    pip install ultraplot
    conda install -c conda-forge ultraplot
 
-The default install keeps a broad core runtime set (for example, pyCirclize-based
-plots) without pulling in every optional integration. Install extras only when you
-need them:
-
-.. code-block:: bash
-
-   pip install "ultraplot[astro]"   # Astropy/WCS integration
-   pip install "ultraplot[all]"     # Optional runtime integrations
-   pip install "ultraplot[astro,geo]"  # Combine extras
-   pip install "ultraplot[astropy,cartopy]"  # Package-name aliases also work
-
-For a minimal install, use ``--no-deps`` and install the core requirements:
-
-.. code-block:: bash
-
-   pip install ultraplot --no-deps
-   pip install -r requirements-minimal.txt
-
 Likewise, an existing installation of UltraPlot can be upgraded
 to the latest version with:
 
@@ -134,6 +116,19 @@ To install a development version of UltraPlot, you can use
 ``pip install git+https://github.com/ultraplot/ultraplot.git``
 or clone the repository and run ``pip install -e .``
 inside the ``ultraplot`` folder.
+
+MCP server
+==========
+
+UltraPlot includes a Model Context Protocol (MCP) server that lets AI assistants
+search documentation and examples, inspect the live Python API, and read source
+code and release notes.
+
+See the `MCP installation guide <https://ultraplot.readthedocs.io/en/latest/mcp.html>`__
+for installation instructions, client configuration, and documentation setup.
+
+Citing UltraPlot
+================
 
 If you use UltraPlot in your research, please cite the latest release metadata in
 ``CITATION.cff``. GitHub can export this metadata as BibTeX from the

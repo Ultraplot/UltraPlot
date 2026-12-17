@@ -23,43 +23,46 @@ Utilities for modifying ultraplot docstrings.
 # ... print(*_iter_doc(uplt))
 import inspect
 import re
+from typing import Any, Callable, TypeVar, cast, overload
 
 from . import ic  # noqa: F401
 
+_F = TypeVar("_F", bound=Callable[..., Any])
+_T = TypeVar("_T")
 
-def _obfuscate_kwargs(func):
+
+def _obfuscate_kwargs(func: _F) -> _F:
     """
-    Obfuscate keyword args.
+    Mark keyword arguments as compact in generated API documentation.
     """
     return _obfuscate_signature(func, lambda **kwargs: None)
 
 
-def _obfuscate_params(func):
+def _obfuscate_params(func: _F) -> _F:
     """
-    Obfuscate all parameters.
+    Mark all parameters as compact in generated API documentation.
     """
     return _obfuscate_signature(func, lambda *args, **kwargs: None)
 
 
-def _obfuscate_signature(func, dummy):
+def _obfuscate_signature(func: _F, dummy: Callable[..., Any]) -> _F:
     """
-    Obfuscate a misleading or incomplete call signature.
-    Instead users should inspect the parameter table.
+    Mark a misleading or incomplete signature as compact in generated docs.
+
+    The callable's actual signature remains available to Python and language
+    servers; Sphinx reads the marker below when rendering API headings.
     """
-    # Obfuscate signature by converting to *args **kwargs. Note this does
-    # not change behavior of function! Copy parameters from a dummy function
-    # because I'm too lazy to figure out inspect.Parameters API
-    # See: https://stackoverflow.com/a/33112180/4970632
-    sig = inspect.signature(func)
-    sig_repl = inspect.signature(dummy)
-    func.__signature__ = sig.replace(parameters=tuple(sig_repl.parameters.values()))
+    # Keep the compact signature available to documentation tooling without
+    # changing the callable's runtime signature. Sphinx uses this marker to
+    # avoid filling API headings with inherited or dynamically routed options.
+    setattr(func, "__ultraplot_doc_signature__", str(inspect.signature(dummy)))
     return func
 
 
-def _concatenate_inherited(func, prepend_summary=False):
+def _concatenate_inherited(func: _F, prepend_summary: bool = False) -> _F:
     """
     Concatenate docstrings from a matplotlib axes method with a ultraplot
-    axes method and obfuscate the call signature.
+    axes method and mark its generated-documentation signature as compact.
     """
     import matplotlib.axes as maxes
     import matplotlib.figure as mfigure
@@ -102,7 +105,7 @@ Matplotlib documentation
 """
 
     # Return docstring
-    # NOTE: Also obfuscate parameters to avoid partial coverage of call signatures
+    # Keep generated API headings compact to avoid showing partial call signatures.
     func.__doc__ = inspect.cleandoc(doc)
     func = _obfuscate_params(func)
     return func
@@ -143,17 +146,28 @@ class _SnippetManager(dict):
             return dict.__getitem__(self, key)
         raise KeyError(key)
 
-    def __call__(self, obj):
+    @overload
+    def __call__(self, obj: str) -> str: ...
+
+    @overload
+    def __call__(self, obj: _T) -> _T: ...
+
+    def __call__(self, obj: _T | str) -> _T | str:
         """
         Add snippets to the string or object using ``%(name)s`` substitution. Here
         ``%(name)s`` is used rather than ``.format`` to support invalid identifiers.
         """
+        pattern = re.compile(r"%\([^)]+\)s")
         if isinstance(obj, str):
-            obj %= self  # add snippets to a string
+            if pattern.search(obj):
+                obj %= self  # add snippets to a string
         else:
-            obj.__doc__ = inspect.getdoc(obj)  # also dedents the docstring
-            if obj.__doc__:
-                obj.__doc__ %= self  # insert snippets after dedent
+            documented = cast(Any, obj)
+            documented.__doc__ = inspect.getdoc(
+                documented
+            )  # also dedents the docstring
+            if documented.__doc__ and pattern.search(documented.__doc__):
+                documented.__doc__ %= self  # insert snippets after dedent
         return obj
 
     def __setitem__(self, key, value):
@@ -180,71 +194,62 @@ _snippet_manager["units.in"] = _units_docstring.format(units="inches")
 _snippet_manager["units.em"] = _units_docstring.format(units="em-widths")
 
 
-# Style docstrings
-# NOTE: These are needed in a few different places
-def _aliases_note(*names):
-    """
-    Render a compact ``Aliases: ...`` note for a style parameter. The canonical
-    name leads the numpydoc field; the common documented synonyms go here so the
-    parameter reads cleanly instead of opening with a pile of alias names.
-    """
-    return "Aliases: " + ", ".join(f"``{name}``" for name in names) + "."
-
-
-_line_docstring = f"""
+# Style docstrings. Compatibility spellings are intentionally kept out of these
+# primary parameter docs; the registry-generated alias reference is authoritative.
+_line_docstring = """
 linewidth : unit-spec, default: :rc:`lines.linewidth`
-    The width of the line(s). {_aliases_note("lw", "linewidths")}
+    The width of the line(s).
     %(units.pt)s
 linestyle : str, default: :rc:`lines.linestyle`
-    The style of the line(s). {_aliases_note("ls", "linestyles")}
+    The style of the line(s).
 color : color-spec, optional
-    The color of the line(s). The property `cycle` is used by default. {_aliases_note("c", "colors")}
+    The color of the line(s). The property `cycle` is used by default.
 alpha : float, optional
-    The opacity of the line(s). Inferred from `color` by default. {_aliases_note("a", "alphas")}
+    The opacity of the line(s). Inferred from `color` by default.
 """
-_patch_docstring = f"""
+_patch_docstring = """
 linewidth : unit-spec, default: :rc:`patch.linewidth`
-    The edge width of the patch(es). {_aliases_note("lw", "linewidths")}
+    The edge width of the patch(es).
     %(units.pt)s
 linestyle : str, default: '-'
-    The edge style of the patch(es). {_aliases_note("ls", "linestyles")}
-edgecolor : color-spec, default: '{{edgecolor}}'
-    The edge color of the patch(es). {_aliases_note("ec", "edgecolors")}
+    The edge style of the patch(es).
+edgecolor : color-spec, default: '{edgecolor}'
+    The edge color of the patch(es).
 facecolor : color-spec, optional
-    The face color of the patch(es). The property `cycle` is used by default. {_aliases_note("fc", "facecolors", "fillcolor", "fillcolors")}
+    The face color of the patch(es). The property `cycle` is used by default.
 alpha : float, optional
-    The opacity of the patch(es). Inferred from `facecolor` and `edgecolor` by default. {_aliases_note("a", "alphas")}
+    The opacity of the patch(es). Inferred from `facecolor` and `edgecolor` by default.
 """
-_pcolor_collection_docstring = f"""
+_pcolor_collection_docstring = """
 linewidths : unit-spec, default: 0.3
-    The width of lines between grid boxes. {_aliases_note("lw", "linewidth")}
+    The width of lines between grid boxes.
     %(units.pt)s
 linestyles : str, default: '-'
-    The style of lines between grid boxes. {_aliases_note("ls", "linestyle")}
+    The style of lines between grid boxes.
 edgecolors : color-spec, default: 'k'
-    The color of lines between grid boxes. {_aliases_note("ec", "edgecolor")}
+    The color of lines between grid boxes.
 alpha : float, optional
-    The opacity of the grid boxes. Inferred from `cmap` by default. {_aliases_note("a", "alphas")}
+    The opacity of the grid boxes. Inferred from `cmap` by default.
 """
-_contour_collection_docstring = f"""
+_contour_collection_docstring = """
 linewidths : unit-spec, default: 0.3 or :rc:`lines.linewidth`
     The width of the line contours. Default is ``0.3`` when adding to filled contours
-    or :rc:`lines.linewidth` otherwise. {_aliases_note("lw", "linewidth")} %(units.pt)s
+    or :rc:`lines.linewidth` otherwise. %(units.pt)s
 linestyles : str, default: '-' or :rc:`contour.negative_linestyle`
     The style of the line contours. Default is ``'-'`` for positive contours and
-    :rcraw:`contour.negative_linestyle` for negative contours. {_aliases_note("ls", "linestyle")}
+    :rcraw:`contour.negative_linestyle` for negative contours.
 edgecolors : color-spec, default: 'k' or inferred
     The color of the line contours. Default is ``'k'`` when adding to filled contours
-    or inferred from `color` or `cmap` otherwise. {_aliases_note("ec", "edgecolor")}
+    or inferred from `color` or `cmap` otherwise.
 alpha : float, optional
-    The opacity of the contours. Inferred from `edgecolors` by default. {_aliases_note("a", "alphas")}
+    The opacity of the contours. Inferred from `edgecolors` by default.
 """
-_text_docstring = f"""
+_text_docstring = """
 fontfamily : str, optional
     The font typeface name (e.g., ``'Fira Math'``) or font family name (e.g.,
-    ``'serif'``). Matplotlib falls back to the system default if not found. {_aliases_note("family", "name", "fontname")}
+    ``'serif'``). Matplotlib falls back to the system default if not found.
 fontsize : unit-spec or str, optional
-    The font size. {_aliases_note("size")} %(units.pt)s
+    The font size. %(units.pt)s
     This can also be a string indicating some scaling relative to
     :rcraw:`font.size`. The sizes and scalings are shown below. The
     scalings ``'med'``, ``'med-small'``, and ``'med-large'`` are

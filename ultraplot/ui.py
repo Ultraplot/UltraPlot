@@ -9,7 +9,11 @@ from . import axes as paxes
 from . import figure as pfigure
 from . import gridspec as pgridspec
 from ._subplots import SubplotManager
+from .figure import Figure
 from .internals import (
+    _canonicalize_kwargs,
+    _figure_format_alias_scopes,
+    _format_alias_scopes,
     _not_none,
     _pop_params,
     _pop_props,
@@ -125,7 +129,7 @@ def isinteractive():
 
 
 @docstring._snippet_manager
-def figure(**kwargs):
+def figure(**kwargs) -> Figure:
     """
     Create an empty figure. Subplots can be subsequently added using
     `~ultraplot.figure.Figure.add_subplot` or `~ultraplot.figure.Figure.subplots`.
@@ -153,7 +157,7 @@ def figure(**kwargs):
 
 
 @docstring._snippet_manager
-def subplot(**kwargs):
+def subplot(**kwargs) -> tuple[Figure, paxes.Axes]:
     """
     Return a figure and a single subplot.
     This command is analogous to `matplotlib.pyplot.subplot`,
@@ -181,6 +185,9 @@ def subplot(**kwargs):
     matplotlib.figure.Figure
     """
     _parse_figsize(kwargs)
+    kwargs = _canonicalize_kwargs("subplot", kwargs)
+    kwargs = _canonicalize_kwargs("gridspec", kwargs)
+    kwargs = _canonicalize_kwargs(_format_alias_scopes, kwargs)
     rc_kw, rc_mode = _pop_rc(kwargs)
     kwsub = _pop_props(kwargs, "patch")  # e.g. 'color'
     # NOTE: Introspect the manager, which owns these parameters, rather than the
@@ -189,6 +196,9 @@ def subplot(**kwargs):
     kwsub.update(_pop_params(kwargs, SubplotManager.parse_proj))
     for sig in paxes.Axes._format_signatures.values():
         kwsub.update(_pop_params(kwargs, sig))
+    for key in ("ternary_sum", "corners", "rotation"):
+        if key in kwargs:
+            kwsub[key] = kwargs.pop(key)
     kwargs["aspect"] = kwsub.pop("aspect", None)  # keyword conflict
     fig = figure(rc_kw=rc_kw, **kwargs)
     ax = fig.add_subplot(rc_kw=rc_kw, **kwsub)
@@ -196,7 +206,7 @@ def subplot(**kwargs):
 
 
 @docstring._snippet_manager
-def subplots(*args, **kwargs):
+def subplots(*args, **kwargs) -> tuple[Figure, pgridspec.SubplotGrid]:
     """
     Return a figure and an arbitrary grid of subplots.
     This command is analogous to `matplotlib.pyplot.subplots`,
@@ -229,6 +239,9 @@ def subplots(*args, **kwargs):
     matplotlib.figure.Figure
     """
     _parse_figsize(kwargs)
+    kwargs = _canonicalize_kwargs("subplot", kwargs)
+    kwargs = _canonicalize_kwargs("gridspec", kwargs)
+    kwargs = _canonicalize_kwargs(_figure_format_alias_scopes, kwargs)
     rc_kw, rc_mode = _pop_rc(kwargs)
     kwsubs = _pop_props(kwargs, "patch")  # e.g. 'color'
     kwsubs.update(_pop_params(kwargs, SubplotManager.add_subplots))
@@ -236,6 +249,9 @@ def subplots(*args, **kwargs):
     for sig in paxes.Axes._format_signatures.values():
         kwsubs.update(_pop_params(kwargs, sig))
     for key in ("subplot_kw", "gridspec_kw"):  # deprecated args
+        if key in kwargs:
+            kwsubs[key] = kwargs.pop(key)
+    for key in ("ternary_sum", "corners", "rotation"):
         if key in kwargs:
             kwsubs[key] = kwargs.pop(key)
     kwargs["aspect"] = kwsubs.pop("aspect", None)  # keyword conflict

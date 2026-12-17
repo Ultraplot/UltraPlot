@@ -6,6 +6,8 @@ The figure class used for all ultraplot figures.
 import functools
 import inspect
 import os
+from contextlib import ExitStack
+from typing import Callable, TypeVar, cast
 
 try:
     from typing import Any, Iterable, List, Optional, Tuple, Union
@@ -24,14 +26,20 @@ except:
     from typing_extensions import override
 
 from . import axes as paxes
-from .axes._formatting import pop_axis_format_kwargs
+from .axes._formatting import (
+    GENERIC_AXIS_FORMAT_KEYS,
+    axis_format_requires_layout,
+    pop_axis_format_kwargs,
+)
+from . import _sharing as psharing
 from . import constructor
 from . import gridspec as pgridspec
 from . import legend as plegend
-from .config import rc, rc_matplotlib
+from ._config import rc, rc_matplotlib
 from .internals.projections import finalize_projection_kwargs
 from .internals import (
     _alias_kwargs,
+    _canonicalize_kwargs,
     _not_none,
     _pop_params,
     _pop_rc,
@@ -42,12 +50,20 @@ from .internals import (
     labels,
     warnings,
 )
+from ._layout import _LayoutTransaction
 from ._subplots import SubplotManager
 from .utils import _Crawler, units
 
 __all__ = [
     "Figure",
 ]
+
+_F = TypeVar("_F", bound=Callable[..., Any])
+
+
+def _any_not_none(*values):
+    """Return whether at least one value is not ``None``."""
+    return any(value is not None for value in values)
 
 
 # Preset figure widths or sizes based on academic journal recommendations
@@ -92,15 +108,10 @@ refwidth, refheight : unit-spec, default: :rc:`subplots.refwidth`
     %(units.in)s
     Ignored if `figwidth`, `figheight`, or `figsize` was passed. If you
     specify just one, `refaspect` will be respected.
-ref, aspect, axwidth, axheight
-    Aliases for `refnum`, `refaspect`, `refwidth`, `refheight`.
-    *These may be deprecated in a future release.*
 figwidth, figheight : unit-spec, optional
     The figure width and height. Default behavior is to use `refwidth`.
     %(units.in)s
     If you specify just one, `refaspect` will be respected.
-width, height
-    Aliases for `figwidth`, `figheight`.
 figsize : 2-tuple, optional
     Tuple specifying the figure ``(width, height)``.
 sharex, sharey, share \
@@ -124,6 +135,15 @@ default: :rc:`subplots.share`
 
     Explicit sharing levels (``0`` to ``4`` and aliases) still force sharing
     attempts and can emit warnings for incompatible axes.
+sharexlabels, shareylabels : bool, optional
+    Override whether the x or y axis-title text (``xlabel`` or ``ylabel``) is
+    shared. By default this is enabled by sharing levels 1 and above.
+sharexlimits, shareylimits : bool, optional
+    Override whether limits, scales, tick locations, and formatters are shared.
+    By default this is enabled by sharing levels 2 and above.
+sharexticklabels, shareyticklabels : bool, optional
+    Override whether tick labels are suppressed on interior axes. By default
+    this is enabled by sharing levels 3 and above.
 
 spanx, spany, span : bool or {0, 1}, default: :rc:`subplots.span`
     Whether to use "spanning" axis labels for the *x* axis, *y* axis, or both
@@ -213,7 +233,7 @@ nrows, ncols : int, default: 1
     The number of rows and columns in the subplot grid. Ignored
     if `array` was passed. Use these arguments for simple subplot grids.
 order : {'C', 'F'}, default: 'C'
-    Whether subplots are numbered in column-major (``'C'``) or row-major (``'F'``)
+    Whether subplots are numbered in row-major (``'C'``) or column-major (``'F'``)
     order. Analogous to `numpy.array` ordering. This controls the order that
     subplots appear in the `SubplotGrid` returned by this function, and the order
     of subplot a-b-c labels (see `~ultraplot.axes.Axes.format`).
@@ -223,25 +243,25 @@ order : {'C', 'F'}, default: 'C'
     two options:
 
     * Pass a *list* of projection specifications, one for each subplot.
-      For example, ``uplt.subplots(ncols=2, proj=('cart', 'robin'))``.
+      For example, ``uplt.subplots(ncols=2, projection=('cart', 'robin'))``.
     * Pass a *dictionary* of projection specifications, where the
       keys are integers or tuples of integers that indicate the projection
       to use for the corresponding subplot number(s). If a key is not
       provided, the default projection ``'cartesian'`` is used. For example,
-      ``uplt.subplots(ncols=4, proj={2: 'cyl', (3, 4): 'stere'})`` creates
+      ``uplt.subplots(ncols=4, projection={2: 'cyl', (3, 4): 'stere'})`` creates
       a figure with a default Cartesian axes for the first subplot, a Mercator
       projection for the second subplot, and a Stereographic projection
       for the third and fourth subplots.
 
 %(axes.proj_kw)s
     If dictionary of properties, applies globally. If list or dictionary of
-    dictionaries, applies to specific subplots, as with `proj`. For example,
-    ``uplt.subplots(ncols=2, proj='cyl', proj_kw=({'lon_0': 0}, {'lon_0': 180})``
+    dictionaries, applies to specific subplots, as with `projection`. For example,
+    ``uplt.subplots(ncols=2, projection='cyl', projection_kw=({'lon0': 0}, {'lon0': 180})``
     centers the projection in the left subplot on the prime meridian and in the
     right subplot on the international dateline.
 %(axes.backend)s
     If string, applies to all subplots. If list or dict, applies to specific
-    subplots, as with `proj`.
+    subplots, as with `projection`.
 %(gridspec.shared)s
 %(gridspec.vector)s
 %(gridspec.tight)s
@@ -618,6 +638,7 @@ def _add_canvas_preprocessor(canvas, method, cache=False):
 
         skip_autolayout = getattr(fig, "_skip_autolayout", False)
         layout_dirty = getattr(fig, "_layout_dirty", False)
+        needs_layout = not getattr(fig, "_layout_initialized", False) or layout_dirty
         saving_frame_count = getattr(fig, "_saving_frame_count", 0)
         lock_tight_during_save = (
             getattr(self, "_is_saving", False)
@@ -639,7 +660,16 @@ def _add_canvas_preprocessor(canvas, method, cache=False):
         ctx1 = fig._context_adjusting(cache=cache)
         ctx2 = fig._context_authorized()  # skip backend set_constrained_layout()
         ctx3 = rc.context(fig._render_context)  # draw with figure-specific setting
-        with ctx1, ctx2, ctx3:
+        ctx4 = (
+            _LayoutTransaction(
+                fig,
+                cache_ticks=not getattr(fig, "_disable_axis_tick_cache", False),
+                cache_extents=not getattr(fig, "_disable_layout_extent_cache", False),
+            )
+            if needs_layout
+            else context._empty_context()
+        )
+        with ctx1, ctx2, ctx3, ctx4:
             needs_post_layout = False
             if not fig._layout_initialized or layout_dirty:
                 fig.auto_layout(tight=False if lock_tight_during_save else None)
@@ -648,10 +678,26 @@ def _add_canvas_preprocessor(canvas, method, cache=False):
                 needs_post_layout = (
                     not lock_tight_during_save and _needs_post_tight_layout(fig)
                 )
-            result = func(self, *args, **kwargs)
+            selective = getattr(fig, "_selective_draw_manager", None)
+            if (
+                method != "print_figure"
+                and selective is not None
+                and not needs_layout
+                and selective.draw_if_possible()
+            ):
+                return None
+
+            def _draw_context():
+                if method != "print_figure" and selective is not None:
+                    return selective.full_draw_context()
+                return context._empty_context()
+
+            with _draw_context():
+                result = func(self, *args, **kwargs)
             if needs_post_layout:
                 fig.auto_layout()
-                result = func(self, *args, **kwargs)
+                with _draw_context():
+                    result = func(self, *args, **kwargs)
             if method == "print_figure" and getattr(self, "_is_saving", False):
                 fig._saving_frame_count = saving_frame_count + 1
             elif not getattr(self, "_is_saving", False):
@@ -663,7 +709,7 @@ def _add_canvas_preprocessor(canvas, method, cache=False):
     return canvas
 
 
-def _clear_border_cache(func):
+def _clear_border_cache(func: _F) -> _F:
     """
     Decorator that clears the border cache after function execution.
     """
@@ -675,7 +721,7 @@ def _clear_border_cache(func):
             delattr(self, "_cached_border_axes")
         return result
 
-    return wrapper
+    return cast(_F, wrapper)
 
 
 class Figure(mfigure.Figure):
@@ -721,14 +767,7 @@ class Figure(mfigure.Figure):
 
     @docstring._obfuscate_kwargs
     @docstring._snippet_manager
-    @_alias_kwargs(
-        refnum=("ref",),
-        refaspect=("aspect",),
-        refwidth=("axwidth",),
-        refheight=("axheight",),
-        figwidth=("width",),
-        figheight=("height",),
-    )
+    @_alias_kwargs("figure.init")
     def __init__(
         self,
         *,
@@ -742,6 +781,12 @@ class Figure(mfigure.Figure):
         sharex=None,
         sharey=None,
         share=None,  # used for default spaces
+        sharexlabels=None,
+        shareylabels=None,
+        sharexlimits=None,
+        shareylimits=None,
+        sharexticklabels=None,
+        shareyticklabels=None,
         spanx=None,
         spany=None,
         span=None,
@@ -823,6 +868,12 @@ class Figure(mfigure.Figure):
             sharex=sharex,
             sharey=sharey,
             share=share,
+            sharexlabels=sharexlabels,
+            shareylabels=shareylabels,
+            sharexlimits=sharexlimits,
+            shareylimits=shareylimits,
+            sharexticklabels=sharexticklabels,
+            shareyticklabels=shareyticklabels,
             spanx=spanx,
             spany=spany,
             span=span,
@@ -971,7 +1022,23 @@ class Figure(mfigure.Figure):
         return int(value), False
 
     def _init_sharing(
-        self, *, sharex, sharey, share, spanx, spany, span, alignx, aligny, align
+        self,
+        *,
+        sharex,
+        sharey,
+        share,
+        sharexlabels,
+        shareylabels,
+        sharexlimits,
+        shareylimits,
+        sharexticklabels,
+        shareyticklabels,
+        spanx,
+        spany,
+        span,
+        alignx,
+        aligny,
+        align,
     ):
         """
         Resolve share, span, and align settings.
@@ -982,16 +1049,34 @@ class Figure(mfigure.Figure):
         sharey, sharey_auto = self._normalize_share(sharey)
         self._sharex = int(sharex)
         self._sharey = int(sharey)
+        self._sharex_labels = bool(sharex > 0 if sharexlabels is None else sharexlabels)
+        self._sharey_labels = bool(sharey > 0 if shareylabels is None else shareylabels)
+        self._sharex_limits = bool(sharex > 1 if sharexlimits is None else sharexlimits)
+        self._sharey_limits = bool(sharey > 1 if shareylimits is None else shareylimits)
+        self._sharex_ticklabels = bool(
+            sharex > 2 if sharexticklabels is None else sharexticklabels
+        )
+        self._sharey_ticklabels = bool(
+            sharey > 2 if shareyticklabels is None else shareyticklabels
+        )
+        self._sync_axis_sharing_level("x")
+        self._sync_axis_sharing_level("y")
         self._sharex_auto = bool(sharex_auto)
         self._sharey_auto = bool(sharey_auto)
         self._share_incompat_warned = False
 
         # Span and align settings
         spanx = _not_none(
-            spanx, span, False if not sharex else None, rc["subplots.span"]
+            spanx,
+            span,
+            False if not self._sharex_labels else None,
+            rc["subplots.span"],
         )
         spany = _not_none(
-            spany, span, False if not sharey else None, rc["subplots.span"]
+            spany,
+            span,
+            False if not self._sharey_labels else None,
+            rc["subplots.span"],
         )
         if spanx and (alignx or align):
             warnings._warn_ultraplot('"alignx" has no effect when spanx=True.')
@@ -1018,6 +1103,7 @@ class Figure(mfigure.Figure):
         self._skip_autolayout = False
         self._includepanels = None
         self._render_context = {}
+        kwargs = _canonicalize_kwargs("figure.format", kwargs)
         rc_kw, rc_mode = _pop_rc(kwargs)
         kw_format = _pop_params(kwargs, self._format_signature)
         if figwidth is not None and figheight is not None:
@@ -1061,6 +1147,13 @@ class Figure(mfigure.Figure):
         d["bottom"] = rc["bottomlabel.sharedpad"]
         d["top"] = rc["toplabel.sharedpad"]
 
+    def _invalidate_layout(self, *, reset=False):
+        """Mark automatic layout stale, optionally discarding persistent state."""
+        self._layout_dirty = True
+        if reset:
+            self._layout_initialized = False
+            self.__dict__.pop("_layout_extent_store", None)
+
     @_clear_border_cache
     def clear(self, keep_observers=False):
         """
@@ -1082,8 +1175,7 @@ class Figure(mfigure.Figure):
         super().clear(keep_observers=keep_observers)
         self._subplots.reset()
         self._panel_dict = {"left": [], "right": [], "bottom": [], "top": []}
-        self._layout_initialized = False
-        self._layout_dirty = True
+        self._invalidate_layout(reset=True)
         self._init_super_labels()
 
     @override
@@ -1111,6 +1203,28 @@ class Figure(mfigure.Figure):
         finally:
             if self.dpi != dpi:
                 mfigure.Figure.set_dpi(self, dpi)
+
+    def _blit_manager(self, *artists, bbox=None):
+        """
+        Return a manager for efficient updates of changing artists.
+
+        Parameters
+        ----------
+        *artists : `~matplotlib.artist.Artist`
+            Artists that will change between updates.
+        bbox : `~matplotlib.transforms.Bbox` or object with a ``bbox`` attribute, optional
+            Region to cache and blit. By default, the union of the artists'
+            axes bounding boxes is used.
+
+        Returns
+        -------
+        `~ultraplot._animation._BlitManager`
+            Manager that restores the cached static background and redraws only
+            the supplied artists.
+        """
+        from ._animation import _BlitManager
+
+        return _BlitManager(self.canvas, artists, bbox=bbox)
 
     def _is_auto_share_mode(self, which: str) -> bool:
         """Return whether a given axis uses auto-share mode."""
@@ -1308,8 +1422,7 @@ class Figure(mfigure.Figure):
         if which not in ("x", "y"):
             return
 
-        share_level = self._sharex if which == "x" else self._sharey
-        if share_level <= 1:
+        if not getattr(self, f"_share{which}_limits"):
             return
 
         get_auto = f"get_autoscale{which}_on"
@@ -1526,6 +1639,21 @@ class Figure(mfigure.Figure):
 
             # Apply baseline to all axes in the group (including panels)
             for axi in group_axes:
+                # Skip unshared AstroAxes so panels pointing at different sky
+                # fields or pixel scales do not lose their coordinate labels.
+                if (
+                    astro_cls is not None
+                    and isinstance(axi, astro_cls)
+                    and not getattr(axi, "_panel_side", None)
+                ):
+                    is_shared = getattr(axi, f"_share{axis}", None) is not None or any(
+                        getattr(other, f"_share{axis}", None) is axi
+                        for other in axes
+                        if other is not axi
+                    )
+                    if not is_shared:
+                        continue
+
                 # Respect figure border sides and panel opposite sides
                 masked = self._apply_border_mask(axi, baseline, sides, outer_axes)
 
@@ -1649,9 +1777,10 @@ class Figure(mfigure.Figure):
         adjacent panels. Fixes the original variable leak by checking any relevant side.
         """
         level = getattr(self, f"_share{axis}")
-        # If figure-level sharing is disabled (0/False), don't promote due to panels
-        if not level or (isinstance(level, (int, float)) and level < 1):
-            return level
+        ticklabels = getattr(self, f"_share{axis}_ticklabels")
+        # If tick-label suppression is disabled, don't promote due to panels.
+        if not ticklabels:
+            return min(level, 2)
 
         # Panel group-level sharing
         if getattr(axi, f"_panel_share{axis}_group", None):
@@ -1918,8 +2047,11 @@ class Figure(mfigure.Figure):
                 if label.get_text() and not label.get_text().strip():
                     label.set_visible(False)
             if isinstance(obj, paxes.Axes):
-                bbox = obj.get_tightbbox(
-                    renderer, include_subset_titles=include_subset_titles
+                bbox = self._get_layout_axes_bbox(
+                    obj,
+                    renderer,
+                    include_subset_titles=include_subset_titles,
+                    use_cache=not exclude_spanning_axis_labels,
                 )
             else:
                 bbox = obj.get_tightbbox(renderer)  # cannot use cached bbox
@@ -1936,6 +2068,74 @@ class Figure(mfigure.Figure):
             pad = self._suplabel_pad[side] / 72
             pad = pad / width if side in ("left", "right") else pad / height
         return min(cs) - pad if side in ("left", "bottom") else max(cs) + pad
+
+    def _get_layout_axes_bbox(
+        self,
+        axes,
+        renderer,
+        *,
+        include_subset_titles=True,
+        use_cache=True,
+    ):
+        """Return an axes bbox using the active relative-outset store."""
+        transaction = getattr(self, "_layout_transaction", None)
+        store = transaction.extents if transaction is not None else None
+        if store is not None:
+            return store.get_tightbbox(
+                axes,
+                renderer,
+                include_subset_titles=include_subset_titles,
+                use_cache=use_cache,
+            )
+        try:
+            return axes.get_tightbbox(
+                renderer, include_subset_titles=include_subset_titles
+            )
+        except TypeError:
+            return axes.get_tightbbox(renderer)
+
+    def _get_layout_tightbbox(self, renderer):
+        """
+        Return the figure tight bbox while reusing relative axes outsets.
+
+        This mirrors matplotlib's ``Figure.get_tightbbox`` but routes axes
+        measurements through the active relative-outset store.
+        """
+        artists = [
+            artist
+            for artist in self.get_children()
+            if (
+                artist not in self.axes
+                and artist.get_visible()
+                and artist.get_in_layout()
+            )
+        ]
+        bboxes = []
+        for artist in artists:
+            bbox = artist.get_tightbbox(renderer)
+            if bbox is not None:
+                bboxes.append(bbox)
+
+        for axes in self.axes:
+            if not axes.get_visible():
+                continue
+            bbox = self._get_layout_axes_bbox(axes, renderer)
+            if bbox is not None:
+                bboxes.append(bbox)
+
+        bboxes = [
+            bbox
+            for bbox in bboxes
+            if (
+                np.isfinite(bbox.width)
+                and np.isfinite(bbox.height)
+                and (bbox.width != 0 or bbox.height != 0)
+            )
+        ]
+        if not bboxes:
+            return self.bbox_inches
+        bbox = mtransforms.Bbox.union(bboxes)
+        return mtransforms.TransformedBbox(bbox, self.dpi_scale_trans.inverted())
 
     def _get_renderer(self):
         """
@@ -2070,10 +2270,19 @@ class Figure(mfigure.Figure):
         # Panel labels: for non-sharing panels, keep labels on the outer edges of the
         # full stack. For shared panels, only propagate the panel-side labels where
         # the existing sharing logic expects them (top/right).
+        astro_cls = paxes.get_astro_axes_class()
+        is_custom_tick_axes = isinstance(ax, paxes.GeoAxes) or (
+            astro_cls is not None and isinstance(ax, astro_cls)
+        )
         if side == "top":
             if not share and not filled:
-                ax.xaxis.tick_bottom()
-                ax.xaxis.set_label_position("bottom")
+                if is_custom_tick_axes:
+                    ax._set_ticklabel_state(
+                        "x", {"labelbottom": True, "labeltop": False}
+                    )
+                else:
+                    ax.xaxis.tick_bottom()
+                    ax.xaxis.set_label_position("bottom")
                 pax.xaxis.set_tick_params(
                     **{
                         pax._label_key("labeltop"): True,
@@ -2090,8 +2299,13 @@ class Figure(mfigure.Figure):
                 )
         elif side == "right":
             if not share and not filled:
-                ax.yaxis.tick_left()
-                ax.yaxis.set_label_position("left")
+                if is_custom_tick_axes:
+                    ax._set_ticklabel_state(
+                        "y", {"labelleft": True, "labelright": False}
+                    )
+                else:
+                    ax.yaxis.tick_left()
+                    ax.yaxis.set_label_position("left")
                 pax.yaxis.set_tick_params(
                     **{
                         pax._label_key("labelright"): True,
@@ -2122,7 +2336,7 @@ class Figure(mfigure.Figure):
         """
         Add a figure panel.
         """
-        self._layout_dirty = True
+        self._invalidate_layout()
         # Interpret args and enforce sensible keyword args
         side = _translate_loc(side, "panel", default="right")
         if side in ("left", "right"):
@@ -2172,6 +2386,240 @@ class Figure(mfigure.Figure):
             if isinstance(ax, paxes.GeoAxes) and hasattr(ax, "set_global"):
                 ax.set_global()
 
+    def _axis_sharing_enabled(self, which):
+        """Return whether any sharing component is enabled for an axis."""
+        return any(
+            getattr(self, f"_share{which}_{component}")
+            for component in ("labels", "limits", "ticklabels")
+        )
+
+    @staticmethod
+    def _normalize_axis_directions(axis):
+        """Normalize a public x/y axis selector."""
+        if axis in (None, "both", "xy", "yx"):
+            return ("x", "y")
+        if axis in ("x", "y"):
+            return (axis,)
+        raise ValueError(
+            f"Invalid axis {axis!r}. Expected 'x', 'y', 'both', 'xy', or 'yx'."
+        )
+
+    def get_axis_sharing(self, axis=None):
+        """
+        Return the active axis-sharing state.
+
+        Parameters
+        ----------
+        axis : {'x', 'y', 'both', 'xy', 'yx'}, optional
+            Axis direction. Passing ``None`` or ``'both'`` returns states for
+            both directions.
+
+        Returns
+        -------
+        dict
+            For one direction, a dictionary containing ``level``, ``labels``,
+            ``limits``, ``ticklabels``, and ``auto``. For both directions, a
+            dictionary mapping ``'x'`` and ``'y'`` to those state dictionaries.
+
+        Notes
+        -----
+        ``labels`` refers to axis-title text (``xlabel`` and ``ylabel``), while
+        ``ticklabels`` controls suppression of tick labels on interior axes.
+        The component booleans are authoritative. ``level`` is the highest active
+        legacy sharing level and may not fully describe non-cumulative overrides.
+
+        See also
+        --------
+        Figure.set_axis_sharing
+        """
+
+        def _get(which):
+            return {
+                "level": getattr(self, f"_share{which}"),
+                "labels": getattr(self, f"_share{which}_labels"),
+                "limits": getattr(self, f"_share{which}_limits"),
+                "ticklabels": getattr(self, f"_share{which}_ticklabels"),
+                "auto": getattr(self, f"_share{which}_auto"),
+            }
+
+        directions = self._normalize_axis_directions(axis)
+        states = {which: _get(which) for which in directions}
+        return states[directions[0]] if len(directions) == 1 else states
+
+    def set_axis_sharing(
+        self,
+        axis="both",
+        *,
+        level=None,
+        labels=None,
+        limits=None,
+        ticklabels=None,
+    ):
+        """
+        Set or restore axis-sharing components after figure creation.
+
+        Parameters
+        ----------
+        axis : {'x', 'y', 'both', 'xy', 'yx'}, default: 'both'
+            Axis direction to update.
+        level : {0, False, 1, 'labels', 'labs', 2, 'limits', 'lims', 3, True, 4, 'all', 'auto'}, optional
+            Apply a standard sharing preset. Individual component arguments
+            override the corresponding part of the preset.
+        labels : bool, optional
+            Share axis-title text (``xlabel`` or ``ylabel``).
+        limits : bool, optional
+            Share limits, scales, tick locations, and formatters.
+        ticklabels : bool, optional
+            Suppress tick labels on interior axes.
+
+        Notes
+        -----
+        Local or sparse ``format`` calls can reduce sharing in the affected
+        direction. Use this method to deliberately restore it, for example
+        ``fig.set_axis_sharing('x', level=3)``.
+
+        See also
+        --------
+        Figure.get_axis_sharing
+        Figure.format
+        """
+        if all(value is None for value in (level, labels, limits, ticklabels)):
+            return
+        directions = self._normalize_axis_directions(axis)
+        normalized = auto = None
+        if level is not None:
+            normalized, auto = self._normalize_share(level)
+        for which in directions:
+            old_ticklabels = getattr(self, f"_share{which}_ticklabels")
+            if normalized is not None:
+                setattr(self, f"_share{which}", normalized)
+                setattr(self, f"_share{which}_labels", normalized > 0)
+                setattr(self, f"_share{which}_limits", normalized > 1)
+                setattr(self, f"_share{which}_ticklabels", normalized > 2)
+                setattr(self, f"_share{which}_auto", auto)
+            else:
+                setattr(self, f"_share{which}_auto", False)
+            for component, value in (
+                ("labels", labels),
+                ("limits", limits),
+                ("ticklabels", ticklabels),
+            ):
+                if value is not None:
+                    setattr(self, f"_share{which}_{component}", bool(value))
+            if not getattr(self, f"_share{which}_labels"):
+                setattr(self, f"_span{which}", False)
+                self._clear_share_label_groups(target=which)
+            self._sync_axis_sharing_level(which)
+            self._rebuild_axis_sharing(which)
+            if old_ticklabels and not getattr(self, f"_share{which}_ticklabels"):
+                self._restore_axis_ticklabels(which)
+        self._invalidate_layout()
+
+    def _sync_axis_sharing_level(self, which):
+        """Synchronize the legacy level with the active sharing components."""
+        previous = getattr(self, f"_share{which}")
+        labels = getattr(self, f"_share{which}_labels")
+        limits = getattr(self, f"_share{which}_limits")
+        ticklabels = getattr(self, f"_share{which}_ticklabels")
+        level = max(1 if labels else 0, 2 if limits else 0, 3 if ticklabels else 0)
+        if previous == 4 and limits:
+            level = 4
+        setattr(self, f"_share{which}", level)
+
+    def _update_axis_sharing_for_format(
+        self, which, *, labels=False, limits=False, ticklabels=False
+    ):
+        """Disable sharing components contradicted by local format values."""
+        if labels:
+            setattr(self, f"_share{which}_labels", False)
+            setattr(self, f"_span{which}", False)
+            self._clear_share_label_groups(target=which)
+        if limits or ticklabels:
+            restore_ticklabels = getattr(self, f"_share{which}_ticklabels")
+            setattr(self, f"_share{which}_ticklabels", False)
+        if limits:
+            setattr(self, f"_share{which}_limits", False)
+        if labels or limits or ticklabels:
+            self._sync_axis_sharing_level(which)
+        if limits:
+            self._rebuild_axis_sharing(which)
+        if (limits or ticklabels) and restore_ticklabels:
+            self._restore_axis_ticklabels(which)
+
+    def _restore_axis_ticklabels(self, which):
+        """Restore labels hidden only by subplot tick-label sharing."""
+        sides = ("bottom", "top") if which == "x" else ("left", "right")
+        astro_cls = paxes.get_astro_axes_class()
+        for ax in self._iter_axes(hidden=False, children=False, panels=False):
+            is_custom_tick_axes = isinstance(ax, paxes.GeoAxes) or (
+                astro_cls is not None and isinstance(ax, astro_cls)
+            )
+            state_getter = getattr(ax, "_get_axis_style_state", None)
+            state = state_getter(which) if state_getter is not None else {}
+            loc = state.get("ticklabelloc")
+            if is_custom_tick_axes:
+                if loc is None:
+                    current = ax._get_ticklabel_state(which)
+                    visibility = {
+                        f"label{side}": bool(
+                            current.get(f"label{side}", False) or side == sides[0]
+                        )
+                        for side in sides
+                    }
+                else:
+                    aliases = {side[0]: side for side in sides}
+                    if isinstance(loc, str):
+                        loc = loc.lower()
+                        if loc in ("none", "neither"):
+                            active = ()
+                        elif loc == "both":
+                            active = sides
+                        else:
+                            active = (aliases.get(loc, loc),)
+                    else:
+                        active = tuple(loc)
+                    visibility = {f"label{side}": side in active for side in sides}
+                ax._set_ticklabel_state(which, visibility)
+                continue
+            axis = getattr(ax, f"{which}axis", None)
+            if axis is None or not hasattr(axis, "get_tick_params"):
+                continue
+            # Matplotlib <= 3.9 reports x-axis tick parameters using the
+            # generic ``left``/``right`` names, while newer versions use
+            # ``bottom``/``top``. Use the same compatibility mapping as the
+            # sharing code both to inspect the tick side and to restore its
+            # corresponding label side.
+            labels = tuple(ax._label_key(f"label{side}") for side in sides)
+            tick_sides = tuple(label.removeprefix("label") for label in labels)
+            params = axis.get_tick_params()
+            if loc is None:
+                visibility = {
+                    label: bool(
+                        params.get(label, False) or params.get(tick_side, False)
+                    )
+                    for tick_side, label in zip(tick_sides, labels)
+                }
+            else:
+                aliases = {side[0]: side for side in sides}
+                if isinstance(loc, str):
+                    loc = loc.lower()
+                    if loc in ("none", "neither"):
+                        active = ()
+                    elif loc == "both":
+                        active = sides
+                    else:
+                        active = (aliases.get(loc, loc),)
+                else:
+                    active = tuple(loc)
+                visibility = {
+                    label: side in active for side, label in zip(sides, labels)
+                }
+            axis.set_tick_params(which="both", **visibility)
+
+    def _rebuild_axis_sharing(self, which):
+        """Rebuild axis relationships from the orthogonal sharing flags."""
+        psharing.rebuild_axis_sharing(self, which)
+
     def _toggle_axis_sharing(
         self,
         *,
@@ -2198,10 +2646,16 @@ class Figure(mfigure.Figure):
             return
         axes = list(self._iter_axes(hidden=hidden, children=children, panels=panels))
 
+        if which in ("x", "y"):
+            share, _ = self._normalize_share(share)
         if which == "x":
             self._sharex = share
         elif which == "y":
             self._sharey = share
+        if which in ("x", "y"):
+            setattr(self, f"_share{which}_labels", bool(share > 0))
+            setattr(self, f"_share{which}_limits", bool(share > 1))
+            setattr(self, f"_share{which}_ticklabels", bool(share > 2))
 
         # Unshare first if needed
         if share == 0:
@@ -3236,28 +3690,28 @@ class Figure(mfigure.Figure):
 
     @docstring._concatenate_inherited
     @docstring._snippet_manager
-    def add_subplot(self, *args, **kwargs):
+    def add_subplot(self, *args, **kwargs) -> paxes.Axes:
         """
         %(figure.subplot)s
         """
         return self._add_subplot(*args, **kwargs)
 
     @docstring._snippet_manager
-    def subplot(self, *args, **kwargs):  # shorthand
+    def subplot(self, *args, **kwargs) -> paxes.Axes:  # shorthand
         """
         %(figure.subplot)s
         """
         return self._add_subplot(*args, **kwargs)
 
     @docstring._snippet_manager
-    def add_subplots(self, *args, **kwargs):
+    def add_subplots(self, *args, **kwargs) -> pgridspec.SubplotGrid:
         """
         %(figure.subplots)s
         """
         return self._add_subplots(*args, **kwargs)
 
     @docstring._snippet_manager
-    def subplots(self, *args, **kwargs):
+    def subplots(self, *args, **kwargs) -> pgridspec.SubplotGrid:
         """
         %(figure.subplots)s
         """
@@ -3319,6 +3773,9 @@ class Figure(mfigure.Figure):
         # WARNING: Tried to avoid two figure resizes but made
         # subsequent tight layout really weird. Have to resize twice.
         _draw_content()
+        transaction = getattr(self, "_layout_transaction", None)
+        if transaction is not None:
+            transaction.refresh()
         if not gs:
             return
         if aspect:
@@ -3334,27 +3791,26 @@ class Figure(mfigure.Figure):
         "0.10.0", mathtext_fallback="uplt.rc.mathtext_fallback = {}"
     )
     @docstring._snippet_manager
+    @_alias_kwargs("figure.format")
+    @_alias_kwargs("axes.format")
+    @_alias_kwargs("cartesian.format")
+    @_alias_kwargs("geo.format")
+    @_alias_kwargs("polar.format")
+    @_alias_kwargs("taylor.format")
     def format(
         self,
         axs=None,
         *,
-        figtitle=None,
         suptitle=None,
         suptitle_kw=None,
-        llabels=None,
         leftlabels=None,
         leftlabels_kw=None,
-        rlabels=None,
         rightlabels=None,
         rightlabels_kw=None,
-        blabels=None,
         bottomlabels=None,
         bottomlabels_kw=None,
-        tlabels=None,
         toplabels=None,
         toplabels_kw=None,
-        rowlabels=None,
-        collabels=None,  # aliases
         includepanels=None,
         **kwargs,
     ):
@@ -3366,6 +3822,10 @@ class Figure(mfigure.Figure):
         ----------
         axs : sequence of `~ultraplot.axes.Axes`, optional
             The axes to format. Default is the numbered subplots.
+            Axes-format arguments may be dictionaries mapping one-based positions
+            in this sequence to values, for example ``xlabel={1: 'First',
+            (2, 3): 'Others'}``. Dictionaries with string keys remain ordinary
+            style dictionaries.
         %(figure.format)s
 
         Important
@@ -3377,6 +3837,14 @@ class Figure(mfigure.Figure):
         We explicitly document these arguments here because it is common to
         change them for specific figures. But many :ref:`other configuration
         settings <ug_format>` can be passed to ``format`` too.
+
+        Notes
+        -----
+        When formatting fewer than all axes, parameters that require independent
+        axis labels, limits, scales, locators, formatters, or tick locations may
+        reduce the corresponding sharing component for the entire figure. This
+        treats the local values as intentional. Inspect or restore sharing with
+        `Figure.get_axis_sharing` and `Figure.set_axis_sharing`.
 
         Other parameters
         ----------------
@@ -3395,9 +3863,27 @@ class Figure(mfigure.Figure):
         ultraplot.gridspec.SubplotGrid.format
         ultraplot.config.Configurator.context
         """
-        self._layout_dirty = True
         # Initiate context block
-        axs = axs or self._iter_subplots()
+        # A stale figure carries a change we did not classify, such as a
+        # set_ylabel() call since the last draw. format() has always flushed
+        # those into the layout, so keep doing that.
+        # Axes.format() has already applied its paint changes by the time it
+        # reaches us, so trust the verdict it took on entry when it supplies one.
+        pending_layout = kwargs.pop("_pending_layout", None)
+        if pending_layout is None:
+            pending_layout = bool(self.stale)
+
+        # Phase 1: normalize and validate every per-axis request.
+        axs = list(axs or self._iter_subplots())
+        plan = psharing.AxisFormatPlan.build(
+            axs,
+            kwargs,
+            paxes.Axes._format_signatures,
+            GENERIC_AXIS_FORMAT_KEYS,
+        )
+        kwargs = plan.kwargs
+
+        implicit_label_directions = plan.implicit_label_directions(self)
         skip_axes = kwargs.pop("skip_axes", False)  # internal keyword arg
         explicit_format_keys = set(kwargs)
         signature_axis_kwargs, generic_axis_kwargs = pop_axis_format_kwargs(
@@ -3406,6 +3892,28 @@ class Figure(mfigure.Figure):
         explicit_format_keys.update(signature_axis_kwargs)
         explicit_format_keys.update(generic_axis_kwargs)
         rc_kw, rc_mode = _pop_rc(kwargs)
+
+        # Phase 2: update figure-owned layout and label state.
+        figure_layout_requested = _any_not_none(
+            suptitle,
+            suptitle_kw,
+            leftlabels,
+            leftlabels_kw,
+            rightlabels,
+            rightlabels_kw,
+            bottomlabels,
+            bottomlabels_kw,
+            toplabels,
+            toplabels_kw,
+            includepanels,
+        )
+        if (
+            pending_layout
+            or figure_layout_requested
+            or bool(rc_kw)
+            or axis_format_requires_layout(explicit_format_keys)
+        ):
+            self._invalidate_layout()
         kwargs.update(signature_axis_kwargs)
         with rc.context(rc_kw, mode=rc_mode):
             # Update background patch
@@ -3432,34 +3940,20 @@ class Figure(mfigure.Figure):
             rightlabels_kw = rightlabels_kw or {}
             bottomlabels_kw = bottomlabels_kw or {}
             toplabels_kw = toplabels_kw or {}
-            self._update_super_title(
-                _not_none(figtitle=figtitle, suptitle=suptitle),
-                **suptitle_kw,
-            )
-            self._update_super_labels(
-                "left",
-                _not_none(rowlabels=rowlabels, leftlabels=leftlabels, llabels=llabels),
-                **leftlabels_kw,
-            )
-            self._update_super_labels(
-                "right",
-                _not_none(rightlabels=rightlabels, rlabels=rlabels),
-                **rightlabels_kw,
-            )
-            self._update_super_labels(
-                "bottom",
-                _not_none(bottomlabels=bottomlabels, blabels=blabels),
-                **bottomlabels_kw,
-            )
-            self._update_super_labels(
-                "top",
-                _not_none(collabels=collabels, toplabels=toplabels, tlabels=tlabels),
-                **toplabels_kw,
-            )
+            self._update_super_title(suptitle, **suptitle_kw)
+            self._update_super_labels("left", leftlabels, **leftlabels_kw)
+            self._update_super_labels("right", rightlabels, **rightlabels_kw)
+            self._update_super_labels("bottom", bottomlabels, **bottomlabels_kw)
+            self._update_super_labels("top", toplabels, **toplabels_kw)
 
-        # Update the main axes
+        # Phase 3: reconcile sharing and dispatch to each projection.
         if skip_axes:  # avoid recursion
             return
+
+        # Reconcile sharing immediately before axes mutation. If projection-level
+        # formatting rejects a value, restore the original policy and topology.
+        sharing_state = psharing.snapshot_axis_sharing(self)
+        plan.update_sharing(self)
 
         # Collect each class's matching kwargs without popping, then drop the union —
         # shared params (e.g. xlabel/ylabel, accepted by both CartesianAxes and
@@ -3494,6 +3988,8 @@ class Figure(mfigure.Figure):
                 for key, value in kw.items()
                 if isinstance(ax, cls) and not classes.add(cls)
             }
+            generic_kw = generic_axis_kwargs.copy()
+            plan.apply_overrides(number, ax, kw, generic_kw)
             if kw.get("xlabel") is not None and self._has_share_label_groups("x"):
                 if _axis_has_share_label_text(ax, "x") or _axis_has_label_text(ax, "x"):
                     kw.pop("xlabel", None)
@@ -3503,16 +3999,23 @@ class Figure(mfigure.Figure):
             explicit_kw = {}
             if isinstance(ax, paxes.CartesianAxes):
                 explicit_kw["_explicit_format_keys"] = explicit_format_keys
-            ax.format(
-                rc_kw=rc_kw,
-                rc_mode=rc_mode,
-                skip_figure=True,
-                **explicit_kw,
-                **kw,
-                **kwargs,
-                **generic_axis_kwargs,
-            )
-            ax.number = store_old_number
+            try:
+                ax.format(
+                    rc_kw=rc_kw,
+                    rc_mode=rc_mode,
+                    skip_figure=True,
+                    **explicit_kw,
+                    **kw,
+                    **kwargs,
+                    **generic_kw,
+                )
+            except Exception:
+                psharing.restore_axis_sharing(self, sharing_state)
+                raise
+            finally:
+                ax.number = store_old_number
+        for which in implicit_label_directions:
+            self._register_share_label_group(axs, target=which)
         # Warn unused keyword argument(s). Shared params (those in multiple
         # signatures) are considered "used" if any matched class consumed them.
         used_keys = {k for cls in classes for k in kws[cls]}
@@ -3529,12 +4032,12 @@ class Figure(mfigure.Figure):
 
     @docstring._concatenate_inherited
     @docstring._snippet_manager
+    @_alias_kwargs("colorbar")
     def colorbar(
         self,
         mappable,
         values=None,
         loc: Optional[str] = None,
-        location: Optional[str] = None,
         row: Optional[int] = None,
         col: Optional[int] = None,
         rows: Optional[Union[int, Tuple[int, int]]] = None,
@@ -3552,11 +4055,8 @@ class Figure(mfigure.Figure):
         ----------
         %(axes.colorbar_args)s
         length : float, default: :rc:`colorbar.length`
-            The colorbar length. Units are relative to the span of the rows and
-            columns of subplots.
-        shrink : float, optional
-            Alias for `length`. This is included for consistency with
-            `matplotlib.figure.Figure.colorbar`.
+            The colorbar length (also accepted as ``shrink``). Units are relative
+            to the span of the rows and columns of subplots.
         width : unit-spec, default: :rc:`colorbar.width`
             The colorbar width.
             %(units.in)s
@@ -3592,6 +4092,9 @@ class Figure(mfigure.Figure):
             )
         # Fill this axes
         if cax is not None:
+            # Matplotlib uses its native spelling when given explicit axes.
+            if "length" in kwargs:
+                kwargs["shrink"] = kwargs.pop("length")
             with context._state_context(cax, _internal_call=True):  # do not wrap pcolor
                 cb = super().colorbar(mappable, cax=cax, **kwargs)
         # Axes panel colorbar
@@ -3725,7 +4228,7 @@ class Figure(mfigure.Figure):
             )
         # Figure panel colorbar
         else:
-            loc = _not_none(loc=loc, location=location, default="r")
+            loc = _not_none(loc, "r")
             ax = self._add_figure_panel(
                 loc,
                 row=row,
@@ -3742,12 +4245,12 @@ class Figure(mfigure.Figure):
 
     @docstring._concatenate_inherited
     @docstring._snippet_manager
+    @_alias_kwargs("legend")
     def legend(
         self,
         handles=None,
         labels=None,
         loc=None,
-        location=None,
         row=None,
         col=None,
         rows=None,
@@ -3940,7 +4443,7 @@ class Figure(mfigure.Figure):
             )
         # Figure panel legend
         else:
-            loc = _not_none(loc=loc, location=location, default="r")
+            loc = _not_none(loc, "r")
             ax = self._add_figure_panel(
                 loc,
                 row=row,
@@ -3972,9 +4475,21 @@ class Figure(mfigure.Figure):
         # do not want to overwrite the matplotlib docstring.
         if isinstance(filename, str):
             filename = os.path.expanduser(filename)
-        # NOTE: this draw ensures that we are applying ultraplots layout adjustment. It is unclear what changed with ultraplot's history that makes this necessary, but it seems to cause no issues. Future devs, if unnecessary remove this line and test.
-        self.canvas.draw()
-        super().savefig(filename, **kwargs)
+        # Blitting marks managed artists as animated so full interactive draws can
+        # cache the static background. Temporarily restore their original states
+        # so savefig includes them in normal z-order.
+        managers = tuple(getattr(self, "_blit_managers", ()))
+        with ExitStack() as stack:
+            selective = getattr(self, "_selective_draw_manager", None)
+            if selective is not None:
+                stack.enter_context(selective.save_context())
+            for manager in managers:
+                stack.enter_context(manager._save_context())
+            # NOTE: this draw ensures that we are applying ultraplots layout
+            # adjustment. It is unclear what changed with ultraplot's history that
+            # makes this necessary, but it seems to cause no issues.
+            self.canvas.draw()
+            super().savefig(filename, **kwargs)
 
     @docstring._concatenate_inherited
     def set_canvas(self, canvas):
@@ -4003,6 +4518,9 @@ class Figure(mfigure.Figure):
         # around this by forcing additional draw() call in this function before
         # proceeding with print_figure). Set the canvas and add monkey patches
         # to the instance-level draw and print_figure methods.
+        previous = getattr(self, "_selective_draw_manager", None)
+        if previous is not None:
+            previous.close()
         method = "draw"
         # if getattr(canvas, "_draw", None):
         # method = "_draw"
@@ -4017,10 +4535,19 @@ class Figure(mfigure.Figure):
                 fig = self.figure
                 if fig is not None:
                     fig._skip_autolayout = True
+                    selective = getattr(fig, "_selective_draw_manager", None)
+                    preview = getattr(selective, "_navigation_preview", None)
+                    if preview is not None and preview.request_draw(
+                        lambda: orig_draw_idle(self, *args, **kwargs)
+                    ):
+                        return None
                 return orig_draw_idle(self, *args, **kwargs)
 
             canvas.draw_idle = _draw_idle.__get__(canvas)
         super().set_canvas(canvas)
+        from ._animation import _SelectiveDrawManager
+
+        self._selective_draw_manager = _SelectiveDrawManager(canvas, self)
 
     def _is_same_size(self, figsize, eps=None):
         """
@@ -4087,7 +4614,7 @@ class Figure(mfigure.Figure):
         if not samesize:  # gridspec positions will resolve differently
             self.gridspec.update()
             if not backend and not internal:
-                self._layout_dirty = True
+                self._invalidate_layout()
 
     def _iter_axes(self, hidden=False, children=False, panels=True):
         """

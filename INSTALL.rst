@@ -10,13 +10,25 @@ with ``pip`` or ``conda`` as follows:
    pip install ultraplot
    conda install -c conda-forge ultraplot
 
-The default install includes optional features (for example, pyCirclize-based plots).
-For a minimal install, use ``--no-deps`` and install the core requirements:
+Astropy/WCS axes support requires the optional ``astro`` extra:
 
 .. code-block:: bash
 
-   pip install ultraplot --no-deps
-   pip install -r requirements-minimal.txt
+   pip install 'ultraplot[astro]'
+
+pyCirclize-based plots require the optional ``circos`` extra:
+
+.. code-block:: bash
+
+   pip install 'ultraplot[circos]'
+
+The ``docs`` extra also includes Astropy and pyCirclize for building the documentation.
+
+To install all optional dependency groups (``astro``, ``circos``, ``docs``, and ``stats``):
+
+.. code-block:: bash
+
+   pip install 'ultraplot[all]'
 
 Likewise, an existing installation of ultraplot can be upgraded to the latest version with:
 
@@ -32,7 +44,8 @@ or clone the repository and run ``pip install -e .`` inside
 the ``ultraplot`` folder.
 
 ultraplot's only hard dependency is `matplotlib <https://matplotlib.org/>`__.
-The *soft* dependencies are `cartopy <https://cartopy.readthedocs.io/stable/>`__,
+The *soft* dependencies are `astropy <https://docs.astropy.org/en/stable/>`__,
+`cartopy <https://cartopy.readthedocs.io/stable/>`__,
 `basemap <https://matplotlib.org/basemap/index.html>`__,
 `xarray <http://xarray.pydata.org>`__, and `pandas <https://pandas.pydata.org>`__.
 See the documentation for details.

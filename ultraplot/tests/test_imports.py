@@ -29,7 +29,7 @@ pre = set(sys.modules)
 import ultraplot  # noqa: F401
 post = set(sys.modules)
 new = {name.split('.', 1)[0] for name in (post - pre)}
-heavy = {"matplotlib", "IPython", "cartopy", "mpl_toolkits"}
+heavy = {"matplotlib", "IPython", "cartopy", "mpl_toolkits", "astropy"}
 print(json.dumps(sorted(new & heavy)))
 """
     out = _run(code)
@@ -84,6 +84,45 @@ print(json.dumps({
         assert "requires astropy" in out["error"]
 
 
+def test_blocked_astropy_keeps_core_imports_and_raises_actionable_error():
+    code = """
+import importlib.abc
+import sys
+
+class BlockAstropy(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "astropy" or fullname.startswith("astropy."):
+            raise ModuleNotFoundError("Astropy is not installed", name=fullname)
+
+sys.meta_path.insert(0, BlockAstropy())
+import ultraplot as uplt
+uplt.setup(eager=True)
+assert "astropy" not in sys.modules
+assert callable(uplt.subplots)
+
+try:
+    _ = uplt.axes.AstroAxes
+except ImportError as exc:
+    msg = str(exc)
+    assert "requires astropy" in msg
+    assert 'pip install "ultraplot[astro]"' in msg
+else:
+    raise AssertionError("Expected ImportError when astropy is blocked")
+
+try:
+    uplt.subplots(proj="astro")
+except ImportError as exc:
+    msg = str(exc)
+    assert "requires astropy" in msg
+    assert 'pip install "ultraplot[astro]"' in msg
+else:
+    raise AssertionError("Expected ImportError for proj='astro' when astropy is blocked")
+
+print("ok")
+"""
+    assert _run(code) == "ok"
+
+
 def test_star_import_exposes_public_api():
     code = """
 from ultraplot import *  # noqa: F403
@@ -122,6 +161,39 @@ print("ok")
 """
     out = _run(code)
     assert out == "ok"
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "from ultraplot import *",
+        "uplt.setup(eager=True)",
+        'uplt.rc["ultraplot.eager_import"] = True; uplt.setup()',
+        "uplt.__all__",
+    ],
+)
+def test_public_imports_do_not_load_optional_mcp(statement):
+    code = """
+import importlib.abc
+import sys
+
+class BlockMCP(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "mcp" or fullname.startswith("mcp."):
+            raise ModuleNotFoundError("MCP is not installed", name=fullname)
+
+sys.meta_path.insert(0, BlockMCP())
+import ultraplot as uplt
+"""
+    code += statement + "\n"
+    code += """
+assert "mcp" not in uplt.__all__
+assert "ultraplot.mcp" not in sys.modules
+assert "mcp" not in sys.modules
+assert callable(uplt.subplots)
+print("ok")
+"""
+    assert _run(code) == "ok"
 
 
 def test_dir_populates_attr_map(monkeypatch):

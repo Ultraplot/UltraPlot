@@ -7,13 +7,14 @@ import inspect
 import numbers
 from collections.abc import Iterable
 
-from ..config import rc
-from ..utils import _not_none
-from . import base
-from .cartesian import CartesianAxes
-
+import numpy as np
+from astropy import units as u
 from astropy.visualization.wcsaxes.core import WCSAxes
 from astropy.wcs.wcsapi import BaseHighLevelWCS, BaseLowLevelWCS
+
+from ..config import rc
+from ..utils import _not_none
+from . import base, plot
 
 try:
     from typing import override
@@ -23,30 +24,50 @@ except ImportError:
 ASTROPY_WCS_TYPES = (BaseLowLevelWCS, BaseHighLevelWCS)
 
 
-class AstroAxes(base.Axes, WCSAxes):
+class AstroAxes(plot.PlotAxes, WCSAxes):
     """
     Native UltraPlot wrapper for Astropy WCS axes.
 
     This class keeps Astropy's `WCSAxes` drawing/transform machinery intact
-    while overriding the small subset of UltraPlot hooks needed for
-    formatting, sharing, and shared-label layout.
+    while inheriting UltraPlot's plotting and formatting machinery.
     """
 
     _name = "astro"
     _name_aliases = ("astropy", "wcs")
 
     @override
+    def reset_wcs(self, wcs=None, slices=None, transform=None, coord_meta=None):
+        """
+        Record active WCS slices so logical ``x``/``y`` coordinate lookup
+        tracks transposed or higher-dimensional slices.
+        """
+        self._wcs_slices = tuple(slices) if slices is not None else None
+        return super().reset_wcs(
+            wcs=wcs,
+            slices=slices,
+            transform=transform,
+            coord_meta=coord_meta,
+        )
+
+    @override
     def _update_background(self, **kwargs):
         """
         Override `shared._SharedAxes._update_background` for WCS axes.
 
-        WCSAxes owns its own patch artist, so the shared 2D helper can be
-        reused as long as we apply the resolved face/edge props directly to
-        `self.patch`.
+        WCSAxes owns its own patch and frame artists, so we apply resolved
+        face/edge properties to `self.patch` and mirror edge properties onto
+        `self.coords.frame` when available.
         """
         kw_face, kw_edge = rc._get_background_props(**kwargs)
         self.patch.update(kw_face)
         self.patch.update(kw_edge)
+        coords = getattr(self, "coords", None)
+        frame = getattr(coords, "frame", None) if coords is not None else None
+        if frame is not None:
+            if "edgecolor" in kw_edge:
+                frame.set_color(kw_edge["edgecolor"])
+            if "linewidth" in kw_edge:
+                frame.set_linewidth(kw_edge["linewidth"])
 
     def _get_coord_helper(self, axis):
         """
@@ -54,9 +75,13 @@ class AstroAxes(base.Axes, WCSAxes):
 
         UltraPlot's formatting code talks in Cartesian ``x``/``y`` terms,
         while WCSAxes exposes coordinate state through `self.coords[...]`.
-        This helper is the translation point between those APIs.
+        This helper respects ``slices`` mappings (e.g. ``('y', 'x', 0)``).
         """
-        index = {"x": 0, "y": 1}[axis]
+        slices = getattr(self, "_wcs_slices", None)
+        if slices is not None and axis in slices:
+            index = slices.index(axis)
+        else:
+            index = {"x": 0, "y": 1}[axis]
         try:
             return self.coords[index]
         except IndexError:
@@ -64,10 +89,12 @@ class AstroAxes(base.Axes, WCSAxes):
 
     def _share_coord_signature(self, axis):
         """
-        Build a lightweight share-compatibility signature for one axis.
+        Build a share-compatibility signature for one axis.
 
-        Two Astro axes should only share if their coordinate family matches
-        in the ways that affect label/tick semantics.
+        Two Astro axes should only share if their coordinate family and
+        pixel-to-world mapping along the shared axis agree. This prevents
+        two panels pointing at different sky fields or pixel scales from
+        cropping each other's limits or hiding each other's tick labels.
         """
         coord = self._get_coord_helper(axis)
         if coord is None:
@@ -75,10 +102,39 @@ class AstroAxes(base.Axes, WCSAxes):
         unit = getattr(coord, "coord_unit", None)
         if unit is not None and hasattr(unit, "to_string"):
             unit = unit.to_string()
+        wcs_obj = getattr(self, "wcs", None)
+        ctype = None
+        if (
+            wcs_obj is not None
+            and hasattr(wcs_obj, "wcs")
+            and hasattr(wcs_obj.wcs, "ctype")
+        ):
+            ctype = tuple(wcs_obj.wcs.ctype)
+        transform_sig = None
+        coords = getattr(self, "coords", None)
+        transform = getattr(coords, "_transform", None) if coords is not None else None
+        coord_idx = getattr(coord, "coord_index", None)
+        if transform is not None and coord_idx is not None:
+            try:
+                sample_pts = np.array(
+                    [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [10.0, 10.0]],
+                    dtype=float,
+                )
+                world = np.asarray(transform.transform(sample_pts), dtype=float)
+                if world.ndim == 2 and coord_idx < world.shape[1]:
+                    col = world[:, coord_idx]
+                    transform_sig = tuple(
+                        None if not np.isfinite(val) else round(float(val), 6)
+                        for val in col
+                    )
+            except (TypeError, ValueError):
+                transform_sig = None
         return (
             getattr(coord, "coord_type", None),
             unit,
             getattr(coord, "default_label", None),
+            ctype,
+            transform_sig,
         )
 
     def _update_coord_locator(self, axis, locator):
@@ -96,7 +152,13 @@ class AstroAxes(base.Axes, WCSAxes):
             coord.set_ticks(number=locator)
             return
         if isinstance(locator, Iterable) and not isinstance(locator, (str, bytes)):
-            coord.set_ticks(values=locator)
+            values = locator
+            if (
+                not isinstance(values, u.Quantity)
+                and getattr(coord, "coord_unit", None) is not None
+            ):
+                values = u.Quantity(values, coord.coord_unit)
+            coord.set_ticks(values=values)
             return
         raise TypeError(
             "AstroAxes.format only supports numeric or iterable tick locators. "
@@ -173,7 +235,14 @@ class AstroAxes(base.Axes, WCSAxes):
             kw = {}
             if gridcolor is not None:
                 kw["color"] = gridcolor
-            coord.grid(draw_grid=grid, **kw)
+            draw_grid = (
+                bool(grid)
+                if grid is not None
+                else bool(
+                    getattr(coord, "_grid_lines_kwargs", {}).get("visible", False)
+                )
+            )
+            coord.grid(draw_grid=draw_grid, **kw)
 
     def _update_axis_label(
         self,
@@ -196,9 +265,13 @@ class AstroAxes(base.Axes, WCSAxes):
         coord = self._get_coord_helper(axis)
         if coord is None:
             return
-        if label is None and not any(
-            value is not None
-            for value in (labelpad, labelcolor, labelsize, labelweight)
+        if (
+            label is None
+            and not label_kw
+            and not any(
+                value is not None
+                for value in (labelpad, labelcolor, labelsize, labelweight)
+            )
         ):
             return
         setter = getattr(self, f"set_{axis}label")
@@ -256,49 +329,43 @@ class AstroAxes(base.Axes, WCSAxes):
         set_lim(*get_lim(), emit=False, auto=get_auto())
         axis._scale = other_axis._scale
 
+    def _share_axis_setup(self, other, *, which, labels=True, limits=True):
+        """
+        Configure orthogonal sharing flags for Astro axes after verifying
+        coordinate compatibility.
+        """
+        if other in (None, self) or not isinstance(other, AstroAxes):
+            return
+        if self._share_coord_signature(which) != other._share_coord_signature(which):
+            return
+        panel_group = getattr(
+            self, f"_panel_share{which}_group"
+        ) and self._is_panel_group_member(other)
+        share_labels = panel_group or getattr(self.figure, f"_share{which}_labels")
+        share_limits = panel_group or getattr(self.figure, f"_share{which}_limits")
+        share_ticklabels = panel_group or getattr(
+            self.figure, f"_share{which}_ticklabels"
+        )
+        if (share_labels and labels) or (share_limits and limits) or share_ticklabels:
+            setattr(self, f"_share{which}", other)
+        if share_limits and limits:
+            self._share_axis_limits(other, which)
+
     @override
     def _sharex_setup(self, sharex, *, labels=True, limits=True):
         """
         Override `base.Axes._sharex_setup` for Astro-aware share policy.
-
-        Astro axes can share labels and limits with other Astro axes, but we
-        keep the compatibility check narrow so incompatible WCS coordinate
-        families do not silently enter the same share group.
         """
-        super()._sharex_setup(sharex)
-        level = (
-            3
-            if self._panel_sharex_group and self._is_panel_group_member(sharex)
-            else self.figure._sharex
-        )
-        if level not in range(5):
-            raise ValueError(f"Invalid sharing level sharex={level!r}.")
-        if sharex in (None, self) or not isinstance(sharex, AstroAxes):
-            return
-        if level > 0 and labels:
-            self._sharex = sharex
-        if level > 1 and limits:
-            self._share_axis_limits(sharex, "x")
+        super()._sharex_setup(sharex, labels=labels, limits=limits)
+        self._share_axis_setup(sharex, which="x", labels=labels, limits=limits)
 
     @override
     def _sharey_setup(self, sharey, *, labels=True, limits=True):
         """
         Override `base.Axes._sharey_setup` for Astro-aware share policy.
         """
-        super()._sharey_setup(sharey)
-        level = (
-            3
-            if self._panel_sharey_group and self._is_panel_group_member(sharey)
-            else self.figure._sharey
-        )
-        if level not in range(5):
-            raise ValueError(f"Invalid sharing level sharey={level!r}.")
-        if sharey in (None, self) or not isinstance(sharey, AstroAxes):
-            return
-        if level > 0 and labels:
-            self._sharey = sharey
-        if level > 1 and limits:
-            self._share_axis_limits(sharey, "y")
+        super()._sharey_setup(sharey, labels=labels, limits=limits)
+        self._share_axis_setup(sharey, which="y", labels=labels, limits=limits)
 
     def _is_ticklabel_on(self, side: str) -> bool:
         """
@@ -360,15 +427,6 @@ class AstroAxes(base.Axes, WCSAxes):
         coord.set_axislabel_position(position)
         coord.set_ticklabel_visible(bool(positions))
 
-    def _apply_ticklabel_state(self, axis: str, state: dict):
-        """
-        Local helper used by the figure-sharing bridge.
-
-        This is not overriding a base method; it just gives the figure-side
-        label-sharing logic a single entry point for Astro ticklabel state.
-        """
-        self._set_ticklabel_state(axis, state)
-
     @override
     def format(
         self,
@@ -414,6 +472,8 @@ class AstroAxes(base.Axes, WCSAxes):
         ylabelsize=None,
         xlabelweight=None,
         ylabelweight=None,
+        grid=None,
+        gridcolor=None,
         xgrid=None,
         ygrid=None,
         xgridcolor=None,
@@ -431,6 +491,10 @@ class AstroAxes(base.Axes, WCSAxes):
         """
         if aspect is not None:
             self.set_aspect(aspect)
+        xgrid = _not_none(xgrid, grid)
+        ygrid = _not_none(ygrid, grid)
+        xgridcolor = _not_none(xgridcolor, gridcolor)
+        ygridcolor = _not_none(ygridcolor, gridcolor)
         self._update_limits("x", lim=xlim, min_=xmin, max_=xmax, reverse=xreverse)
         self._update_limits("y", lim=ylim, min_=ymin, max_=ymax, reverse=yreverse)
         self._update_coord_locator("x", xlocator)
@@ -486,4 +550,4 @@ class AstroAxes(base.Axes, WCSAxes):
         return base.Axes.format(self, **kwargs)
 
 
-AstroAxes._format_signatures[AstroAxes] = inspect.signature(CartesianAxes.format)
+AstroAxes._format_signatures[AstroAxes] = inspect.signature(AstroAxes.format)

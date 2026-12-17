@@ -5,8 +5,43 @@ Test colorbars.
 
 import numpy as np
 import pytest
+from matplotlib.transforms import Bbox
 
 import ultraplot as uplt
+
+
+@pytest.mark.parametrize("placement", ["outer", "inset", "inset_side", "figure"])
+def test_colorbar_shrink_alias_matches_length(placement):
+    bounds = []
+    for keyword in ("length", "shrink"):
+        fig, ax = uplt.subplots()
+        if placement == "inset_side":
+            ax = ax.inset_axes([0.2, 0.2, 0.5, 0.5])
+        target = fig if placement == "figure" else ax
+        loc = "upper right" if placement == "inset" else "right"
+        length = "4em" if placement == "inset" else 0.4
+        cb = target.colorbar("magma", loc=loc, **{keyword: length})
+        fig.canvas.draw()
+        bounds.append(cb.ax.get_position().bounds)
+    np.testing.assert_allclose(bounds[0], bounds[1])
+
+
+@pytest.mark.parametrize("keyword", ["length", "shrink"])
+def test_colorbar_length_with_explicit_cax(keyword):
+    fig, ax = uplt.subplots()
+    mappable = ax.imshow(np.arange(4).reshape(2, 2))
+    cax = fig.add_axes([0.85, 0.2, 0.05, 0.6])
+    cb = fig.colorbar(mappable, cax=cax, **{keyword: 0.4})
+    assert cb.ax is cax
+    fig.canvas.draw()
+
+
+@pytest.mark.parametrize("target", ["axes", "figure"])
+def test_colorbar_length_and_shrink_conflict(target):
+    fig, ax = uplt.subplots()
+    target = fig if target == "figure" else ax
+    with pytest.raises(TypeError, match="aliases.*length"):
+        target.colorbar("magma", length=0.4, shrink=0.5)
 
 
 def test_colorbar_defers_external_mode():
@@ -77,6 +112,49 @@ def test_inset_colorbar_frame_alias_still_controls_frame(rng, kwargs):
     m = ax.imshow(rng.random((10, 10)))
     cb = ax.colorbar(m, loc="ur", **kwargs)
     assert cb.ax._inset_colorbar_frame is None
+
+
+@pytest.mark.parametrize(
+    "loc, bbox_to_anchor, corners",
+    [
+        ("ur", (0.8, 0.75), ("x1", "y1", 0.8, 0.75)),
+        ("ll", (0.2, 0.15, 0.5, 0.4), ("x0", "y0", 0.2, 0.15)),
+    ],
+)
+def test_inset_colorbar_bbox_to_anchor(rng, loc, bbox_to_anchor, corners):
+    fig, ax = uplt.subplots()
+    mappable = ax.pcolormesh(rng.random((8, 8)))
+    colorbar = ax.colorbar(
+        mappable,
+        loc=loc,
+        label="A label that must be included",
+        bbox_to_anchor=bbox_to_anchor,
+    )
+    fig.canvas.draw()
+    frame = Bbox.from_bounds(*colorbar.ax._inset_colorbar_bounds["frame"])
+    xattr, yattr, xanchor, yanchor = corners
+    assert getattr(frame, xattr) == pytest.approx(xanchor)
+    assert getattr(frame, yattr) == pytest.approx(yanchor)
+    fig.set_size_inches(7, 4.5)
+    fig.canvas.draw()
+    frame = Bbox.from_bounds(*colorbar.ax._inset_colorbar_bounds["frame"])
+    assert getattr(frame, xattr) == pytest.approx(xanchor)
+    assert getattr(frame, yattr) == pytest.approx(yanchor)
+
+
+def test_unanchored_inset_colorbar_label_stays_inside_axes(rng):
+    fig, ax = uplt.subplots()
+    mappable = ax.pcolormesh(rng.random((8, 8)))
+    colorbar = ax.colorbar(
+        mappable, loc="ur", label="Inset colorbar label", frame=False
+    )
+    fig.canvas.draw()
+    fig.set_size_inches(7, 4.5)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    bbox = colorbar.ax.get_tightbbox(renderer).transformed(ax.transAxes.inverted())
+    assert bbox.x1 <= 1
+    assert bbox.y1 <= 1
 
 
 def test_colorbar_side_locations_work_on_inset_axes(rng):

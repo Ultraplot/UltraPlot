@@ -13,6 +13,7 @@
 
 # Import statements
 import datetime
+import inspect
 import logging
 import os
 import re
@@ -65,6 +66,8 @@ FAST_PREVIEW = os.environ.get("UPLT_DOCS_FAST_PREVIEW", "").strip().lower() in {
 }
 if not FAST_PREVIEW:
     run([sys.executable, "_scripts/fetch_releases.py"], check=False)
+    # Visual plot-type index: thumbnails plus the page that arranges them.
+    run([sys.executable, "_scripts/build_plot_types.py"], check=False)
 
 # Docs theme selector. Default to Shibuya, but keep env override for A/B checks.
 DOCS_THEME = os.environ.get("UPLT_DOCS_THEME", "shibuya").strip().lower()
@@ -244,9 +247,16 @@ extensions = [
     "sphinx_automodapi.automodapi",  # fork of automodapi
     "sphinx_copybutton",  # add copy button to code
     "_ext.notoc",
+    "_ext.drawio",
     "nbsphinx",  # parse rst books
     "sphinx_gallery.gen_gallery",
 ]
+
+drawio_headless = "auto"
+drawio_builder_export_format = {
+    "html": "svg",
+}
+
 if not FAST_PREVIEW:
     extensions.append("sphinx_sitemap")
 if HAVE_ULTRAPLOT_THEME_EXT:
@@ -345,6 +355,7 @@ extlinks = {
 
 # Set up mapping for other projects' docs
 intersphinx_mapping = {
+    "astropy": ("https://docs.astropy.org/en/stable/", None),
     "cycler": ("https://matplotlib.org/cycler/", None),
     "matplotlib": ("https://matplotlib.org/stable/", None),
     "sphinx": ("https://www.sphinx-doc.org/en/master/", None),
@@ -550,11 +561,11 @@ htmlhelp_basename = "ultraplotdoc"
 
 
 if HAVE_ULTRAPLOT_THEME_EXT:
-    html_css_files = []
-    html_js_files = []
+    html_css_files = ["alias-explorer-v3.css"]
+    html_js_files = ["alias-explorer-v3.js"]
 else:
-    html_css_files = ["custom.css"]
-    html_js_files = ["custom.js"]
+    html_css_files = ["custom.css", "alias-explorer-v3.css"]
+    html_js_files = ["custom.js", "alias-explorer-v3.js"]
 
 # -- Options for LaTeX output ------------------------------------------------
 
@@ -637,5 +648,20 @@ def process_docstring(app, what, name, obj, options, lines):
             pass
 
 
+def process_signature(
+    app, what, name, obj, options, signature, return_annotation
+):
+    """Use compact signatures marked by UltraPlot only in generated docs."""
+    marked = getattr(obj, "__ultraplot_doc_signature__", None)
+    if marked is None and inspect.ismethod(obj):
+        marked = getattr(obj.__func__, "__ultraplot_doc_signature__", None)
+    if marked is None and inspect.isclass(obj):
+        marked = getattr(obj.__init__, "__ultraplot_doc_signature__", None)
+    if marked is not None:
+        return marked, return_annotation
+    return signature, return_annotation
+
+
 def setup(app):
     app.connect("autodoc-process-docstring", process_docstring)
+    app.connect("autodoc-process-signature", process_signature)
