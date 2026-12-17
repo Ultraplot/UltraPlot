@@ -199,15 +199,16 @@ obj = ax.plot(
 # Downloading color cycles
 # ------------------------
 #
-# There are several interactive online tools for generating perceptually
-# distinct color cycles, including
+# For help choosing perceptually distinct colors, try
 # `i want hue <https://medialab.github.io/iwanthue/>`__,
 # `Color Cycle Picker <https://colorcyclepicker.mpetroff.net/>`__,
-# `Colorgorical <http://vrl.cs.brown.edu/color>`__,
+# or `Colorgorical <http://vrl.cs.brown.edu/color>`__.
+# You can also browse palettes on
 # `Adobe Color <https://color.adobe.com/explore>`__,
 # `Color Hunt <https://colorhunt.co/>`__,
-# `Coolors <https://coolors.co/generate>`__,
 # and `Color Drop <https://colordrop.io/>`__.
+# The `Coolors tutorial <https://inside.wooster.edu/technology/knowledge-base/coolors-co/>`__
+# shows how to keep selected colors while generating alternatives for the rest.
 
 # To add color cycles downloaded from any of these sources, save the color data file
 # to the ``cycles`` subfolder inside :func:`~ultraplot.config.Configurator.user_folder`,

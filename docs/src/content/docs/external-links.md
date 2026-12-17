@@ -51,5 +51,5 @@ Use these resources to make color cycles from scratch. Then import them into Ult
 * [Colorgorical](http://vrl.cs.brown.edu/color) - An advanced interface for making perceptually distinct colors sets with both seed color and channel restriction options.
 * [Adobe Color](https://color.adobe.com/explore) - A simple interface for selecting color sets derived from sample images, including an option to upload images and a searchable image database.
 * [Color Hunt](https://colorhunt.co/) - A simple interface for selecting preset color sets voted on by users and grouped into stylistic categories like "summer" and "winter".
-* [Coolors](https://coolors.co/generate) - Generate a palette and lock individual colors while trying new combinations. Check the contrast between colors before using the palette in a plot.
+* [Coolors tutorial](https://inside.wooster.edu/technology/knowledge-base/coolors-co/) - The College of Wooster's illustrated guide links to the palette generator and shows how to lock individual colors while trying new combinations.
 * [Color Drop](https://colordrop.io/) - A simple interface for selecting preset color sets voted on by users.
