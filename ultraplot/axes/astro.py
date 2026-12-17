@@ -106,53 +106,87 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         except IndexError:
             return None
 
+    def _unshareable_signature(self, axis):
+        """Return a unique per-axes sentinel preventing silent axis sharing."""
+        return ("unshareable", id(self), axis)
+
+    def _share_sample_anchor(self, wcs_obj):
+        """Choose a 2D pixel anchor near the WCS reference pixel."""
+        wcsprm = getattr(wcs_obj, "wcs", None)
+        if wcsprm is None or not hasattr(wcsprm, "crpix"):
+            return None
+        crpix = np.asarray(wcsprm.crpix, dtype=float)
+        slices = getattr(self, "_wcs_slices", None)
+        if slices is not None and "x" in slices and "y" in slices:
+            ix = slices.index("x")
+            iy = slices.index("y")
+            if ix >= crpix.size or iy >= crpix.size:
+                return None
+            anchor = (float(crpix[ix]) - 1.0, float(crpix[iy]) - 1.0)
+        elif crpix.size >= 2:
+            anchor = (float(crpix[0]) - 1.0, float(crpix[1]) - 1.0)
+        else:
+            return None
+        return anchor if np.all(np.isfinite(anchor)) else None
+
     def _share_coord_signature(self, axis):
         """
         Build a share-compatibility signature for one axis.
 
-        Two Astro axes should only share if their coordinate family and
-        pixel-to-world mapping along the shared axis agree. This prevents
-        two panels pointing at different sky fields or pixel scales from
-        cropping each other's limits or hiding each other's tick labels.
+        Two Astro axes only share when their coordinate helper, exact FITS WCS
+        definition (including frame, scale, reference pixel, and SIP
+        distortion), active slice mapping, and finite pixel-to-world samples
+        all agree. Complex, wrapped, or non-finite mappings conservatively
+        return a per-axes sentinel so axes never silently join.
         """
         coord = self._get_coord_helper(axis)
-        if coord is None:
-            return None
-        unit = getattr(coord, "coord_unit", None)
-        if unit is not None and hasattr(unit, "to_string"):
-            unit = unit.to_string()
         wcs_obj = getattr(self, "wcs", None)
-        ctype = None
-        if (
-            wcs_obj is not None
-            and hasattr(wcs_obj, "wcs")
-            and hasattr(wcs_obj.wcs, "ctype")
+        if coord is None or wcs_obj is None or not hasattr(wcs_obj, "to_header_string"):
+            return self._unshareable_signature(axis)
+        if any(
+            getattr(wcs_obj, attr, None) is not None
+            for attr in ("cpdis1", "cpdis2", "det2im1", "det2im2")
         ):
-            ctype = tuple(wcs_obj.wcs.ctype)
-        transform_sig = None
+            return self._unshareable_signature(axis)
+        try:
+            header_sig = wcs_obj.to_header_string(relax=True)
+        except Exception:
+            return self._unshareable_signature(axis)
         coords = getattr(self, "coords", None)
         transform = getattr(coords, "_transform", None) if coords is not None else None
         coord_idx = getattr(coord, "coord_index", None)
-        if transform is not None and coord_idx is not None:
-            try:
-                sample_pts = np.array(
-                    [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [10.0, 10.0]],
-                    dtype=float,
-                )
-                world = np.asarray(transform.transform(sample_pts), dtype=float)
-                if world.ndim == 2 and coord_idx < world.shape[1]:
-                    col = world[:, coord_idx]
-                    transform_sig = tuple(
-                        None if not np.isfinite(val) else round(float(val), 6)
-                        for val in col
-                    )
-            except (TypeError, ValueError):
-                transform_sig = None
+        anchor = self._share_sample_anchor(wcs_obj)
+        if transform is None or coord_idx is None or anchor is None:
+            return self._unshareable_signature(axis)
+        x0, y0 = anchor
+        sample_pts = np.array(
+            [
+                [x0, y0],
+                [x0 + 1.0, y0],
+                [x0, y0 + 1.0],
+                [x0 + 1.0, y0 + 1.0],
+            ],
+            dtype=float,
+        )
+        try:
+            world = np.asarray(transform.transform(sample_pts), dtype=float)
+        except (TypeError, ValueError, RuntimeError):
+            return self._unshareable_signature(axis)
+        if world.ndim != 2 or coord_idx >= world.shape[1]:
+            return self._unshareable_signature(axis)
+        col = world[:, coord_idx]
+        if not np.all(np.isfinite(col)):
+            return self._unshareable_signature(axis)
+        unit = getattr(coord, "coord_unit", None)
+        if unit is not None and hasattr(unit, "to_string"):
+            unit = unit.to_string()
+        transform_sig = ((x0, y0), tuple(float(val) for val in col))
         return (
             getattr(coord, "coord_type", None),
             unit,
             getattr(coord, "default_label", None),
-            ctype,
+            getattr(self, "_wcs_slices", None),
+            header_sig,
             transform_sig,
         )
 
@@ -209,6 +243,7 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         *,
         grid=None,
         gridcolor=None,
+        gridalpha=None,
         tickcolor=None,
         ticklen=None,
         tickwidth=None,
@@ -249,6 +284,8 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
         if gridcolor is not None:
             # Styling through tick_params preserves visibility and grid type.
             major["grid_color"] = gridcolor
+        if gridalpha is not None:
+            major["grid_alpha"] = gridalpha
         if major:
             coord.tick_params(**major)
         if ticklabelweight is not None:
@@ -487,6 +524,7 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
             xgrid = rc._get_gridline_bool(xgrid, axis="x")
             ygrid = rc._get_gridline_bool(ygrid, axis="y")
             gridcolor = rc.find("grid.color", context=True)
+            gridalpha = rc.find("grid.alpha", context=True)
         xgridcolor = _not_none(xgridcolor, gridcolor)
         ygridcolor = _not_none(ygridcolor, gridcolor)
         self._update_limits("x", lim=xlim, min_=xmin, max_=xmax, reverse=xreverse)
@@ -499,6 +537,7 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
             "x",
             grid=xgrid,
             gridcolor=xgridcolor,
+            gridalpha=gridalpha,
             tickcolor=xtickcolor,
             ticklen=xticklen,
             tickwidth=xtickwidth,
@@ -513,6 +552,7 @@ class AstroAxes(plot.PlotAxes, WCSAxes):
             "y",
             grid=ygrid,
             gridcolor=ygridcolor,
+            gridalpha=gridalpha,
             tickcolor=ytickcolor,
             ticklen=yticklen,
             tickwidth=ytickwidth,

@@ -579,3 +579,248 @@ def test_wcs_unsupported_tick_specs_explain_the_coordinate_api():
     with pytest.raises(TypeError, match="string or callable tick formatters"):
         ax.format(yformatter=3)
     uplt.close(fig)
+
+
+def _make_allsky_wcs(proj_code, *, dec=0.0, scale=1.0, unit=1):
+    wcs = WCS(naxis=2)
+    wcs.wcs.crpix = [180.5 / unit, 90.5 / unit]
+    wcs.wcs.cdelt = [-scale * unit, scale * unit]
+    wcs.wcs.crval = [0.0, dec]
+    wcs.wcs.ctype = [f"RA---{proj_code}", f"DEC--{proj_code}"]
+    wcs.wcs.cunit = ["deg", "deg"]
+    wcs.wcs.set()
+    return wcs
+
+
+@pytest.mark.parametrize("proj_code", ["AIT", "MOL"])
+def test_allsky_imshow_different_resolutions_do_not_falsely_share(proj_code):
+    fig, (ax1, ax2) = uplt.subplots(
+        ncols=2,
+        proj=[_make_allsky_wcs(proj_code), _make_allsky_wcs(proj_code, unit=2)],
+    )
+    ax1.imshow(np.zeros((180, 360)))
+    ax2.imshow(np.zeros((90, 180)))
+    fig.canvas.draw()
+
+    assert not ax1.get_shared_y_axes().joined(ax1, ax2)
+    assert ax1.get_ylim() == pytest.approx((-0.5, 179.5))
+    assert ax2.get_ylim() == pytest.approx((-0.5, 89.5))
+    assert _ticklabels_visible(ax1.coords[1])
+    assert _ticklabels_visible(ax2.coords[1])
+    uplt.close(fig)
+
+
+@pytest.mark.parametrize("proj_code", ["TAN", "AIT", "MOL"])
+def test_identical_wcs_clones_preserve_sharing(proj_code):
+    fig, (ax1, ax2) = uplt.subplots(
+        ncols=2,
+        proj=[_make_allsky_wcs(proj_code), _make_allsky_wcs(proj_code)],
+    )
+    ax1.imshow(np.zeros((180, 360)))
+    ax2.imshow(np.zeros((180, 360)))
+    fig.canvas.draw()
+
+    assert ax1.get_shared_y_axes().joined(ax1, ax2)
+    assert ax1._share_coord_signature("y") == ax2._share_coord_signature("y")
+    assert ax1.get_ylim() == pytest.approx((-0.5, 179.5))
+    assert _ticklabels_visible(ax1.coords[1])
+    assert not _ticklabels_visible(ax2.coords[1])
+    uplt.close(fig)
+
+
+@pytest.mark.parametrize("proj_code", ["TAN", "AIT", "MOL"])
+@pytest.mark.parametrize(
+    "other_kwargs",
+    [
+        {"dec": 12.0},
+        {"scale": 0.95},
+        {"unit": 2},
+    ],
+)
+def test_distinct_wcs_center_scale_halfsize_do_not_share(proj_code, other_kwargs):
+    wcs_a = _make_allsky_wcs(proj_code)
+    wcs_b = _make_allsky_wcs(proj_code, **other_kwargs)
+    fig, (ax1, ax2) = uplt.subplots(ncols=2, proj=[wcs_a, wcs_b])
+    ax1.set_ylim(-0.5, 179.5)
+    ax2.set_ylim(-0.5, 89.5 if other_kwargs.get("unit") == 2 else 179.5)
+
+    assert not ax1.get_shared_y_axes().joined(ax1, ax2)
+    assert ax1._share_coord_signature("y") != ax2._share_coord_signature("y")
+    assert ax1.get_ylim() == pytest.approx((-0.5, 179.5))
+    uplt.close(fig)
+
+
+def test_wcs_slices_discriminate_sharing():
+    from astropy.wcs.wcsapi import SlicedLowLevelWCS
+
+    wcs3 = _make_3d_wcs()
+
+    # Different 3D slice indices via reset_wcs / proj_kw must not share.
+    fig = uplt.figure()
+    ax1 = fig.add_subplot(121, projection=wcs3, slices=("x", "y", 0))
+    ax2 = fig.add_subplot(122, projection=wcs3, slices=("x", "y", 1))
+    assert ax1._share_coord_signature("y") != ax2._share_coord_signature("y")
+    uplt.close(fig)
+
+    # Identical 3D slices share cleanly.
+    fig_same, (s1, s2) = uplt.subplots(
+        ncols=2,
+        proj=[wcs3, wcs3],
+        proj_kw={"slices": ("x", "y", 0)},
+    )
+    assert s1.get_shared_y_axes().joined(s1, s2)
+    uplt.close(fig_same)
+
+    # Wrapped APE-14 SlicedLowLevelWCS conservatively opts out of sharing.
+    sliced0 = SlicedLowLevelWCS(wcs3, slices=(0, slice(None), slice(None)))
+    sliced1 = SlicedLowLevelWCS(wcs3, slices=(1, slice(None), slice(None)))
+    fig_diff, (a1, a2) = uplt.subplots(ncols=2, proj=[sliced0, sliced1])
+    assert not a1.get_shared_y_axes().joined(a1, a2)
+    assert a1._share_coord_signature("y") != a2._share_coord_signature("y")
+    uplt.close(fig_diff)
+
+    fig_eq, (b1, b2) = uplt.subplots(ncols=2, proj=[sliced0, sliced0])
+    assert not b1.get_shared_y_axes().joined(b1, b2)
+    assert b1._share_coord_signature("y") != b2._share_coord_signature("y")
+    uplt.close(fig_eq)
+
+
+def test_precision_scale_sip_distortion_and_frame_discriminate_sharing():
+    from astropy.wcs import Sip
+
+    def _make_fine_tan(unit=0.01):
+        wcs = WCS(naxis=2)
+        wcs.wcs.crval = [125.0, 34.0]
+        wcs.wcs.crpix = [512.5, 512.5]
+        wcs.wcs.cdelt = [-unit, unit]
+        wcs.wcs.ctype = ["RA---TAN", "DEC--TAN"]
+        wcs.wcs.set()
+        return wcs
+
+    def _make_sip(coeff):
+        wcs = _make_fine_tan()
+        wcs.wcs.ctype = ["RA---TAN-SIP", "DEC--TAN-SIP"]
+        wcs.wcs.set()
+        a_mat = np.zeros((3, 3))
+        a_mat[2, 0] = coeff
+        b_mat = a_mat.T.copy()
+        wcs.sip = Sip(a_mat, b_mat, None, None, wcs.wcs.crpix)
+        return wcs
+
+    # Fine milliarcsecond pixel scale differences must not falsely share.
+    fig_fine, (ax1, ax2) = uplt.subplots(
+        ncols=2, proj=[_make_fine_tan(1e-7), _make_fine_tan(2e-7)]
+    )
+    assert not ax1.get_shared_y_axes().joined(ax1, ax2)
+    uplt.close(fig_fine)
+
+    # Modest and larger SIP distortion differences must not falsely share.
+    for c1, c2 in ((5e-7, 2.5e-6), (4e-6, 2e-5)):
+        fig_sip, (sx1, sx2) = uplt.subplots(
+            ncols=2, proj=[_make_sip(c1), _make_sip(c2)]
+        )
+        assert not sx1.get_shared_y_axes().joined(sx1, sx2)
+        uplt.close(fig_sip)
+
+    # Identical SIP WCS clones still share cleanly.
+    fig_sip_same, (ss1, ss2) = uplt.subplots(
+        ncols=2, proj=[_make_sip(4e-6), _make_sip(4e-6)]
+    )
+    assert ss1.get_shared_y_axes().joined(ss1, ss2)
+    uplt.close(fig_sip_same)
+
+    # Different celestial frames (B1950 FK4 vs ICRS) must not falsely share.
+    icrs = _make_fine_tan()
+    fk4 = _make_fine_tan()
+    fk4.wcs.radesys = "FK4"
+    fk4.wcs.equinox = 1950.0
+    fk4.wcs.set()
+    fig_frame, (fx1, fx2) = uplt.subplots(ncols=2, proj=[icrs, fk4])
+    assert not fx1.get_shared_y_axes().joined(fx1, fx2)
+    uplt.close(fig_frame)
+
+
+def test_invalid_or_missing_samples_fallback_to_unshareable():
+    class _NaNTransform:
+        def transform(self, pts):
+            return np.full((len(pts), 2), np.nan)
+
+    class _ErrorTransform:
+        def transform(self, pts):
+            raise ValueError("invalid sample")
+
+    fig, (ax1, ax2) = uplt.subplots(
+        ncols=2,
+        proj=[_make_allsky_wcs("AIT"), _make_allsky_wcs("AIT")],
+        share=0,
+    )
+    ax1.coords._transform = _NaNTransform()
+    ax2.coords._transform = _NaNTransform()
+    assert ax1._share_coord_signature("y") != ax2._share_coord_signature("y")
+
+    ax1.coords._transform = _ErrorTransform()
+    ax2.coords._transform = _ErrorTransform()
+    assert ax1._share_coord_signature("y") != ax2._share_coord_signature("y")
+
+    ax1.coords._transform = None
+    ax2.coords._transform = None
+    assert ax1._share_coord_signature("y") != ax2._share_coord_signature("y")
+    uplt.close(fig)
+
+
+@pytest.mark.parametrize("proj_code", ["TAN", "AIT", "MOL"])
+def test_share_zero_opt_out_prevents_sharing_even_for_identical_wcs(proj_code):
+    fig, (ax1, ax2) = uplt.subplots(
+        ncols=2,
+        proj=[_make_allsky_wcs(proj_code), _make_allsky_wcs(proj_code)],
+        share=0,
+    )
+    ax1.imshow(np.zeros((180, 360)))
+    ax2.imshow(np.zeros((90, 180)))
+    fig.canvas.draw()
+
+    assert not ax1.get_shared_y_axes().joined(ax1, ax2)
+    assert ax1.get_ylim() == pytest.approx((-0.5, 179.5))
+    assert ax2.get_ylim() == pytest.approx((-0.5, 89.5))
+    assert _ticklabels_visible(ax1.coords[1])
+    assert _ticklabels_visible(ax2.coords[1])
+    uplt.close(fig)
+
+
+def test_gridalpha_forwards_to_wcs_and_preserves_visibility_and_cartesian_routing():
+    fig, ax = uplt.subplot(proj=_make_allsky_wcs("TAN"))
+    ax.format(grid=True, gridcolor="red", gridalpha=0.16)
+    for idx in (0, 1):
+        style = _grid_style(ax.coords[idx])
+        assert style["visible"] is True
+        assert style["edgecolor"] == "red"
+        assert style["alpha"] == pytest.approx(0.16)
+
+    # Updating gridalpha while grid is off must not turn gridlines on.
+    ax.format(grid=False)
+    ax.format(gridalpha=0.25)
+    for idx in (0, 1):
+        style = _grid_style(ax.coords[idx])
+        assert style["visible"] is False
+        assert style["alpha"] == pytest.approx(0.25)
+    uplt.close(fig)
+
+    # Cartesian routing in mixed and standalone figures remains intact.
+    fig_mix, axs = uplt.subplots(ncols=2, proj=["cartesian", _make_test_wcs()], share=0)
+    axs.format(grid=True, gridalpha=0.22)
+    fig_mix.canvas.draw()
+    assert all(
+        line.get_alpha() == pytest.approx(0.22) for line in axs[0].get_xgridlines()
+    )
+    assert _grid_style(axs[1].coords[0])["alpha"] == pytest.approx(0.22)
+    assert _grid_style(axs[1].coords[1])["alpha"] == pytest.approx(0.22)
+    uplt.close(fig_mix)
+
+    fig_cart, ax_cart = uplt.subplot()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", uplt.internals.UltraPlotWarning)
+        fig_cart.format(grid=True, gridalpha=0.33)
+    assert all(
+        line.get_alpha() == pytest.approx(0.33) for line in ax_cart.get_xgridlines()
+    )
+    uplt.close(fig_cart)
