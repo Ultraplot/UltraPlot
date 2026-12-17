@@ -434,6 +434,23 @@ fig.format(
 # (e.g., :func:`~ultraplot.axes.PlotAxes.plot` or :func:`~ultraplot.axes.PlotAxes.scatter` handles)
 # pass the relevant properties like `color`, `linewidth`, or `markersize` to ``legend``
 # (or use the `handle_kw` keyword). See `ultraplot.axes.Axes.legend` for details.
+#
+# Set :rcraw:`legend.linewidth` to change the frame width for all legends.
+# Use a number of points or a length such as ``"1mm"``. In this example the
+# frame is 1 mm wide and the line inside the legend is 2 points wide.
+#
+# .. code-block:: python
+#
+#    import ultraplot as uplt
+#
+#    fig, ax = uplt.subplots()
+#    ax.plot([0, 1], label="Observed")
+#    with uplt.rc.context(legendlinewidth="1mm"):
+#        ax.legend(frameon=True, linewidth=2)
+#
+# Pass ``edgewidth`` or ``ew`` to ``legend`` to override the width for a single
+# frame. When :rcraw:`legend.linewidth` is ``None``, legend frames follow
+# :rcraw:`axes.linewidth` even when :rcraw:`patch.linewidth` changes.
 
 # %%
 import numpy as np

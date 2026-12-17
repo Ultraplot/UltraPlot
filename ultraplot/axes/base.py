@@ -640,7 +640,11 @@ titlefontsize, titlefontweight, titlefontcolor : optional
 borderpad, borderaxespad, handlelength, handleheight, handletextpad,  labelspacing, columnspacing : unit-spec, optional
     Various matplotlib `~matplotlib.axes.Axes.legend` spacing arguments.
     %(units.em)s
-a, alpha, framealpha, fc, facecolor, framecolor, ec, edgecolor, ew, edgewidth: default: :rc:`legend.framealpha`, :rc:`legend.facecolor`, :rc:`legend.edgecolor`, :rc:`axes.linewidth` The opacity, face color, edge color, and edge width for the legend frame.
+a, alpha, framealpha, fc, facecolor, framecolor, ec, edgecolor, ew, edgewidth : default: :rc:`legend.framealpha`, :rc:`legend.facecolor`, :rc:`legend.edgecolor`, :rc:`legend.linewidth`
+    The opacity, face color, edge color, and edge width for the legend frame.
+    When :rcraw:`legend.linewidth` is ``None``, the frame edge width falls back
+    to :rc:`axes.linewidth`. Pass ``edgewidth`` or ``ew`` to set the width for
+    one frame. The ``linewidth`` and ``lw`` keywords style the handles.
 c, color, lw, linewidth, m, marker, ls, linestyle, dashes, ms, markersize : optional
     Properties used to override the legend handles. For example, for a
     legend describing variations in line style ignoring variations
@@ -1863,14 +1867,18 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             "alpha": f"{guide}.framealpha",
             "facecolor": f"{guide}.facecolor",
             "edgecolor": f"{guide}.edgecolor",
-            "edgewidth": "axes.linewidth",
         }
         for key, name in _kw_frame_default.items():
             kw_frame.setdefault(key, rc[name])
+        width = kw_frame.pop("edgewidth", None)
+        if width is None and guide == "legend":
+            width = rc["legend.linewidth"]
+        if isinstance(width, str):
+            width = units(width, "pt")
+        kw_frame["linewidth"] = _not_none(width, rc["axes.linewidth"])
         for key in ("facecolor", "edgecolor"):
             if kw_frame[key] == "inherit":
                 kw_frame[key] = rc["axes." + key]
-        kw_frame["linewidth"] = kw_frame.pop("edgewidth")
         kw_frame["fancybox"] = _not_none(fancybox, rc[f"{guide}.fancybox"])
         kw_frame["shadow"] = _not_none(shadow, rc[f"{guide}.shadow"])
         return kw_frame, kwargs
