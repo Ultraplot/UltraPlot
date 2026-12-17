@@ -103,6 +103,8 @@ jobs:
     name: Verify docs compatibility (parallel execute)
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      ASTRO_BASE: /en/preview/
     steps:
       - uses: actions/checkout@v7
 
@@ -148,4 +150,4 @@ jobs:
         run: npm --prefix docs run build
 
       - name: Verify internal links, anchors, generated assets, and RST conversion
-        run: .venv-docs/bin/python docs/scripts/check_links.py --site-dir docs/dist
+        run: .venv-docs/bin/python docs/scripts/check_links.py --site-dir docs/dist --base-path "$ASTRO_BASE"

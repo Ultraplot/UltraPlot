@@ -211,6 +211,41 @@ def test_check_links_passes_on_clean_site(tmp_path):
     assert report.orphan_pages == []
 
 
+def test_versioned_docs_links_stay_under_the_selected_version(tmp_path):
+    _import_rst_to_md()
+    import check_links
+
+    (tmp_path / "guide").mkdir()
+    (tmp_path / "logo.svg").write_text("<svg/>", encoding="utf-8")
+    (tmp_path / "index.html").write_text(
+        '<a href="/en/latest/guide/?q=wcs#format">Guide</a>', encoding="utf-8"
+    )
+    guide = tmp_path / "guide" / "index.html"
+    guide.write_text(
+        '<h1 id="format">Format</h1><a href="#format">Anchor</a>'
+        '<a href="../">Home</a><a href="/en/latest">Home</a>'
+        '<img src="../logo.svg"><a href="//example.org/info">Elsewhere</a>',
+        encoding="utf-8",
+    )
+    report = check_links.check_site(tmp_path, base_path="/en/latest/")
+    assert not report.has_internal_errors
+
+    # These targets exist inside the build but resolve outside the published site.
+    guide.write_text(
+        '<a href="/guide/#format">Missing prefix</a>'
+        '<a href="/en/latest2/guide/">Wrong version</a>'
+        '<img src="/logo.svg"><a href="../../guide/">Outside</a>',
+        encoding="utf-8",
+    )
+    report = check_links.check_site(tmp_path, base_path="/en/latest")
+    assert [item[1] for item in report.broken_links] == [
+        "/guide/#format",
+        "/en/latest2/guide/",
+        "../../guide/",
+    ]
+    assert [item[2] for item in report.broken_assets] == ["/logo.svg"]
+
+
 def test_external_roles_resolve_to_the_right_reference_page():
     ctx = _import_rst_to_md().LinkContext()
     base = "https://matplotlib.org/stable/api/"
