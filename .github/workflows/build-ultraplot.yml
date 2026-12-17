@@ -77,7 +77,7 @@ jobs:
           pip install --no-build-isolation --no-deps .
           python - <<'PY'
           import sys
-          import matplotlib, mpltern, pycirclize
+          import astropy, matplotlib, mpltern, pycirclize
           assert sys.version_info[:2] == tuple(map(int, '${{ inputs.python-version }}'.split('.')))
           assert matplotlib.__version__.startswith('${{ inputs.matplotlib-version }}.')
           print('Python executable:', sys.executable)

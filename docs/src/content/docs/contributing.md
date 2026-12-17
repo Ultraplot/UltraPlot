@@ -34,21 +34,19 @@ If you can think of a useful test for ultraplot, feel free to submit a pull requ
 
 Documentation can always be improved. For minor changes, you can edit docstrings and documentation files directly in the GitHub web interface without using a local copy.
 
-* The docstrings are written in [reStructuredText](http://docutils.sourceforge.net/docs/user/rst/quickref.html) with [numpydoc](https://numpydoc.readthedocs.io/en/latest/) style headers. They are embedded in the [API reference](/api) section using a [fork of sphinx-automodapi](https://github.com/lukelbd/sphinx-automodapi).
-* Other sections are written using `.rst` files and `.py` files in the `docs` folder. The `.py` files are translated to python notebooks via [jupytext](https://jupytext.readthedocs.io/en/latest/) then embedded in the User Guide using [nbsphinx](https://nbsphinx.readthedocs.io/en/0.5.0/).
-* The [default ReST role](https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-default_role) is `py:obj`. Please include `py:obj` links whenever discussing particular functions or classes -- for example, if you are discussing the [`format`](/api/ultraplot.axes.Axes#format) method, please write ``:func:`~ultraplot.axes.Axes.format` `` rather than `format`. ultraplot also uses [intersphinx](http://www.sphinx-doc.org/en/stable/ext/intersphinx.html) so you can link to external packages like matplotlib and cartopy.
+* Write docstrings in [reStructuredText](http://docutils.sourceforge.net/docs/user/rst/quickref.html) with [numpydoc](https://numpydoc.readthedocs.io/en/latest/) headers. The Python generator builds the [API reference](/api) from these docstrings.
+* Edit the Markdown pages in `docs/src/content/docs`, executable user guides in `docs/notebooks` and gallery examples in `docs/examples`.
 
-To build the documentation locally, run the Python generator and Astro build:
+Build the site from the repository root. The `docs` extra includes Astropy so the API generator can load the optional WCS axes.
 
 ```bash
-cd docs
-npm install
-npm run build:all
-# Or start the live development server
-npm run dev
+python -m pip install -e ".[docs]"
+npm --prefix docs ci
+python docs/scripts/build_all.py --no-execute
+npm --prefix docs run build
 ```
 
-The built static site is written to `docs/dist/`.
+The static site is written to `docs/dist/`. Use `--execute` to run the examples or `npm --prefix docs run dev` to preview edits. If you only need WCS axes for development, install `.[astro]`. The `.[all]` extra includes the other plotting integrations.
 
 <span id="contrib_lazy_loading"></span>
 ## Lazy Loading and Adding New Modules

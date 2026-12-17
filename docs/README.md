@@ -6,7 +6,8 @@ and a zero-Sphinx Python prebuild pipeline (`docs/scripts/`).
 ## Quick start
 
 ```bash
-# From the repository root (using an environment with ultraplot installed)
+# From the repository root, install the optional axes used by the API reference
+python -m pip install -e ".[docs]"
 python docs/scripts/build_all.py
 
 # Install JS dependencies and start the live dev server

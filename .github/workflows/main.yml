@@ -232,11 +232,11 @@ jobs:
           python - <<'PY'
           import sys
           from importlib.metadata import version
-          import matplotlib, mpltern, pycirclize
+          import astropy, matplotlib, mpltern, pycirclize
           assert sys.version_info[:2] == tuple(map(int, '${{ matrix.python-version }}'.split('.')))
           assert matplotlib.__version__.startswith('${{ matrix.matplotlib-version }}.')
           print('Python executable:', sys.executable)
-          for package in ('matplotlib', 'mpltern', 'pycirclize', 'cartopy'):
+          for package in ('matplotlib', 'astropy', 'mpltern', 'pycirclize', 'cartopy'):
               print(f'{package}: {version(package)}')
           PY
           pytest -q --tb=short --disable-warnings -n auto -p pytest_cov \

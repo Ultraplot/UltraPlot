@@ -51,8 +51,8 @@ jobs:
           cache: npm
           cache-dependency-path: docs/package-lock.json
 
-      - name: Install UltraPlot
-        run: pip install -e .
+      - name: Install UltraPlot with documentation dependencies
+        run: pip install -e ".[docs]"
 
       - name: Install Astro dependencies
         run: npm --prefix docs ci

@@ -10,15 +10,21 @@ with ``pip`` or ``conda`` as follows:
    pip install ultraplot
    conda install -c conda-forge ultraplot
 
+For astronomical images with sky coordinates, install the ``astro`` extra.
+
+.. code-block:: bash
+
+   pip install 'ultraplot[astro]'
+
 pyCirclize-based plots require the optional ``circos`` extra:
 
 .. code-block:: bash
 
    pip install 'ultraplot[circos]'
 
-The ``docs`` extra also includes pyCirclize for building the documentation.
+The ``docs`` extra also includes Astropy and pyCirclize for building the documentation.
 
-To install all optional dependency groups (``circos``, ``docs``, and ``stats``):
+Use ``all`` to install the ``astro``, ``circos``, ``docs``, and ``stats`` extras together.
 
 .. code-block:: bash
 
@@ -38,7 +44,8 @@ or clone the repository and run ``pip install -e .`` inside
 the ``ultraplot`` folder.
 
 ultraplot's only hard dependency is `matplotlib <https://matplotlib.org/>`__.
-The *soft* dependencies are `cartopy <https://cartopy.readthedocs.io/stable/>`__,
+The *soft* dependencies are `astropy <https://docs.astropy.org/en/stable/>`__,
+`cartopy <https://cartopy.readthedocs.io/stable/>`__,
 `basemap <https://matplotlib.org/basemap/index.html>`__,
 `xarray <http://xarray.pydata.org>`__, and `pandas <https://pandas.pydata.org>`__.
 See the documentation for details.

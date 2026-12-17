@@ -36,6 +36,7 @@ from . import constructor
 from . import gridspec as pgridspec
 from . import legend as plegend
 from ._config import rc, rc_matplotlib
+from .internals.projections import finalize_projection_kwargs
 from .internals import (
     _alias_kwargs,
     _canonicalize_kwargs,
@@ -1289,6 +1290,15 @@ class Figure(mfigure.Figure):
             ):
                 return False, "different Geo projection classes"
 
+        astro_cls = paxes.get_astro_axes_class()
+        ref_astro = astro_cls is not None and isinstance(ref, astro_cls)
+        other_astro = astro_cls is not None and isinstance(other, astro_cls)
+        if ref_astro or other_astro:
+            if not (ref_astro and other_astro):
+                return False, "astro and non-astro axes cannot be shared"
+            if ref._share_coord_signature(which) != other._share_coord_signature(which):
+                return False, "different Astro coordinate families"
+
         # Polar and non-polar should not share.
         ref_polar = isinstance(ref, paxes.PolarAxes)
         other_polar = isinstance(other, paxes.PolarAxes)
@@ -1296,7 +1306,12 @@ class Figure(mfigure.Figure):
             return False, "polar and non-polar axes cannot be shared"
 
         # Non-geo external axes are generally Cartesian-like in UltraPlot.
-        if not ref_geo and not other_geo and not (ref_external or other_external):
+        if (
+            not ref_geo
+            and not other_geo
+            and not (ref_external or other_external)
+            and not (ref_astro or other_astro)
+        ):
             if not (
                 isinstance(ref, paxes.CartesianAxes)
                 and isinstance(other, paxes.CartesianAxes)
@@ -1597,9 +1612,6 @@ class Figure(mfigure.Figure):
         axes = list(self._iter_axes(panels=True, hidden=False))
         groups = self._group_axes_by_axis(axes, axis)
 
-        # Version-dependent label name mapping for reading back params
-        label_keys = self._label_key_map()
-
         # Process each group independently
         for _, group_axes in groups.items():
             # Singleton groups can still need border masking reapplied for
@@ -1608,12 +1620,11 @@ class Figure(mfigure.Figure):
             main_axes = [
                 axi for axi in group_axes if not getattr(axi, "_panel_side", None)
             ]
-            supported_main_axes = any(
-                isinstance(
-                    axi, (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
-                )
-                for axi in main_axes
-            )
+            supported = (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
+            astro_cls = paxes.get_astro_axes_class()
+            if astro_cls is not None:
+                supported = (*supported, astro_cls)
+            supported_main_axes = any(isinstance(axi, supported) for axi in main_axes)
             if len(group_axes) < 2 and not supported_main_axes:
                 continue
             if all(
@@ -1622,14 +1633,27 @@ class Figure(mfigure.Figure):
                 continue
 
             # Build baseline from MAIN axes only (exclude panels)
-            baseline, skip_group = self._compute_baseline_tick_state(
-                group_axes, axis, label_keys
-            )
+            baseline, skip_group = self._compute_baseline_tick_state(group_axes, axis)
             if skip_group:
                 continue
 
             # Apply baseline to all axes in the group (including panels)
             for axi in group_axes:
+                # Skip unshared AstroAxes so panels pointing at different sky
+                # fields or pixel scales do not lose their coordinate labels.
+                if (
+                    astro_cls is not None
+                    and isinstance(axi, astro_cls)
+                    and not getattr(axi, "_panel_side", None)
+                ):
+                    is_shared = getattr(axi, f"_share{axis}", None) is not None or any(
+                        getattr(other, f"_share{axis}", None) is axi
+                        for other in axes
+                        if other is not axi
+                    )
+                    if not is_shared:
+                        continue
+
                 # Respect figure border sides and panel opposite sides
                 masked = self._apply_border_mask(axi, baseline, sides, outer_axes)
 
@@ -1638,26 +1662,9 @@ class Figure(mfigure.Figure):
                     continue
 
                 # Apply to geo/cartesian appropriately
-                self._set_ticklabel_state(axi, axis, masked)
+                axi._set_ticklabel_state(axis, masked)
 
         self.stale = True
-
-    def _label_key_map(self):
-        """
-        Return a mapping for version-dependent label keys for Matplotlib tick params.
-        """
-        first_axi = next(self._iter_axes(panels=True), None)
-        if first_axi is None:
-            return {
-                "labelleft": "labelleft",
-                "labelright": "labelright",
-                "labeltop": "labeltop",
-                "labelbottom": "labelbottom",
-            }
-        return {
-            name: first_axi._label_key(name)
-            for name in ("labelleft", "labelright", "labeltop", "labelbottom")
-        }
 
     def _group_axes_by_axis(self, axes, axis: str):
         """
@@ -1679,7 +1686,7 @@ class Figure(mfigure.Figure):
             groups[key].append(axi)
         return groups
 
-    def _compute_baseline_tick_state(self, group_axes, axis: str, label_keys):
+    def _compute_baseline_tick_state(self, group_axes, axis: str):
         """
         Build a baseline ticklabel visibility dict from MAIN axes (panels excluded).
         Returns (baseline_dict, skip_group: bool). Emits warnings when encountering
@@ -1691,12 +1698,11 @@ class Figure(mfigure.Figure):
         sides = ("top", "bottom") if axis == "x" else ("left", "right")
         main_axes = [axi for axi in group_axes if not getattr(axi, "_panel_side", None)]
         if len(main_axes) < 2:
-            supported = all(
-                isinstance(
-                    axi, (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
-                )
-                for axi in main_axes
-            )
+            supported = (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
+            astro_cls = paxes.get_astro_axes_class()
+            if astro_cls is not None:
+                supported = (*supported, astro_cls)
+            supported = all(isinstance(axi, supported) for axi in main_axes)
             if not supported:
                 return {}, True
 
@@ -1710,9 +1716,11 @@ class Figure(mfigure.Figure):
                 return {}, True
 
             # Supported axes types
-            if not isinstance(
-                axi, (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
-            ):
+            supported = (paxes.CartesianAxes, paxes._CartopyAxes, paxes._BasemapAxes)
+            astro_cls = paxes.get_astro_axes_class()
+            if astro_cls is not None:
+                supported = (*supported, astro_cls)
+            if not isinstance(axi, supported):
                 warnings._warn_ultraplot(
                     f"Tick label sharing not implemented for {type(axi)} subplots."
                 )
@@ -1722,17 +1730,9 @@ class Figure(mfigure.Figure):
             subplot_types.add(type(axi))
 
             # Collect label visibility state
-            if isinstance(axi, paxes.CartesianAxes):
-                params = getattr(axi, f"{axis}axis").get_tick_params()
-                for side in sides:
-                    key = label_keys[f"label{side}"]
-                    if params.get(key):
-                        baseline[key] = params[key]
-            elif isinstance(axi, paxes.GeoAxes):
-                for side in sides:
-                    key = f"label{side}"
-                    if axi._is_ticklabel_on(key):
-                        baseline[key] = axi._is_ticklabel_on(key)
+            for key, value in axi._get_ticklabel_state(axis).items():
+                if value:
+                    baseline[key] = value
 
         if unsupported_found:
             return {}, True
@@ -1751,16 +1751,12 @@ class Figure(mfigure.Figure):
     ):
         """
         Apply figure-border constraints and panel opposite-side suppression.
-        Keeps label key mapping per-axis for cartesian.
         """
         from .axes.cartesian import OPPOSITE_SIDE
 
         masked = baseline.copy()
         for side in sides:
             label = f"label{side}"
-            if isinstance(axi, paxes.CartesianAxes):
-                # Use per-axis version-mapped key when writing
-                label = axi._label_key(label)
 
             # Only keep labels on true figure borders
             if axi not in outer_axes[side]:
@@ -1811,16 +1807,6 @@ class Figure(mfigure.Figure):
 
         return level
 
-    def _set_ticklabel_state(self, axi, axis: str, state: dict):
-        """Apply the computed ticklabel state to cartesian or geo axes."""
-        if state:
-            # Normalize "x"/"y" values to booleans for both Geo and Cartesian axes
-            cleaned = {k: (True if v in ("x", "y") else v) for k, v in state.items()}
-            if isinstance(axi, paxes.GeoAxes):
-                axi._toggle_gridliner_labels(**cleaned)
-            else:
-                getattr(axi, f"{axis}axis").set_tick_params(**cleaned)
-
     def _context_adjusting(self, cache=True):
         """
         Prevent re-running auto layout steps due to draws triggered by figure
@@ -1846,6 +1832,10 @@ class Figure(mfigure.Figure):
     def _parse_proj(self, *args, **kwargs):
         """Delegate to SubplotManager."""
         return self._subplots.parse_proj(*args, **kwargs)
+
+    def _wrap_external_projection(self, **kwargs):
+        """Wrap non-ultraplot projection classes in an external container."""
+        return finalize_projection_kwargs(self, kwargs)
 
     def _get_align_axes(self, side):
         """
@@ -2266,31 +2256,33 @@ class Figure(mfigure.Figure):
                 *getattr(ax, f"get_{'y' if side in ('left','right') else 'x'}lim")(),
                 auto=True,
             )
+        filled = kw.get("filled", False)
+        shared_state = None
         # Push main axes tick labels to the outside relative to the added panel
         # Skip this for filled panels (colorbars/legends)
-        if not kw.get("filled", False) and share:
-            if isinstance(ax, paxes.GeoAxes):
-                if side == "top":
-                    ax._toggle_gridliner_labels(labeltop=False)
-                elif side == "bottom":
-                    ax._toggle_gridliner_labels(labelbottom=False)
-                elif side == "left":
-                    ax._toggle_gridliner_labels(labelleft=False)
-                elif side == "right":
-                    ax._toggle_gridliner_labels(labelright=False)
-            else:
-                if side == "top":
-                    ax.xaxis.set_tick_params(**{ax._label_key("labeltop"): False})
-                elif side == "bottom":
-                    ax.xaxis.set_tick_params(**{ax._label_key("labelbottom"): False})
-                elif side == "left":
-                    ax.yaxis.set_tick_params(**{ax._label_key("labelleft"): False})
-                elif side == "right":
-                    ax.yaxis.set_tick_params(**{ax._label_key("labelright"): False})
+        if not filled and share:
+            shared_axis = "y" if side in ("left", "right") else "x"
+            shared_state = ax._get_ticklabel_state(shared_axis)
+            main_state = shared_state.copy()
+            main_state[f"label{side}"] = False
+            ax._set_ticklabel_state(shared_axis, main_state)
 
-        # Panel labels: prefer outside only for non-sharing top/right; otherwise keep off
+        # Panel labels: for non-sharing panels, keep labels on the outer edges of the
+        # full stack. For shared panels, only propagate the panel-side labels where
+        # the existing sharing logic expects them (top/right).
+        astro_cls = paxes.get_astro_axes_class()
+        is_custom_tick_axes = isinstance(ax, paxes.GeoAxes) or (
+            astro_cls is not None and isinstance(ax, astro_cls)
+        )
         if side == "top":
-            if not share:
+            if not share and not filled:
+                if is_custom_tick_axes:
+                    ax._set_ticklabel_state(
+                        "x", {"labelbottom": True, "labeltop": False}
+                    )
+                else:
+                    ax.xaxis.tick_bottom()
+                    ax.xaxis.set_label_position("bottom")
                 pax.xaxis.set_tick_params(
                     **{
                         pax._label_key("labeltop"): True,
@@ -2298,11 +2290,22 @@ class Figure(mfigure.Figure):
                     }
                 )
             else:
-                on = ax.xaxis.get_tick_params()[ax._label_key("labeltop")]
-                pax.xaxis.set_tick_params(**{pax._label_key("labeltop"): on})
-                ax.yaxis.set_tick_params(labeltop=False)
+                on = shared_state is not None and shared_state.get("labeltop", False)
+                pax.xaxis.set_tick_params(
+                    **{
+                        pax._label_key("labeltop"): on,
+                        pax._label_key("labelbottom"): False,
+                    }
+                )
         elif side == "right":
-            if not share:
+            if not share and not filled:
+                if is_custom_tick_axes:
+                    ax._set_ticklabel_state(
+                        "y", {"labelleft": True, "labelright": False}
+                    )
+                else:
+                    ax.yaxis.tick_left()
+                    ax.yaxis.set_label_position("left")
                 pax.yaxis.set_tick_params(
                     **{
                         pax._label_key("labelright"): True,
@@ -2310,10 +2313,13 @@ class Figure(mfigure.Figure):
                     }
                 )
             else:
-                on = ax.yaxis.get_tick_params()[ax._label_key("labelright")]
-                pax.yaxis.set_tick_params(**{pax._label_key("labelright"): on})
-                ax.yaxis.set_tick_params(**{ax._label_key("labelright"): False})
-
+                on = shared_state is not None and shared_state.get("labelright", False)
+                pax.yaxis.set_tick_params(
+                    **{
+                        pax._label_key("labelright"): on,
+                        pax._label_key("labelleft"): False,
+                    }
+                )
         return pax
 
     @_clear_border_cache
@@ -2363,6 +2369,10 @@ class Figure(mfigure.Figure):
     def _add_subplot(self, *args, **kwargs):
         """Delegate to SubplotManager."""
         return self._subplots.add_subplot(*args, **kwargs)
+
+    def _add_subplot_mpl(self, *args, **kwargs):
+        """Dispatch subplot creation to matplotlib without manager recursion."""
+        return super().add_subplot(*args, **kwargs)
 
     def _unshare_axes(self):
 
@@ -2539,7 +2549,38 @@ class Figure(mfigure.Figure):
     def _restore_axis_ticklabels(self, which):
         """Restore labels hidden only by subplot tick-label sharing."""
         sides = ("bottom", "top") if which == "x" else ("left", "right")
+        astro_cls = paxes.get_astro_axes_class()
         for ax in self._iter_axes(hidden=False, children=False, panels=False):
+            is_custom_tick_axes = isinstance(ax, paxes.GeoAxes) or (
+                astro_cls is not None and isinstance(ax, astro_cls)
+            )
+            state_getter = getattr(ax, "_get_axis_style_state", None)
+            state = state_getter(which) if state_getter is not None else {}
+            loc = state.get("ticklabelloc")
+            if is_custom_tick_axes:
+                if loc is None:
+                    current = ax._get_ticklabel_state(which)
+                    visibility = {
+                        f"label{side}": bool(
+                            current.get(f"label{side}", False) or side == sides[0]
+                        )
+                        for side in sides
+                    }
+                else:
+                    aliases = {side[0]: side for side in sides}
+                    if isinstance(loc, str):
+                        loc = loc.lower()
+                        if loc in ("none", "neither"):
+                            active = ()
+                        elif loc == "both":
+                            active = sides
+                        else:
+                            active = (aliases.get(loc, loc),)
+                    else:
+                        active = tuple(loc)
+                    visibility = {f"label{side}": side in active for side in sides}
+                ax._set_ticklabel_state(which, visibility)
+                continue
             axis = getattr(ax, f"{which}axis", None)
             if axis is None or not hasattr(axis, "get_tick_params"):
                 continue
@@ -2551,9 +2592,6 @@ class Figure(mfigure.Figure):
             labels = tuple(ax._label_key(f"label{side}") for side in sides)
             tick_sides = tuple(label.removeprefix("label") for label in labels)
             params = axis.get_tick_params()
-            state_getter = getattr(ax, "_get_axis_style_state", None)
-            state = state_getter(which) if state_getter is not None else {}
-            loc = state.get("ticklabelloc")
             if loc is None:
                 visibility = {
                     label: bool(

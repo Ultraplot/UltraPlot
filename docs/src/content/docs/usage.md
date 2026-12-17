@@ -71,12 +71,43 @@ Most of UltraPlot's features are implemented using these subclasses. They includ
 <span id="usage_integration"></span>
 ## Integration features
 
-UltraPlot includes *optional* integration features with four external packages: the [pandas](https://pandas.pydata.org) and [xarray](http://xarray.pydata.org/en/stable/) packages, used for working with annotated tables and arrays, and the [cartopy](https://cartopy.readthedocs.io/stable/) and [basemap](https://matplotlib.org/basemap/index.html) geographic plotting packages.
+UltraPlot works with [pandas](https://pandas.pydata.org) and [xarray](http://xarray.pydata.org/en/stable/) for annotated tables and arrays, [cartopy](https://cartopy.readthedocs.io/stable/) and [basemap](https://matplotlib.org/basemap/index.html) for maps, and [Astropy](https://docs.astropy.org/en/stable/) for astronomical images.
 
+* [`AstroAxes`](/api/ultraplot.axes.AstroAxes) uses Astropy's World Coordinate System to [plot sky positions on an image](#ug_astro_axes). Pass a WCS object as `proj` and use `ax.get_transform("icrs")` for sky coordinates.
 * The [`GeoAxes`](/api/ultraplot.axes.GeoAxes) class uses the [cartopy](https://cartopy.readthedocs.io/stable/) or [basemap](https://matplotlib.org/basemap/index.html) packages to [plot geophysical data](/guides/projections#plotting-in-projections), [add geographic features](/guides/projections#formatting-projections), and [format projections](/guides/projections#formatting-projections). [`GeoAxes`](/api/ultraplot.axes.GeoAxes) provides provides a simpler, cleaner interface than the original [cartopy](https://cartopy.readthedocs.io/stable/) and [basemap](https://matplotlib.org/basemap/index.html) interfaces. Figures can be filled with [`GeoAxes`](/api/ultraplot.axes.GeoAxes) by passing the [`proj`](/api#proj) keyword to [`subplots`](/api/ultraplot.ui.subplots).
 * If you pass a [`Series`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.Series.html), [`DataFrame`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.html), or [`DataArray`](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.html) to any plotting command, the axis labels, tick labels, titles, colorbar labels, and legend labels are automatically applied from the metadata. If you did not supply the *x* and *y* coordinates, they are also inferred from the metadata. This works just like the native [`plot`](https://docs.xarray.dev/en/stable/generated/xarray.DataArray.plot.html) and [`plot`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.plot.html) commands. See the sections on [1D plotting](/guides/1dplots#pandas-and-xarray-integration) and [2D plotting](/guides/2dplots#pandas-and-xarray-integration) for a demonstration.
 
 Since these features are optional, UltraPlot can be used without installing any of these packages.
+
+<span id="ug_astro_axes"></span>
+### Astropy WCS axes
+
+Install the optional dependency with `pip install "ultraplot[astro]"`.
+Pass an Astropy World Coordinate System (WCS) object to `proj` to create an [`AstroAxes`](/api/ultraplot.axes.AstroAxes).
+
+For a two-dimensional FITS image, the header describes how pixels map to the sky. This function displays the image in pixel coordinates and marks a source at right ascension `ra` and declination `dec`, both in ICRS degrees.
+
+```python
+from astropy.wcs import WCS
+import ultraplot as uplt
+
+
+def mark_source(image, header, ra, dec):
+    wcs = WCS(header).celestial
+    fig, ax = uplt.subplot(proj=wcs)
+    im = ax.imshow(image, cmap="batlow", origin="lower")
+    ax.plot(ra, dec, "+", color="black", ms=10, transform=ax.get_transform("icrs"))
+    ax.format(xlabel="Right ascension", ylabel="Declination", grid=False)
+    ax.colorbar(im, loc="b", label="Brightness")
+    return fig, ax
+```
+
+You can also use `proj="wcs"` or `proj="astropy"` with `proj_kw={"wcs": wcs}`.
+Use `uplt.subplots(ncols=2, proj=wcs)` for two images with the same WCS. Set `share=0` for images with different coordinate mappings.
+
+For the equatorial image above, use [`ax.format`](/api/ultraplot.axes.AstroAxes#format) with `xformatter="hh:mm"` and `yformatter="dd:mm"` to show right ascension in hours and declination in degrees. The limits `xlim` and `ylim` still refer to pixels. Set `grid=True` to show grid lines. Changing `gridcolor` alone preserves their visibility.
+
+Use Astropy's `ax.coords` for direct access to each coordinate.
 
 <span id="ug_external_axes"></span>
 ### External axes containers (mpltern, others)

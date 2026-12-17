@@ -42,7 +42,10 @@ ultraplot-mcp = "ultraplot.mcp:main"
 
 [project.optional-dependencies]
 all = [
-  "ultraplot[circos,docs,stats]",
+  "ultraplot[astro,circos,docs,stats]",
+]
+astro = [
+  "astropy",
 ]
 circos = [
   "pycirclize>=1.10.1",
@@ -51,6 +54,7 @@ codemode = [
   "mcp>=2.1,<3",
 ]
 docs = [
+  "astropy",
   "mpltern",
   "pycirclize>=1.10.1",
   "scipy",

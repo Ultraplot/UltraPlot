@@ -48,7 +48,7 @@ API_GROUPS: list[dict[str, Any]] = [
         "id": "axes",
         "title": "Axes classes",
         "module": "ultraplot.axes",
-        "description": "Cartesian, Polar, Geographic, Taylor, Three-dimensional, and shared plotting axes.",
+        "description": "Cartesian, polar, geographic, astronomical, Taylor, three-dimensional, and shared plotting axes.",
         "skip": [],
     },
     {
@@ -640,7 +640,10 @@ def build_api(
 
     # Pass 1: build complete symbol_index and docstring anchors so cross-links resolve during Pass 2
     import ultraplot as uplt
+    from ultraplot.axes import get_astro_axes_class
 
+    # AstroAxes is registered lazily. Include it before reading axes.__all__.
+    get_astro_axes_class(load=True)
     symbol_index: dict[str, dict[str, Any]] = {}
     api_anchors: dict[str, str] = {}
     class_public_qualnames: dict[type, str] = {}
