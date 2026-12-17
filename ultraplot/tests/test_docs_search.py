@@ -588,3 +588,35 @@ def test_comparison_plot_fallback_respects_errors_and_forced_reruns(
         "",
         "ValueError: bad plot",
     )
+
+
+def test_source_github_url_ignores_checkout_local_virtualenv(monkeypatch):
+    monkeypatch.syspath_prepend(str(DOCS_SCRIPTS))
+    import build_api
+    import ultraplot as uplt
+
+    url, rel = build_api._source_github_url(uplt.Figure)
+    assert url is not None
+    assert rel is not None
+    assert rel.startswith("ultraplot/figure.py:")
+    assert url.startswith(f"{build_api.GITHUB_BLOB_BASE}/ultraplot/figure.py#L")
+
+    venv_source = (
+        build_api.REPO_ROOT
+        / ".venv-docs"
+        / "lib"
+        / "python3.12"
+        / "site-packages"
+        / "matplotlib"
+        / "artist.py"
+    )
+    monkeypatch.setattr(
+        build_api.inspect, "getsourcefile", lambda _obj: str(venv_source)
+    )
+    monkeypatch.setattr(
+        build_api.inspect, "getsourcelines", lambda _obj: (["class Artist:\n"], 1)
+    )
+    assert build_api._source_github_url(object()) == (None, None)
+
+    monkeypatch.setattr(build_api.inspect, "getsourcefile", lambda _obj: None)
+    assert build_api._source_github_url(object()) == (None, None)
