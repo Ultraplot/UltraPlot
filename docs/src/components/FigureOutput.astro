@@ -1,0 +1,115 @@
+---
+import { withBase } from "../lib/url";
+
+interface Props {
+  src: string;
+  alt: string;
+  caption?: string;
+  format?: string;
+  wide?: boolean;
+}
+
+const { src, alt, caption, format = "svg", wide = true } = Astro.props;
+const resolvedSrc = withBase(src);
+---
+
+<figure class:list={["uplt-figure-wrap", { "uplt-figure-wide": wide }]}>
+  <button
+    type="button"
+    class="uplt-figure-plate"
+    data-lightbox-src={resolvedSrc}
+    data-lightbox-alt={alt}
+    aria-label={`Inspect figure in fullscreen: ${alt}`}
+  >
+    <img src={resolvedSrc} alt={alt} loading="lazy" decoding="async" />
+    <span class="uplt-figure-zoom-hint" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+      </svg>
+      Expand
+    </span>
+  </button>
+  {
+    caption && (
+      <figcaption class="uplt-figure-caption">
+        <span>{caption}</span>
+        {format && <span class="uplt-figure-fmt">{format.toUpperCase()}</span>}
+      </figcaption>
+    )
+  }
+</figure>
+
+<style>
+  .uplt-figure-wrap {
+    margin: 1rem 0 2rem;
+    max-width: 100%;
+  }
+
+  .uplt-figure-plate {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 1.25rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--plot-plate-bg);
+    cursor: zoom-in;
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-figure-plate:hover {
+    border-color: var(--accent-border);
+  }
+
+  .uplt-figure-plate img {
+    display: block;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .uplt-figure-zoom-hint {
+    position: absolute;
+    right: 0.7rem;
+    bottom: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.24rem 0.55rem;
+    border-radius: var(--radius-sm);
+    background: rgba(22, 26, 31, 0.78);
+    color: #ffffff;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    opacity: 0;
+    transition: opacity 150ms ease;
+    pointer-events: none;
+  }
+
+  .uplt-figure-plate:hover .uplt-figure-zoom-hint,
+  .uplt-figure-plate:focus-visible .uplt-figure-zoom-hint {
+    opacity: 1;
+  }
+
+  .uplt-figure-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 0.86rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-figure-fmt {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    color: var(--ink-subtle);
+  }
+</style>

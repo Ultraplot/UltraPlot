@@ -1281,7 +1281,7 @@ Other parameters
 where : ndarray, optional
     A boolean mask for the points that should be shaded.
     See `this matplotlib example \
-<https://matplotlib.org/stable/gallery/pyplots/whats_new_98_4_fill_between.html>`__.
+<https://matplotlib.org/stable/gallery/lines_bars_and_markers/fill_between_demo.html>`__.
 %(plot.cycle)s
 %(artist.patch)s
 %(plot.negpos_fill)s

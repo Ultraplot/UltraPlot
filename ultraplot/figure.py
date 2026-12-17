@@ -168,9 +168,9 @@ tight : bool, default: :rc`subplots.tight`
     em-width, while the remaining margin widths are calculated automatically.
 %(gridspec.tight)s
 journal : str, optional
-    String corresponding to an academic journal standard used to control the figure
-    width `figwidth` and, if specified, the figure height `figheight`. See the below
-    table. Feel free to add to this table by submitting a pull request.
+    Select a journal preset for `figwidth` and, in some cases, `figheight`.
+    The links below lead to publisher resources and manuscript templates.
+    Check the journal's current figure requirements before submitting.
 
     .. _journal_table:
 
@@ -203,9 +203,9 @@ journal : str, optional
 ===============================================================================
 
     .. _aaas: \
-https://www.sciencemag.org/authors/instructions-preparing-initial-manuscript
+https://www.overleaf.com/latex/templates/latex-template-for-science-family-journals/kjytmmfyxthd
     .. _agu: \
-https://www.agu.org/Publish-with-AGU/Publish/Author-Resources/Graphic-Requirements
+https://www.agu.org/-/media/Files/Publications/Author_Image_Guidance_Final.pdf
     .. _ams: \
 https://www.ametsoc.org/ams/index.cfm/publications/authors/journal-and-bams-authors/figure-information-for-authors/
     .. _cop: \
@@ -213,7 +213,7 @@ https://publications.copernicus.org/for_authors/manuscript_preparation.html#figu
     .. _nat: \
 https://www.nature.com/nature/for-authors/formatting-guide
     .. _pnas: \
-https://www.pnas.org/page/authors/format
+https://www.overleaf.com/latex/templates/template-for-preparing-your-research-report-submission-to-pnas-using-overleaf-2025/whbdryzwztnd
 """
 docstring._snippet_manager["figure.figure"] = _figure_docstring
 

@@ -1,0 +1,278 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import galleryData from "../../data/generated/gallery.json";
+import { withBase } from "../../lib/url";
+
+const headings = galleryData.categories.map((cat) => ({
+  depth: 2,
+  slug: cat.id,
+  text: cat.title,
+}));
+---
+
+<DocsLayout
+  title="Visual gallery"
+  description={`Explore ${galleryData.total} standalone, reproducible UltraPlot figures spanning layouts, colorbars, geographic maps, specialized plot types, and colormaps.`}
+  section="Getting started"
+  headings={headings}
+  wide={true}
+>
+  <div class="uplt-gal-toolbar" data-gal-toolbar data-pagefind-ignore>
+    <div class="uplt-gal-search-row">
+      <svg class="uplt-gal-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        type="search"
+        class="uplt-gal-search"
+        placeholder="Filter examples by title, keyword, or plot type…"
+        aria-label="Filter gallery examples"
+        data-gal-search
+      />
+    </div>
+    <div class="uplt-gal-pills" role="tablist" aria-label="Filter by gallery category">
+      <button type="button" role="tab" aria-selected="true" class="uplt-pill is-active" data-gal-cat="">
+        All
+      </button>
+      {
+        galleryData.categories.map((cat) => (
+          <button type="button" role="tab" aria-selected="false" class="uplt-pill" data-gal-cat={cat.id}>
+            {cat.title}
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  {
+    galleryData.categories.map((cat) => (
+      <section class="uplt-gal-section" data-gal-section={cat.id}>
+        <h2 id={cat.id}>{cat.title}</h2>
+        <p class="uplt-gal-desc">{cat.description}</p>
+
+        <div class="uplt-gal-grid">
+          {cat.items.map((item) => (
+            <a
+              href={withBase(item.url)}
+              class="uplt-gal-card"
+              data-gal-card
+              data-cat={cat.id}
+              data-search={`${item.title} ${item.summary} ${item.apis.join(" ")} ${cat.title}`.toLowerCase()}
+            >
+              <div class="uplt-gal-thumb">
+                {item.thumbnail ? (
+                  <img src={withBase(item.thumbnail)} alt={item.title} loading="lazy" />
+                ) : (
+                  <span class="uplt-gal-placeholder">Figure preview</span>
+                )}
+              </div>
+              <div class="uplt-gal-card-body">
+                <h3>{item.title}</h3>
+                {item.summary && <p>{item.summary}</p>}
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    const toolbar = document.querySelector("[data-gal-toolbar]");
+    if (!toolbar) return;
+    const input = toolbar.querySelector("[data-gal-search]");
+    const pills = Array.from(toolbar.querySelectorAll("[data-gal-cat]"));
+    const cards = Array.from(document.querySelectorAll("[data-gal-card]"));
+    const sections = Array.from(document.querySelectorAll("[data-gal-section]"));
+    let activeCat = "";
+
+    function update() {
+      const q = (input.value || "").trim().toLowerCase();
+      for (const card of cards) {
+        const okCat = !activeCat || card.dataset.cat === activeCat;
+        const okQ = !q || (card.dataset.search || "").includes(q);
+        card.hidden = !(okCat && okQ);
+      }
+      for (const sec of sections) {
+        sec.hidden = sec.querySelector("[data-gal-card]:not([hidden])") === null;
+      }
+    }
+
+    pills.forEach((p) => {
+      p.addEventListener("click", () => {
+        activeCat = p.dataset.galCat || "";
+        pills.forEach((other) => {
+          const on = other === p;
+          other.classList.toggle("is-active", on);
+          other.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        update();
+      });
+    });
+    input.addEventListener("input", update);
+  })();
+</script>
+
+<style>
+  .uplt-gal-toolbar {
+    max-width: 100% !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin: 0 0 2.25rem;
+  }
+
+  .uplt-gal-search-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border-bottom: 1px solid var(--border-strong);
+    padding: 0.35rem 0.1rem 0.5rem;
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-gal-search-row:focus-within {
+    border-bottom-color: var(--accent);
+  }
+
+  .uplt-gal-search-ico {
+    color: var(--ink-subtle);
+    flex-shrink: 0;
+  }
+
+  .uplt-gal-search {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.94rem;
+    outline: none;
+  }
+
+  .uplt-gal-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .uplt-pill {
+    position: relative;
+    padding: 0.45rem 0 0.6rem;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 0.84rem;
+    font-weight: 450;
+    cursor: pointer;
+    transition: color 140ms ease;
+  }
+
+  .uplt-pill:hover {
+    color: var(--ink);
+  }
+
+  .uplt-pill.is-active {
+    color: var(--ink);
+    font-weight: 550;
+  }
+
+  .uplt-pill.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--page-accent);
+  }
+
+  .uplt-gal-section {
+    max-width: 100% !important;
+    margin-bottom: 3rem;
+  }
+
+  .uplt-gal-section:first-of-type h2 {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .uplt-gal-desc {
+    color: var(--ink-muted);
+    margin-bottom: 1.25rem;
+  }
+
+  .uplt-gal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+    gap: 1.15rem;
+  }
+
+  .uplt-gal-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    overflow: hidden;
+    text-decoration: none !important;
+    color: inherit;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .uplt-gal-card:hover {
+    border-color: var(--accent);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-gal-thumb {
+    aspect-ratio: 16 / 11;
+    padding: 0.75rem;
+    background: var(--plot-plate-bg);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .uplt-gal-thumb img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .uplt-gal-placeholder {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-gal-card-body {
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .uplt-gal-card-body h3 {
+    margin: 0 0 0.3rem !important;
+    font-family: var(--font-serif);
+    font-size: 1.08rem;
+    font-weight: 400;
+    color: var(--ink);
+  }
+
+  .uplt-gal-card-body p {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    color: var(--ink-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>

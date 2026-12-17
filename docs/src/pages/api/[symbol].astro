@@ -1,0 +1,656 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import ApiDocSections from "../../components/ApiDocSections.astro";
+import { renderBlockMarkdown, renderInlineMarkdown, stripMarkdownToPlain } from "../../lib/markdown";
+import { withBase } from "../../lib/url";
+
+export function getStaticPaths() {
+  const apiDir = path.resolve("src/data/generated/api");
+  if (!fs.existsSync(apiDir)) return [];
+  return fs
+    .readdirSync(apiDir)
+    .filter((f) => f.endsWith(".json"))
+    .map((file) => {
+      const symbol = file.replace(/\.json$/, "");
+      const data = JSON.parse(fs.readFileSync(path.join(apiDir, file), "utf-8"));
+      return {
+        params: { symbol },
+        props: { sym: data },
+      };
+    });
+}
+
+const { sym } = Astro.props;
+
+const ownMethods = (sym.methods || []).filter((m: any) => !m.inherited_from);
+const inheritedMethods = (sym.methods || []).filter((m: any) => m.inherited_from);
+const properties = sym.properties || [];
+
+const headings = [
+  ...(sym.parameters?.length ? [{ depth: 2, slug: "overview", text: "Overview" }] : []),
+  ...(properties.length ? [{ depth: 2, slug: "properties", text: `Properties (${properties.length})` }] : []),
+  ...(ownMethods.length ? [{ depth: 2, slug: "methods", text: `Methods (${ownMethods.length})` }] : []),
+  ...(inheritedMethods.length
+    ? [{ depth: 2, slug: "inherited-methods", text: `Inherited methods (${inheritedMethods.length})` }]
+    : []),
+];
+const plainSummary = sym.summary
+  ? stripMarkdownToPlain(sym.summary).slice(0, 200)
+  : `${sym.qualname} API reference`;
+---
+
+<DocsLayout
+  title={sym.name}
+  description={plainSummary}
+  section={`API — ${sym.group_title}`}
+  headings={headings}
+  wide={true}
+  hideLead={Boolean(sym.description)}
+>
+  <div class="uplt-sym-breadcrumbs" data-pagefind-ignore>
+    <a href={withBase("/api")}>API Reference</a>
+    <span>/</span>
+    <a href={withBase(`/api#${sym.group_id}`)}>{sym.module}</a>
+    <span>/</span>
+    <span>{sym.name}</span>
+  </div>
+
+  <!-- Signature Banner -->
+  <div
+    class="uplt-sig-banner"
+    id={sym.qualname}
+    data-legacy-qualnames={sym.legacy_qualnames.join(" ")}
+    data-member-prefixes={sym.member_prefixes.join(" ")}
+  >
+    <div class="uplt-sig-top">
+      <div class="uplt-sig-badges">
+        <span class:list={["uplt-sig-kind", `is-${sym.kind}`]}>{sym.kind}</span>
+        <span class="uplt-sig-dash" aria-hidden="true">—</span>
+        <code class="uplt-sig-qual">{sym.qualname}</code>
+      </div>
+      {
+        sym.source_url && (
+          <a href={sym.source_url} target="_blank" rel="noopener noreferrer" class="uplt-sig-src">
+            [source]
+          </a>
+        )
+      }
+    </div>
+
+    {
+      sym.signature && (
+        <pre class="uplt-sig-code"><code>{sym.name}{sym.signature}</code></pre>
+      )
+    }
+
+    {
+      sym.full_signature && (
+        <details class="uplt-sig-full">
+          <summary>Show full Python runtime signature</summary>
+          <pre><code>{sym.name}{sym.full_signature}</code></pre>
+        </details>
+      )
+    }
+
+    {
+      sym.bases?.length > 0 && (
+        <div class="uplt-sig-bases">
+          <span>Bases:</span>
+          {sym.bases.map((b: any, i: number) => (
+            <>
+              {i > 0 && <span>, </span>}
+              {b.url ? (
+                <a href={withBase(b.url)}><code>{b.short}</code></a>
+              ) : (
+                <code>{b.name}</code>
+              )}
+            </>
+          ))}
+        </div>
+      )
+    }
+  </div>
+
+  <!-- Primary Description & Doc Sections -->
+  <section id="overview" class="uplt-sym-overview">
+    {sym.description && <div set:html={renderBlockMarkdown(sym.description)} />}
+    <ApiDocSections
+      parameters={sym.parameters}
+      other_parameters={sym.other_parameters}
+      returns={sym.returns}
+      yields={sym.yields}
+      raises={sym.raises}
+      attributes_doc={sym.attributes_doc}
+      notes={sym.notes}
+      warnings={sym.warnings}
+      see_also={sym.see_also}
+      references={sym.references}
+      examples={sym.examples}
+    />
+  </section>
+
+  <!-- Quick member index for classes -->
+  {
+    (ownMethods.length > 0 || inheritedMethods.length > 0 || properties.length > 0) && (
+      <section class="uplt-member-index" data-member-filter-root>
+        <div class="uplt-member-filter-bar" data-pagefind-ignore>
+          <input
+            type="search"
+            placeholder={`Filter ${ownMethods.length + inheritedMethods.length} methods & ${properties.length} properties of ${sym.name}…`}
+            aria-label="Filter class members"
+            data-member-search
+          />
+          <span class="uplt-member-count" data-member-count>
+            {ownMethods.length + inheritedMethods.length + properties.length} members
+          </span>
+        </div>
+
+        {properties.length > 0 && (
+          <div class="uplt-member-group">
+            <h2 id="properties">Properties ({properties.length})</h2>
+            <div class="uplt-member-cards">
+              {properties.map((prop: any) => (
+                <article
+                  id={prop.name}
+                  class="uplt-member-card"
+                  data-member-item
+                  data-search={`${prop.name} ${prop.summary}`.toLowerCase()}
+                >
+                  <div class="uplt-member-head">
+                    <div class="uplt-member-title">
+                      <span class="uplt-member-badge">{prop.value === undefined ? "property" : "attribute"}</span>
+                      <a href={`#${prop.name}`} class="uplt-member-anchor">
+                        <code>{sym.name}.{prop.name}</code>
+                      </a>
+                      {prop.inherited_from && (
+                        <span class="uplt-inherited-tag">from {prop.inherited_from}</span>
+                      )}
+                    </div>
+                    {prop.source_url && (
+                      <a href={prop.source_url} target="_blank" rel="noopener noreferrer" class="uplt-sig-src">
+                        [source]
+                      </a>
+                    )}
+                  </div>
+                  {prop.value !== undefined && <code>{prop.value}</code>}
+                  {prop.description && (
+                    <div class="uplt-member-body" set:html={renderBlockMarkdown(prop.description)} />
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {ownMethods.length > 0 && (
+          <div class="uplt-member-group">
+            <h2 id="methods">Methods ({ownMethods.length})</h2>
+            <div class="uplt-member-pills" data-pagefind-ignore>
+              {ownMethods.map((m: any) => (
+                <a href={`#${m.name}`} class="uplt-member-pill">
+                  <code>{m.name}()</code>
+                </a>
+              ))}
+            </div>
+
+            <div class="uplt-member-cards">
+              {ownMethods.map((m: any) => (
+                <article
+                  id={m.name}
+                  class="uplt-member-card"
+                  data-member-item
+                  data-search={`${m.name} ${m.summary} ${(m.parameters || []).map((p: any) => p.name).join(" ")}`.toLowerCase()}
+                >
+                  <div class="uplt-member-head">
+                    <div class="uplt-member-title">
+                      <span class="uplt-member-badge">{m.kind}</span>
+                      <a href={`#${m.name}`} class="uplt-member-anchor">
+                        <code>{m.name}{m.signature}</code>
+                      </a>
+                    </div>
+                    {m.source_url && (
+                      <a href={m.source_url} target="_blank" rel="noopener noreferrer" class="uplt-sig-src">
+                        [source]
+                      </a>
+                    )}
+                  </div>
+
+                  {m.summary && (
+                    <p class="uplt-member-summary" set:html={renderInlineMarkdown(m.summary)} />
+                  )}
+
+                  {
+                    (m.description ||
+                      m.parameters?.length > 0 ||
+                      m.other_parameters?.length > 0 ||
+                      m.returns?.length > 0 ||
+                      m.notes ||
+                      m.references ||
+                      m.examples) && (
+                      <details class="uplt-member-details" data-member-details={m.name}>
+                        <summary>
+                          Full documentation
+                          {m.parameters?.length > 0 && ` — ${m.parameters.length} params`}
+                          {m.other_parameters?.length > 0 && ` — ${m.other_parameters.length} other params`}
+                        </summary>
+                        <div class="uplt-member-details-body">
+                          {m.description && <div set:html={renderBlockMarkdown(m.description)} />}
+                          <ApiDocSections
+                            parameters={m.parameters}
+                            other_parameters={m.other_parameters}
+                            returns={m.returns}
+                            yields={m.yields}
+                            raises={m.raises}
+                            notes={m.notes}
+                            warnings={m.warnings}
+                            see_also={m.see_also}
+                            references={m.references}
+                            examples={m.examples}
+                          />
+                        </div>
+                      </details>
+                    )
+                  }
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {inheritedMethods.length > 0 && (
+          <div class="uplt-member-group">
+            <h2 id="inherited-methods">Inherited UltraPlot methods ({inheritedMethods.length})</h2>
+            <div class="uplt-member-cards">
+              {inheritedMethods.map((m: any) => (
+                <article
+                  id={m.name}
+                  class="uplt-member-card is-inherited"
+                  data-member-item
+                  data-search={`${m.name} ${m.inherited_from} ${m.summary}`.toLowerCase()}
+                >
+                  <div class="uplt-member-head">
+                    <div class="uplt-member-title">
+                      <span class="uplt-inherited-tag">from {m.inherited_from}</span>
+                      <a href={`#${m.name}`} class="uplt-member-anchor">
+                        <code>{m.name}{m.signature}</code>
+                      </a>
+                    </div>
+                    {m.source_url && (
+                      <a href={m.source_url} target="_blank" rel="noopener noreferrer" class="uplt-sig-src">
+                        [source]
+                      </a>
+                    )}
+                  </div>
+                  {m.summary && (
+                    <p class="uplt-member-summary" set:html={renderInlineMarkdown(m.summary)} />
+                  )}
+                  {(m.parameters?.length > 0 || m.other_parameters?.length > 0 || m.returns?.length > 0 || m.references) && (
+                    <details class="uplt-member-details" data-member-details={m.name}>
+                      <summary>Parameters &amp; details</summary>
+                      <div class="uplt-member-details-body">
+                        {m.description && <div set:html={renderBlockMarkdown(m.description)} />}
+                        <ApiDocSections
+                          parameters={m.parameters}
+                          other_parameters={m.other_parameters}
+                          returns={m.returns}
+                          yields={m.yields}
+                          raises={m.raises}
+                          notes={m.notes}
+                          warnings={m.warnings}
+                          see_also={m.see_also}
+                          references={m.references}
+                          examples={m.examples}
+                        />
+                      </div>
+                    </details>
+                  )}
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    )
+  }
+</DocsLayout>
+
+<script is:inline>
+  (() => {
+    // 1. Live filter for class methods/properties
+    const root = document.querySelector("[data-member-filter-root]");
+    if (root) {
+      const input = root.querySelector("[data-member-search]");
+      const countEl = root.querySelector("[data-member-count]");
+      const items = Array.from(root.querySelectorAll("[data-member-item]"));
+      input?.addEventListener("input", () => {
+        const q = (input.value || "").trim().toLowerCase();
+        let shown = 0;
+        for (const item of items) {
+          const ok = !q || (item.dataset.search || "").includes(q);
+          item.hidden = !ok;
+          if (ok) shown++;
+        }
+        if (countEl) countEl.textContent = `${shown} members`;
+      });
+    }
+
+    // Sphinx used fully qualified member anchors. Resolve them on the actual
+    // API page so .html redirects and direct links behave identically.
+    function resolveLegacyHash(hash) {
+      if (!hash || document.getElementById(hash)) return hash;
+      const banner = document.querySelector("[data-member-prefixes]");
+      if (!banner) return hash;
+      const aliases = banner.dataset.legacyQualnames.split(" ");
+      if (aliases.includes(hash) || hash === banner.id.split(".").pop()) return banner.id;
+
+      const dot = hash.lastIndexOf(".");
+      if (dot > 0 && banner.dataset.memberPrefixes.split(" ").includes(hash.slice(0, dot))) {
+        const member = document.getElementById(hash.slice(dot + 1));
+        if (member?.hasAttribute("data-member-item")) return member.id;
+      }
+      const section = {
+        "attributes-summary": "properties",
+        "attributes-documentation": "properties",
+        "methods-summary": "methods",
+        "methods-documentation": "methods",
+      }[hash];
+      if (typeof section === "string" && document.getElementById(section)) return section;
+      return hash;
+    }
+
+    function openTargetFromUrl() {
+      let rawHash = window.location.hash.slice(1);
+      try { rawHash = decodeURIComponent(rawHash); } catch { /* malformed escape */ }
+      const hash = resolveLegacyHash(rawHash);
+      const params = new URLSearchParams(window.location.search);
+      const highlight = (params.get("highlight") || "").trim().toLowerCase();
+
+      if (hash !== rawHash) {
+        window.history.replaceState(window.history.state, "", "#" + encodeURIComponent(hash));
+      }
+
+      if (hash) {
+        const target = document.getElementById(hash);
+        const det = target?.querySelector("details");
+        if (det) det.open = true;
+        if (target && hash !== rawHash) {
+          target.scrollIntoView();
+        }
+      }
+
+      if (highlight) {
+        const scope = hash ? document.getElementById(hash) || document : document;
+        const rows = Array.from(scope.querySelectorAll("[data-param-names]"));
+        const match = rows.find((r) => {
+          const names = (r.getAttribute("data-param-names") || "")
+            .split(/[\s,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          return names.includes(highlight);
+        });
+        if (match) {
+          const parentDetails = match.closest("details");
+          if (parentDetails) parentDetails.open = true;
+          match.classList.add("uplt-param-highlight");
+          setTimeout(() => match.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        }
+      }
+    }
+
+    openTargetFromUrl();
+    window.addEventListener("hashchange", openTargetFromUrl);
+  })();
+</script>
+
+<style>
+  .uplt-sym-breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--ink-subtle);
+    margin-bottom: 1.25rem;
+  }
+
+  .uplt-sig-banner {
+    max-width: 100% !important;
+    padding: 1.15rem 0 1.25rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    margin-bottom: 2rem;
+  }
+
+  .uplt-sig-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .uplt-sig-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .uplt-sig-kind {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 0.98rem;
+    color: var(--accent);
+  }
+
+  .uplt-sig-dash {
+    color: var(--ink-subtle);
+    user-select: none;
+  }
+
+  .uplt-sig-qual {
+    font-size: 0.84rem !important;
+    color: var(--ink-muted) !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  .uplt-sig-src {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-subtle) !important;
+    text-decoration: none !important;
+  }
+
+  .uplt-sig-src:hover {
+    color: var(--accent) !important;
+  }
+
+  .uplt-sig-code {
+    margin: 0 !important;
+    padding: 0.78rem 1rem !important;
+    font-size: 0.86rem !important;
+    background: var(--bg-code) !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+
+  .uplt-sig-full {
+    margin-top: 0.65rem;
+    font-size: 0.82rem;
+  }
+
+  .uplt-sig-full summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    color: var(--ink-muted);
+  }
+
+  .uplt-sig-bases {
+    margin-top: 0.75rem;
+    font-size: 0.83rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-sym-overview,
+  .uplt-member-index {
+    max-width: 100% !important;
+  }
+
+  .uplt-member-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 2.5rem 0 1.5rem;
+    padding: 0.4rem 0.1rem 0.55rem;
+    border-bottom: 1px solid var(--border-strong);
+    transition: border-color 140ms ease;
+  }
+
+  .uplt-member-filter-bar:focus-within {
+    border-bottom-color: var(--accent);
+  }
+
+  .uplt-member-filter-bar input {
+    flex: 1;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 0.92rem;
+    outline: none;
+  }
+
+  .uplt-member-count {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--ink-subtle);
+    white-space: nowrap;
+  }
+
+  .uplt-member-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.95rem;
+    padding: 0.75rem 0 1.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .uplt-member-pill {
+    padding: 0.1rem 0;
+    text-decoration: none !important;
+    font-size: 0.8rem;
+  }
+
+  .uplt-member-pill code {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: var(--ink-secondary) !important;
+  }
+
+  .uplt-member-pill:hover code {
+    color: var(--accent) !important;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .uplt-member-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .uplt-member-card {
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+  }
+
+  .uplt-member-card.is-inherited {
+    background: var(--bg-subtle);
+  }
+
+  .uplt-member-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .uplt-member-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .uplt-member-badge {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 0.88rem;
+    color: var(--accent);
+  }
+
+  .uplt-inherited-tag {
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-inherited-tag::before {
+    content: "— ";
+  }
+
+  .uplt-member-anchor {
+    text-decoration: none !important;
+    overflow-wrap: anywhere;
+  }
+
+  .uplt-member-anchor code {
+    font-size: 0.86rem !important;
+    font-weight: 700;
+    color: var(--ink) !important;
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .uplt-member-summary {
+    margin: 0.55rem 0 0 !important;
+    font-size: 0.89rem;
+    color: var(--ink-muted);
+  }
+
+  .uplt-member-body {
+    margin-top: 0.55rem;
+    font-size: 0.9rem;
+  }
+
+  .uplt-member-details {
+    margin-top: 0.7rem;
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 0.6rem;
+  }
+
+  .uplt-member-details summary {
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    user-select: none;
+  }
+
+  .uplt-member-details-body {
+    margin-top: 0.85rem;
+  }
+</style>

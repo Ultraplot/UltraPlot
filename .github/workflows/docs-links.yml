@@ -1,0 +1,96 @@
+name: Docs Build & Link Check
+
+on:
+  push:
+    branches: [main, devel]
+    paths:
+      - "docs/**"
+      - "ultraplot/**"
+      - "tools/cheatsheet/**"
+      - "INSTALL.rst"
+      - ".github/workflows/docs-links.yml"
+  pull_request:
+    branches: [main, devel]
+    paths:
+      - "docs/**"
+      - "ultraplot/**"
+      - "tools/cheatsheet/**"
+      - "INSTALL.rst"
+      - ".github/workflows/docs-links.yml"
+  schedule:
+    # Weekly external link audit every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-links-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-internal-links:
+    name: Build Astro docs & verify internal links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install UltraPlot with documentation dependencies
+        run: pip install -e ".[docs]"
+
+      - name: Install Astro dependencies
+        run: npm --prefix docs ci
+
+      - name: Generate documentation data (no-execute fast mode)
+        run: python3 docs/scripts/build_all.py --no-execute
+
+      - name: Run Astro typecheck
+        run: npm --prefix docs run check
+
+      - name: Build static site
+        run: npm --prefix docs run build
+
+      - name: Verify internal links, anchors, assets, and reachability
+        run: python3 docs/scripts/check_links.py --site-dir docs/dist
+
+      - name: Upload built site for external link check
+        uses: actions/upload-artifact@v7
+        with:
+          name: astro-docs-dist
+          path: docs/dist
+          retention-days: 1
+
+  docs-external-links:
+    name: Verify external links
+    runs-on: ubuntu-latest
+    needs: docs-internal-links
+    # Advisory on PR/push so transient third-party outages do not block merges;
+    # strict failure on weekly schedule and manual workflow_dispatch.
+    continue-on-error: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Download built site
+        uses: actions/download-artifact@v8
+        with:
+          name: astro-docs-dist
+          path: docs/dist
+
+      - name: Check external HTTP/HTTPS links
+        run: python3 docs/scripts/check_links.py --site-dir docs/dist --check-external

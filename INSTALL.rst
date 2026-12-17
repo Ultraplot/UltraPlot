@@ -10,7 +10,7 @@ with ``pip`` or ``conda`` as follows:
    pip install ultraplot
    conda install -c conda-forge ultraplot
 
-Astropy/WCS axes support requires the optional ``astro`` extra:
+For astronomical images with sky coordinates, install the ``astro`` extra.
 
 .. code-block:: bash
 
@@ -24,7 +24,7 @@ pyCirclize-based plots require the optional ``circos`` extra:
 
 The ``docs`` extra also includes Astropy and pyCirclize for building the documentation.
 
-To install all optional dependency groups (``astro``, ``circos``, ``docs``, and ``stats``):
+Use ``all`` to install the ``astro``, ``circos``, ``docs``, and ``stats`` extras together.
 
 .. code-block:: bash
 

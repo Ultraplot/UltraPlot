@@ -735,6 +735,20 @@ class _RcParams(MutableMapping, dict):
 # WARNING: We create custom 'or none' validators since their
 # availability seems less consistent across matplotlib versions.
 _validate_pt = _validate_units("pt")
+
+
+def _validate_nonnegative_pt(value):
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(
+            f"Line width must be a non-negative number or unit string, got {value!r}."
+        )
+    value = _validate_pt(value)
+    if not np.isfinite(value) or value < 0:
+        raise ValueError(f"Line width must be finite and non-negative, got {value!r}.")
+    return value
+
+
+_validate_legend_linewidth = _validate_or_none(_validate_nonnegative_pt)
 _validate_em = _validate_units("em")
 _validate_in = _validate_units("in")
 _validate_bool = msetup.validate_bool
@@ -830,6 +844,9 @@ else:
                 _validate[_key] = _validator_replace
             if _validator is getattr(msetup, "validate_float_or_None"):
                 _validate[_key] = _validate_or_none(_validator_replace)
+    # The native key also accepts None and UltraPlot unit strings.
+    if "legend.linewidth" in _validate:
+        _validate["legend.linewidth"] = _validate_legend_linewidth
 
 
 # ultraplot overrides of matplotlib default style
@@ -2815,6 +2832,15 @@ _rc_ultraplot_table = {
         "Whether to import the full public API during setup instead of lazily.",
     ),
 }
+
+# Register our own key only when Matplotlib lacks the native setting.
+if "legend.linewidth" not in _rc_matplotlib_native:
+    _rc_ultraplot_table["legend.linewidth"] = (
+        None,
+        _validate_legend_linewidth,
+        "Line width for legend frames. If ``None``, inherits :rcraw:`axes.linewidth`."
+        + _addendum_pt,
+    )
 
 # Child settings. Changing the parent changes all the children, but
 # changing any of the children does not change the parent.

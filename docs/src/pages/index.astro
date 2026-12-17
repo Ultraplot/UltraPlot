@@ -1,0 +1,1324 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import HeroIconStage from "../components/HeroIconStage.astro";
+import { Code } from "astro:components";
+import { TOP_NAV } from "../lib/navigation";
+import { formatShortVersion } from "../lib/markdown";
+import { withBase } from "../lib/url";
+import apiIndex from "../data/generated/api_index.json";
+import plotTypes from "../data/generated/plot_types.json";
+import galleryData from "../data/generated/gallery.json";
+
+const version = formatShortVersion(apiIndex?.version);
+const year = new Date().getFullYear();
+
+const iconLookup = new Map<string, string>();
+for (const group of plotTypes.groups) {
+  for (const item of group.items) {
+    iconLookup.set(item.name, item.icon);
+  }
+}
+
+function getCapIcon(name: string) {
+  return { icon: iconLookup.get(name) || "/generated/plot_types/plot.svg" };
+}
+
+const comparisons = [
+  {
+    id: "layout",
+    label: "Subplots & sizing",
+    mplLines: 13,
+    upltLines: 8,
+    summary: "Physical reference panel sizing (refwidth), outer edge colorbar, and automatic a–b–c panel labels.",
+    mpl: `import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+
+fig, axs = plt.subplots(1, 2, figsize=(7, 3), constrained_layout=True)
+axs[0].plot(x, line, label="signal", color="tab:blue")
+axs[0].set(xlabel="x", ylabel="value", title="Line")
+axs[0].xaxis.set_major_locator(mticker.MultipleLocator(2))
+axs[0].legend(loc="upper right")
+mesh = axs[1].imshow(image, origin="lower", aspect="auto")
+axs[1].set(xlabel="column", ylabel="row", title="Image")
+fig.colorbar(mesh, ax=axs[1], label="intensity")
+fig.suptitle("Two-panel figure")`,
+    uplt: `import ultraplot as uplt
+
+fig, axs = uplt.subplots(ncols=2, share=False, refwidth=2.5)
+axs[0].plot(x, line, label="signal")
+axs[0].legend(loc="ur")
+m = axs[1].imshow(image, origin="lower", cmap="viridis")
+axs[1].colorbar(m, loc="r", label="intensity")
+axs[0].format(xlabel="x", ylabel="value", xlocator=2, title="Line")
+axs[1].format(xlabel="column", ylabel="row", title="Image")
+fig.format(abc="A.", suptitle="Two-panel figure")`,
+  },
+  {
+    id: "format",
+    label: "Formatting & ticks",
+    mplLines: 12,
+    upltLines: 7,
+    summary: "Batch-apply limits, major/minor tick locators, spines, and labels across a SubplotGrid in one format() call.",
+    mpl: `import matplotlib.pyplot as plt
+import matplotlib.ticker as mticker
+import matplotlib as mpl
+
+with mpl.rc_context({"axes.linewidth": 1, "axes.edgecolor": "gray"}):
+    fig, axs = plt.subplots(ncols=2, sharey=True)
+    axs[0].set_ylabel("bar", color="gray")
+    for ax in axs:
+        ax.set_xlim(0, 100)
+        ax.xaxis.set_major_locator(mticker.MultipleLocator(10))
+        ax.tick_params(width=1, color="gray", labelcolor="gray")
+        ax.set_xlabel("foo", color="gray")`,
+    uplt: `import ultraplot as uplt
+
+fig, axs = uplt.subplots(ncols=2)
+axs.format(
+    color="gray", linewidth=1,
+    xlim=(0, 100), xlocator=10, xminorlocator=2,
+    xlabel="foo", ylabel="bar",
+)`,
+  },
+  {
+    id: "guides",
+    label: "Colorbars & legends",
+    mplLines: 11,
+    upltLines: 6,
+    summary: "Attach a figure-level colorbar along the bottom edge without hand-tuning fraction, pad, or aspect.",
+    mpl: `import matplotlib.pyplot as plt
+
+fig, axs = plt.subplots(1, 2, figsize=(7, 3), constrained_layout=True)
+for ax, Z in zip(axs, [Z1, Z2]):
+    mesh = ax.contourf(Z, levels=11, cmap="RdBu_r")
+cbar = fig.colorbar(
+    mesh, ax=axs, orientation="horizontal",
+    fraction=0.06, pad=0.14, aspect=35,
+)
+cbar.set_label("Temperature anomaly (K)")`,
+    uplt: `import ultraplot as uplt
+
+fig, axs = uplt.subplots(ncols=2, refwidth=2.4)
+for ax, Z in zip(axs, [Z1, Z2]):
+    m = ax.contourf(Z, levels=11, cmap="IceFire")
+fig.colorbar(m, loc="b", label="Temperature anomaly (K)")`,
+  },
+  {
+    id: "maps",
+    label: "Map projections",
+    mplLines: 12,
+    upltLines: 7,
+    summary: "Request Cartopy projections by short string name and enable coastlines, land, ocean, and gridlines inline.",
+    mpl: `import matplotlib.pyplot as plt
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
+
+fig = plt.figure(figsize=(6, 3.4))
+ax = fig.add_subplot(1, 1, 1, projection=ccrs.Robinson())
+ax.set_global()
+ax.coastlines()
+ax.add_feature(cfeature.LAND, facecolor="#e5e7eb")
+ax.add_feature(cfeature.OCEAN, facecolor="#eef6fb")
+gl = ax.gridlines(draw_labels=True, linestyle=":")`,
+    uplt: `import ultraplot as uplt
+
+fig, ax = uplt.subplots(proj="robin", refwidth=4.8)
+ax.format(
+    coast=True, land=True, ocean=True,
+    lonlines=60, latlines=30, labels=True,
+)`,
+  },
+];
+
+const capabilities = [
+  {
+    tag: "Layout engine",
+    title: "Subplots & physical sizing",
+    desc: "Fix reference panel dimensions (refwidth, refaspect) instead of figure inches, with automatic tight spacing and a–b–c labels.",
+    href: "/guides/subplots",
+    ...getCapIcon("bar(stack=True)"),
+  },
+  {
+    tag: "Unified API",
+    title: "Cartesian axes & ticks",
+    desc: "Configure limits, tick locators, formatters, custom scales, dates, and dual axes in one ax.format() call.",
+    href: "/guides/cartesian",
+    ...getCapIcon("loglog"),
+  },
+  {
+    tag: "Outer guides",
+    title: "Colorbars & legends",
+    desc: "Attach colorbars and legends along subplot edges, insets, or across entire rows and columns without shrinking panels.",
+    href: "/guides/colorbars_legends",
+    ...getCapIcon("contourf"),
+  },
+  {
+    tag: "Statistical & relational",
+    title: "Specialized plot types",
+    desc: "Built-in rainclouds, ridgelines, beeswarms, violins, chord diagrams, Sankey flows, phylogenies, and Taylor diagrams.",
+    href: "/guides/stats",
+    ...getCapIcon("raincloud"),
+  },
+  {
+    tag: "Geographic & polar",
+    title: "Projections & maps",
+    desc: "Select Cartopy, Basemap, polar, or Taylor projections by string name and toggle coastlines, borders, and gridlines in format().",
+    href: "/guides/projections",
+    ...getCapIcon("proj='robin'"),
+  },
+  {
+    tag: "Color science",
+    title: "Colormaps & cycles",
+    desc: "Perceptually uniform palettes from Crameri, cmocean, ColorBrewer, and SciVisColor with discrete normalizers by default.",
+    href: "/guides/colormaps",
+    ...getCapIcon("curved_quiver"),
+  },
+];
+
+const references = [
+  {
+    meta: `Visual index — ${plotTypes.total} commands`,
+    title: "Plot-type catalog",
+    desc: "Every plotting method and projection rendered at uniform scale, grouped by task and linked to its API documentation and gallery examples.",
+    href: "/plot-types",
+  },
+  {
+    meta: "Interactive figure — 926 keyword mappings",
+    title: "Visual alias explorer",
+    desc: "Inspect an annotated figure to jump from any shorthand spelling to its canonical Matplotlib and UltraPlot keyword arguments.",
+    href: "/aliases",
+  },
+  {
+    meta: "Six zoomable sheets",
+    title: "Interactive cheat sheets",
+    desc: "Reference diagrams covering subplot layouts, format() options, outer colorbars, colormaps, projections, and specialized plots.",
+    href: "/cheatsheet",
+  },
+  {
+    meta: "375 rc settings — 109 Python symbols",
+    title: "Configuration & API reference",
+    desc: "Searchable rc settings table with downloadable ultraplotrc defaults alongside complete module, class, and method signatures.",
+    href: "/api",
+  },
+  {
+    meta: "AI tooling — Local stdio server",
+    title: "Model Context Protocol (MCP) server",
+    desc: "Expose UltraPlot documentation, API signatures, and rc defaults directly to coding assistants without web scraping.",
+    href: "/mcp",
+  },
+];
+---
+
+<BaseLayout title="UltraPlot" hideHeader={true} hideFooter={true}>
+  <!-- Full-viewport dark obsidian-spruce hero stage -->
+  <header class="uplt-hero">
+    <nav class="uplt-topnav" aria-label="Primary navigation">
+      <a href={withBase("/")} class="uplt-topnav-brand">
+        <img
+          src={withBase("/images/logo_blank.svg")}
+          alt=""
+          width="24"
+          height="24"
+          class="uplt-topnav-logo"
+        />
+        <span>UltraPlot</span>
+      </a>
+
+      <div class="uplt-topnav-links">
+        {
+          TOP_NAV.map((item) => (
+            <a href={withBase(item.href)}>{item.label}</a>
+          ))
+        }
+      </div>
+
+      <div class="uplt-topnav-actions">
+        <button
+          type="button"
+          class="uplt-topnav-search"
+          aria-label="Search documentation"
+          data-search-open
+        >
+          <span>Search</span>
+          <kbd>/</kbd>
+        </button>
+
+        <a
+          href="https://github.com/Ultraplot/UltraPlot"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="uplt-topnav-icon"
+          aria-label="UltraPlot on GitHub"
+          title="GitHub repository"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              clip-rule="evenodd"
+              d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"
+            />
+          </svg>
+        </a>
+      </div>
+    </nav>
+
+    <div class="uplt-hero-copy">
+      <h1>UltraPlot</h1>
+      <p class="uplt-hero-tagline">
+        A succinct Matplotlib wrapper for publication-quality multi-panel figures.
+      </p>
+
+      <div class="uplt-hero-who" data-install-box>
+        <div class="uplt-hero-install-row">
+          <code class="uplt-hero-install-code" data-install-code>pip install ultraplot</code>
+          <span class="uplt-hero-install-controls">
+            <button
+              type="button"
+              class="uplt-hero-install-mode is-active"
+              data-install-cmd="pip install ultraplot"
+            >
+              pip
+            </button>
+            <button
+              type="button"
+              class="uplt-hero-install-mode"
+              data-install-cmd="conda install -c conda-forge ultraplot"
+            >
+              conda
+            </button>
+            <button type="button" class="uplt-hero-install-copy" data-install-copy>Copy</button>
+          </span>
+        </div>
+        <span class="uplt-hero-meta">
+          v{version} — Subclasses Matplotlib's Figure, Axes, and GridSpec
+        </span>
+      </div>
+
+      <div class="uplt-hero-actions">
+        <a href={withBase("/guides/first_figure")} class="uplt-stage-btn uplt-stage-btn-primary">
+          Get started
+        </a>
+        <a href={withBase("/gallery")} class="uplt-stage-btn">
+          Gallery
+        </a>
+        <a href={withBase("/api")} class="uplt-stage-btn">
+          API reference
+        </a>
+      </div>
+    </div>
+
+    <HeroIconStage />
+  </header>
+
+  <main class="uplt-landing-main" data-pagefind-body>
+    <!-- Overview -->
+    <section class="uplt-sec" id="overview">
+      <div class="uplt-wrap uplt-split">
+        <h2>Overview</h2>
+        <div class="uplt-lead-prose">
+          <p class="uplt-lead-serif">
+            UltraPlot removes the repetitive layout math and boilerplate from Matplotlib while
+            keeping every underlying artist directly accessible.
+          </p>
+          <p>
+            Instead of manually tuning <code>figsize</code>, <code>gridspec_kw</code>, and
+            <code>subplots_adjust</code> until labels stop colliding, you specify physical panel
+            dimensions and let the layout solver calculate margins, outer colorbars, shared
+            legends, and panel letters automatically.
+          </p>
+          <p>
+            Every UltraPlot figure, axes, and gridspec is a direct Matplotlib subclass — existing
+            plotting code, third-party libraries, and custom artist calls keep working without
+            translation layers.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Capabilities (icon-anchored generous cards) -->
+    <section class="uplt-sec" id="capabilities">
+      <div class="uplt-wrap uplt-split">
+        <h2>Capabilities</h2>
+        <div class="uplt-cap-intro">
+          <p>
+            Six core systems covering layout, formatting, guides, statistics, map projections,
+            and perceptual color design.
+          </p>
+          <a href={withBase("/usage")} class="uplt-inline-link">Read the usage guide →</a>
+        </div>
+
+        <div class="uplt-cap-grid">
+          {
+            capabilities.map((cap) => (
+              <a href={withBase(cap.href)} class="uplt-cap-card">
+                <div class="uplt-cap-icon-well" aria-hidden="true">
+                  <img src={withBase(cap.icon)} alt="" loading="lazy" />
+                </div>
+                <span class="uplt-cap-tag">{cap.tag}</span>
+                <h3>{cap.title}</h3>
+                <p>{cap.desc}</p>
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-side Matplotlib comparison -->
+    <section class="uplt-sec" id="compare">
+      <div class="uplt-wrap uplt-split">
+        <h2>Compare</h2>
+        <div class="uplt-cap-intro">
+          <p>
+            Identical multi-panel figures written in stock Matplotlib and UltraPlot.
+          </p>
+          <a href={withBase("/why")} class="uplt-inline-link">All 13 visual comparisons →</a>
+        </div>
+
+        <div class="uplt-compare-shell">
+          <div class="uplt-compare-tabs" role="tablist" aria-label="Matplotlib comparison examples" data-workbench-tabs>
+            {
+              comparisons.map((c, idx) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === 0 ? "true" : "false"}
+                  class:list={["uplt-compare-tab", { "is-active": idx === 0 }]}
+                  data-wb-tab={c.id}
+                >
+                  {c.label}
+                </button>
+              ))
+            }
+          </div>
+
+          <div class="uplt-compare-stage" data-workbench-panels>
+            {
+              comparisons.map((c, idx) => (
+                <div class="uplt-wb-panel" data-wb-panel={c.id} hidden={idx !== 0}>
+                  <div class="uplt-wb-frame">
+                    <div class="uplt-wb-pane is-mpl">
+                      <div class="uplt-wb-bar">
+                        <span class="uplt-wb-lang">Matplotlib</span>
+                        <span class="uplt-wb-lines">{c.mplLines} lines</span>
+                      </div>
+                      <Code
+                        code={c.mpl}
+                        lang="python"
+                        theme="github-dark-dimmed"
+                      />
+                    </div>
+                    <div class="uplt-wb-pane is-uplt">
+                      <div class="uplt-wb-bar">
+                        <span class="uplt-wb-lang">UltraPlot</span>
+                        <span class="uplt-wb-lines">{c.upltLines} lines</span>
+                      </div>
+                      <Code
+                        code={c.uplt}
+                        lang="python"
+                        theme="github-dark-dimmed"
+                      />
+                    </div>
+                  </div>
+                  <div class="uplt-wb-foot">
+                    <span>{c.summary}</span>
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Spacious editorial reference directory -->
+    <section class="uplt-sec" id="references">
+      <div class="uplt-wrap uplt-split">
+        <h2>References</h2>
+        <ol class="uplt-ref-list">
+          {
+            references.map((item) => (
+              <li class="uplt-ref-item">
+                <a href={withBase(item.href)} class="uplt-ref-link">
+                  <span class="uplt-ref-meta">{item.meta}</span>
+                  <h3>{item.title}</h3>
+                  <p>{item.desc}</p>
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <!-- Closing obsidian-spruce stage band (bookend footer) -->
+  <footer class="uplt-closing">
+    <div class="uplt-wrap uplt-split uplt-closing-main">
+      <h2>Get started</h2>
+      <div class="uplt-closing-body">
+        <p class="uplt-closing-lead">
+          Build your first multi-panel figure in five minutes, browse the {galleryData.total}-example
+          gallery, or inspect the source on GitHub.
+        </p>
+        <div class="uplt-closing-links">
+          <a href={withBase("/guides/first_figure")}>First figure</a>
+          <a href={withBase("/install")}>Installation</a>
+          <a href={withBase("/gallery")}>Gallery</a>
+          <a href={withBase("/whats-new")}>What's new</a>
+          <a href={withBase("/contributing")}>Contributing</a>
+          <a href="https://github.com/Ultraplot/UltraPlot" target="_blank" rel="noopener noreferrer">
+            GitHub
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="uplt-wrap uplt-closing-foot">
+      <span>UltraPlot v{version} — © {year} UltraPlot Contributors — MIT License</span>
+      <div class="uplt-closing-foot-links">
+        <a href={withBase("/about")}>About</a>
+        <a href={withBase("/configuration")}>rc settings</a>
+        <a
+          href="https://github.com/Ultraplot/UltraPlot/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Issues
+        </a>
+      </div>
+    </div>
+  </footer>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const installBox = document.querySelector("[data-install-box]");
+    if (installBox) {
+      const modes = Array.from(installBox.querySelectorAll("[data-install-cmd]"));
+      const codeEl = installBox.querySelector("[data-install-code]");
+      const copyBtn = installBox.querySelector("[data-install-copy]");
+
+      modes.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          modes.forEach((m) => m.classList.toggle("is-active", m === btn));
+          if (codeEl) codeEl.textContent = btn.dataset.installCmd || "";
+        });
+      });
+
+      copyBtn?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(codeEl?.textContent || "");
+          copyBtn.textContent = "Copied";
+          setTimeout(() => {
+            copyBtn.textContent = "Copy";
+          }, 1400);
+        } catch {}
+      });
+    }
+
+    const tabsWrap = document.querySelector("[data-workbench-tabs]");
+    const panelsWrap = document.querySelector("[data-workbench-panels]");
+    if (tabsWrap && panelsWrap) {
+      const tabs = Array.from(tabsWrap.querySelectorAll("[data-wb-tab]"));
+      const panels = Array.from(panelsWrap.querySelectorAll("[data-wb-panel]"));
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.wbTab;
+          tabs.forEach((t) => {
+            const active = t === tab;
+            t.classList.toggle("is-active", active);
+            t.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          panels.forEach((p) => {
+            p.hidden = p.dataset.wbPanel !== target;
+          });
+        });
+      });
+    }
+  })();
+</script>
+
+<style>
+  /* ========================================================================
+     Full-viewport Obsidian-Spruce Hero Stage (inspired by comtip.nl / fionalippert)
+     ======================================================================== */
+  .uplt-hero {
+    position: relative;
+    width: 100%;
+    height: 100svh;
+    min-height: 600px;
+    max-height: 980px;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    color: var(--stage-ink);
+    background: radial-gradient(
+      78vmax 78vmax at 74% 52%,
+      var(--stage-2) 0%,
+      var(--stage) 62%
+    );
+  }
+
+  /* Floating Top Navigation inside Hero Stage */
+  .uplt-topnav {
+    position: relative;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 24px 5vw 0;
+  }
+
+  .uplt-topnav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--stage-ink);
+    font-family: var(--font-serif);
+    font-size: 1.24rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    flex-shrink: 0;
+  }
+
+  .uplt-topnav-brand:hover {
+    color: #ffffff;
+  }
+
+  .uplt-topnav-logo {
+    width: 24px;
+    height: 24px;
+    display: block;
+    filter: brightness(1.08);
+  }
+
+  .uplt-topnav-links {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+  }
+
+  .uplt-topnav-links a {
+    font-size: 0.92rem;
+    color: var(--stage-mist);
+    white-space: nowrap;
+  }
+
+  .uplt-topnav-links a:hover {
+    color: var(--stage-ink);
+  }
+
+  .uplt-topnav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .uplt-topnav-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(242, 245, 243, 0.22);
+    background: rgba(14, 25, 23, 0.52);
+    color: var(--stage-mist);
+    font-size: 0.84rem;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-topnav-search:hover {
+    border-color: rgba(242, 245, 243, 0.48);
+    color: var(--stage-ink);
+  }
+
+  .uplt-topnav-search kbd {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--stage-dim);
+  }
+
+  .uplt-topnav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(242, 245, 243, 0.16);
+    background: rgba(14, 25, 23, 0.45);
+    color: var(--stage-mist);
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-topnav-icon:hover {
+    border-color: rgba(242, 245, 243, 0.42);
+    color: var(--stage-ink);
+  }
+
+  /* Hero Left Copy Column (never blocks hover on right icon stage) */
+  .uplt-hero-copy {
+    position: relative;
+    z-index: 4;
+    align-self: center;
+    justify-self: start;
+    padding: 0 0 6vh 7vw;
+    max-width: min(600px, 46vw);
+    pointer-events: auto;
+  }
+
+  .uplt-hero-copy h1 {
+    font-family: var(--font-serif);
+    font-weight: 300;
+    font-size: var(--text-4xl);
+    line-height: 0.92;
+    letter-spacing: -0.025em;
+    color: var(--stage-ink);
+    margin: 0;
+  }
+
+  .uplt-hero-tagline {
+    margin: 26px 0 0;
+    max-width: 31ch;
+    font-size: clamp(1.12rem, 1.45vw, 1.36rem);
+    line-height: 1.48;
+    font-weight: 400;
+    color: var(--stage-mist);
+  }
+
+  /* Left-accented metadata & install strip */
+  .uplt-hero-who {
+    margin-top: 28px;
+    padding-left: 16px;
+    border-left: 2px solid var(--stage-accent);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .uplt-hero-install-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .uplt-hero-install-code {
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    color: var(--stage-ink);
+  }
+
+  .uplt-hero-install-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .uplt-hero-install-mode,
+  .uplt-hero-install-copy {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: color 140ms ease;
+  }
+
+  .uplt-hero-install-mode {
+    color: var(--stage-dim);
+  }
+
+  .uplt-hero-install-mode:hover {
+    color: var(--stage-mist);
+  }
+
+  .uplt-hero-install-mode.is-active {
+    color: var(--stage-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--stage-accent);
+    text-underline-offset: 4px;
+  }
+
+  .uplt-hero-install-copy {
+    padding-left: 8px;
+    border-left: 1px solid rgba(242, 245, 243, 0.18);
+    color: var(--stage-accent);
+    font-weight: 500;
+  }
+
+  .uplt-hero-install-copy:hover {
+    color: var(--stage-ink);
+  }
+
+  .uplt-hero-meta {
+    font-size: 0.86rem;
+    color: var(--stage-dim);
+  }
+
+  /* Pill CTA Actions */
+  .uplt-hero-actions {
+    margin-top: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .uplt-stage-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 22px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(242, 245, 243, 0.28);
+    background: rgba(14, 25, 23, 0.45);
+    color: var(--stage-ink);
+    font-size: 0.94rem;
+    font-weight: 500;
+    line-height: 1;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .uplt-stage-btn:hover {
+    background: rgba(242, 245, 243, 0.12);
+    border-color: rgba(242, 245, 243, 0.58);
+    color: #ffffff;
+  }
+
+  .uplt-stage-btn-primary {
+    background: var(--stage-ink);
+    border-color: var(--stage-ink);
+    color: var(--stage);
+  }
+
+  .uplt-stage-btn-primary:hover {
+    background: var(--stage-accent);
+    border-color: var(--stage-accent);
+    color: #081311;
+  }
+
+  /* ========================================================================
+     Editorial Main Body (Generous 230px / 1fr split rhythm)
+     ======================================================================== */
+  .uplt-landing-main {
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+  }
+
+  .uplt-wrap {
+    width: min(var(--wrap-max), calc(100% - 80px));
+    margin-inline: auto;
+  }
+
+  .uplt-sec {
+    padding-block: 100px;
+  }
+
+  .uplt-sec + .uplt-sec {
+    border-top: 1px solid var(--border);
+  }
+
+  .uplt-split {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    column-gap: 56px;
+    row-gap: 32px;
+    align-items: start;
+  }
+
+  .uplt-split > h2,
+  .uplt-compare-nav h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(2rem, 3vw, 2.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  /* Overview prose */
+  .uplt-lead-prose {
+    max-width: 58ch;
+  }
+
+  .uplt-lead-serif {
+    margin: 0 0 1.45rem;
+    font-family: var(--font-serif);
+    font-size: clamp(1.36rem, 2vw, 1.62rem);
+    line-height: 1.44;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .uplt-lead-prose p:not(.uplt-lead-serif) {
+    margin: 0 0 1.15rem;
+    font-size: 1.06rem;
+    line-height: 1.72;
+    color: var(--ink-secondary);
+  }
+
+  .uplt-lead-prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .uplt-lead-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.84em;
+    padding: 0.1em 0.36em;
+    border-radius: 5px;
+    background: var(--bg-subtle);
+    color: var(--ink);
+  }
+
+  /* Capabilities section */
+  .uplt-cap-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-top: 8px;
+  }
+
+  .uplt-cap-intro p {
+    margin: 0;
+    max-width: 48ch;
+    font-size: 1.05rem;
+    color: var(--ink-muted);
+    line-height: 1.6;
+  }
+
+  .uplt-inline-link {
+    font-size: 0.94rem;
+    font-weight: 500;
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-color: var(--accent-border);
+    text-underline-offset: 4px;
+    white-space: nowrap;
+  }
+
+  .uplt-inline-link:hover {
+    color: var(--accent-hover);
+    text-decoration-color: var(--accent-hover);
+  }
+
+  .uplt-cap-grid {
+    grid-column: 1 / -1;
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .uplt-cap-card {
+    display: flex;
+    flex-direction: column;
+    padding: 26px 28px 30px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: inherit;
+    transition: border-color 160ms ease, transform 160ms ease;
+  }
+
+  .uplt-cap-card:hover {
+    border-color: var(--accent-border);
+    transform: translateY(-2px);
+  }
+
+  .uplt-cap-icon-well {
+    width: 108px;
+    height: 84px;
+    padding: 10px;
+    border-radius: 18px;
+    background: var(--bg-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+
+  .uplt-cap-icon-well img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+
+  .uplt-cap-tag {
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .uplt-cap-card h3 {
+    margin: 0 0 10px;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 1.48rem;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+    color: var(--ink);
+  }
+
+  .uplt-cap-card p {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.62;
+    color: var(--ink-muted);
+  }
+
+  /* Compare Workbench — unified architectural specimen frame */
+  .uplt-compare-shell {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    overflow: hidden;
+  }
+
+  .uplt-compare-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    padding: 0 26px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-subtle);
+  }
+
+  .uplt-compare-tab {
+    position: relative;
+    padding: 15px 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 0.89rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 140ms ease;
+    white-space: nowrap;
+  }
+
+  .uplt-compare-tab:hover {
+    color: var(--ink);
+  }
+
+  .uplt-compare-tab.is-active {
+    color: var(--ink);
+  }
+
+  .uplt-compare-tab.is-active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .uplt-wb-panel[hidden] {
+    display: none;
+  }
+
+  .uplt-wb-frame {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .uplt-wb-pane {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .uplt-wb-pane.is-mpl {
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+  }
+
+  .uplt-wb-pane.is-uplt {
+    background: var(--bg-elevated);
+  }
+
+  .uplt-wb-bar {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 14px 24px 6px;
+  }
+
+  .uplt-wb-lang {
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  .uplt-wb-pane.is-uplt .uplt-wb-lang {
+    color: var(--accent);
+  }
+
+  .uplt-wb-lines {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--ink-subtle);
+  }
+
+  .uplt-wb-pane :global(pre.astro-code) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    font-size: 0.76rem;
+    line-height: 1.66;
+    padding: 8px 20px 22px;
+    flex: 1;
+  }
+
+  .uplt-wb-foot {
+    padding: 13px 24px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-subtle);
+    font-size: 0.86rem;
+    color: var(--ink-muted);
+    line-height: 1.5;
+  }
+
+  /* Spacious Editorial Reference List (comtip .papers cadence) */
+  .uplt-ref-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .uplt-ref-item {
+    padding-top: 36px;
+    margin-top: 36px;
+    border-top: 1px solid var(--border);
+  }
+
+  .uplt-ref-item:first-child {
+    padding-top: 6px;
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  .uplt-ref-link {
+    display: flex;
+    flex-direction: column;
+    color: inherit;
+  }
+
+  .uplt-ref-meta {
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .uplt-ref-link h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: clamp(1.38rem, 2.1vw, 1.65rem);
+    line-height: 1.24;
+    letter-spacing: -0.012em;
+    color: var(--ink);
+    transition: color 140ms ease;
+  }
+
+  .uplt-ref-link:hover h3 {
+    color: var(--accent);
+  }
+
+  .uplt-ref-link p {
+    margin: 10px 0 0;
+    max-width: 58ch;
+    font-size: 0.98rem;
+    line-height: 1.65;
+    color: var(--ink-muted);
+  }
+
+  /* ========================================================================
+     Closing Inverted Stage Band (comtip .night cadence)
+     ======================================================================== */
+  .uplt-closing {
+    background: radial-gradient(
+      68vmax 68vmax at 82% 20%,
+      var(--stage-2) 0%,
+      var(--stage) 66%
+    );
+    border-top: 1px solid var(--border);
+    color: var(--stage-ink);
+    padding-top: 96px;
+  }
+
+  .uplt-closing-main h2 {
+    color: var(--stage-ink);
+  }
+
+  .uplt-closing-lead {
+    margin: 0;
+    max-width: 44ch;
+    font-family: var(--font-serif);
+    font-size: clamp(1.35rem, 2.2vw, 1.72rem);
+    line-height: 1.42;
+    font-weight: 300;
+    color: var(--stage-ink);
+  }
+
+  .uplt-closing-links {
+    margin-top: 28px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 26px;
+  }
+
+  .uplt-closing-links a {
+    font-size: 0.96rem;
+    color: var(--stage-mist);
+    text-decoration: underline;
+    text-decoration-color: rgba(94, 194, 176, 0.45);
+    text-underline-offset: 5px;
+  }
+
+  .uplt-closing-links a:hover {
+    color: var(--stage-accent);
+    text-decoration-color: var(--stage-accent);
+  }
+
+  .uplt-closing-foot {
+    margin-top: 76px;
+    padding: 24px 0 36px;
+    border-top: 1px solid var(--stage-line);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    font-size: 0.84rem;
+    color: var(--stage-dim);
+  }
+
+  .uplt-closing-foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .uplt-closing-foot a {
+    color: var(--stage-dim);
+  }
+
+  .uplt-closing-foot a:hover {
+    color: var(--stage-ink);
+  }
+
+  /* ========================================================================
+     Responsive Breakpoints
+     ======================================================================== */
+  @media (max-width: 1024px) {
+    .uplt-topnav-links {
+      gap: 16px;
+    }
+
+    .uplt-cap-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .uplt-wb-frame {
+      grid-template-columns: 1fr;
+    }
+
+    .uplt-wb-pane.is-mpl {
+      border-right: 0;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  @media (max-width: 900px) {
+    .uplt-hero {
+      height: auto;
+      max-height: none;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .uplt-topnav {
+      flex-wrap: wrap;
+      padding: 18px 24px 0;
+      gap: 14px;
+    }
+
+    .uplt-topnav-links {
+      order: 3;
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      gap: 18px;
+    }
+
+    .uplt-hero-copy {
+      max-width: none;
+      padding: 40px 24px 28px;
+    }
+
+    .uplt-wrap {
+      width: calc(100% - 48px);
+    }
+
+    .uplt-sec {
+      padding-block: 68px;
+    }
+
+    .uplt-split {
+      grid-template-columns: 1fr;
+      row-gap: 24px;
+    }
+
+    .uplt-compare-tabs {
+      gap: 18px;
+      padding: 0 18px;
+      overflow-x: auto;
+      flex-wrap: nowrap;
+    }
+
+    .uplt-wb-bar {
+      padding: 12px 18px 4px;
+    }
+
+    .uplt-wb-pane :global(pre.astro-code) {
+      padding: 8px 18px 18px;
+    }
+
+    .uplt-wb-foot {
+      padding: 12px 18px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .uplt-cap-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
