@@ -139,37 +139,99 @@ axs.format(suptitle="Faceting across subplots with df.groupby()")
 
 
 # %% [raw] raw_mimetype="text/restructuredtext"
+# xarray DataArrays and Datasets
+# ------------------------------
+#
+# :class:`xarray.DataArray` and :class:`xarray.Dataset` objects follow the same
+# rules as pandas DataFrames, while also carrying ``long_name`` and ``units``
+# metadata from ``attrs``:
+#
+# - Pass a 2D :class:`~xarray.DataArray` directly to plot axis 0 as the domain
+#   and axis 1 as separate labelled series.
+# - Pass an :class:`~xarray.Dataset` to ``data=`` and refer to coordinates or
+#   variables by name (e.g. ``ax.plot("day", "observed", data=ds)``).
+# - Use ``x="<dim_or_var>"`` to pick the domain dimension on a ``DataArray``
+#   (transposing it to axis 0 automatically) or the domain variable on a
+#   ``Dataset`` (plotting only the remaining ``data_vars``).
+# - Use ``hue=`` / ``groupby=`` / ``by=`` to split a ``DataArray`` along a
+#   dimension or coordinate, or to split a ``Dataset`` along a dimension,
+#   coordinate, or variable.
+
+# %%
+import xarray as xr
+
+days = xr.DataArray(
+    np.arange(1, 13),
+    dims=("day",),
+    attrs={"long_name": "day of month"},
+)
+cities = xr.DataArray(
+    ["Amsterdam", "Lisbon"],
+    dims=("city",),
+    attrs={"long_name": "city"},
+)
+temp_da = xr.DataArray(
+    np.column_stack(
+        [
+            14 + 3 * np.sin(np.linspace(0, np.pi, 12)),
+            20 + 2 * np.sin(np.linspace(0, np.pi, 12)),
+        ]
+    ),
+    dims=("day", "city"),
+    coords={"day": days, "city": cities},
+    name="temperature",
+    attrs={"long_name": "temperature", "units": "°C"},
+)
+temp_ds = xr.Dataset(
+    {
+        "observed": ("day", temp_da.sel(city="Amsterdam").values),
+        "smoothed": ("day", temp_da.sel(city="Lisbon").values),
+    },
+    coords={"day": days},
+)
+
+fig, axs = uplt.subplots(ncols=2, share=False)
+axs[0].plot(temp_da, legend="ul")
+axs[0].format(title="2D DataArray (coords + units)")
+
+axs[1].plot("day", "observed", data=temp_ds, label="observed")
+axs[1].plot("day", "smoothed", data=temp_ds, label="smoothed")
+axs[1].legend(loc="ul")
+axs[1].format(title="Dataset lookup with data=")
+
+
+# %% [raw] raw_mimetype="text/restructuredtext"
 # Supported methods and input forms
 # ---------------------------------
 #
-# The table below summarizes how each plotting method family consumes DataFrames
-# and labelled data:
+# The table below summarizes how each plotting method family consumes pandas
+# DataFrames and xarray objects:
 #
 # .. list-table::
 #    :header-rows: 1
 #
 #    * - Method family
-#      - Wide DataFrame
-#      - ``data=`` + column names
-#      - ``x=``/``y=`` domain + remaining cols
+#      - Wide DataFrame / 2D DataArray
+#      - ``data=`` + column / variable names
+#      - ``x=``/``y=`` domain + remaining cols / vars
 #      - ``hue`` / ``groupby`` / ``by``
 #    * - ``plot``, ``plotx``, ``step``, ``stepx``, ``stem``, ``stemx``
-#      - Index = coord, columns = lines
+#      - Axis 0 = coord, axis 1 = lines
 #      - Yes (``x``, ``y``)
-#      - Yes
-#      - Splits into labelled series
+#      - Yes (DataFrame, Dataset, DataArray)
+#      - Splits DataFrame, Dataset, DataArray, or 1D arrays into labelled series
 #    * - ``scatter``, ``scatterx``
-#      - Index = coord, columns = series
+#      - Axis 0 = coord, axis 1 = series
 #      - Yes (``x``, ``y``, ``s``, ``c``, ``lw``, ``ec``)
-#      - Yes
-#      - Splits into labelled series
+#      - Yes (DataFrame, Dataset, DataArray)
+#      - Splits DataFrame, Dataset, DataArray, or 1D arrays into labelled series
 #    * - ``bar``, ``barh``, ``lollipop``, ``lollipoph``
-#      - Index = positions, columns = side-by-side / stacked groups
+#      - Axis 0 = positions, axis 1 = side-by-side / stacked groups
 #      - Yes (``x``/``y``, ``height``, ``width``, ``bottom``/``left``)
-#      - Yes
+#      - Yes (DataFrame, Dataset, DataArray)
 #      - Pivots unique ``(domain, group)`` pairs for side-by-side / stacked bars
 #    * - ``fill_between``, ``fill_betweenx``, ``area``, ``areax``
-#      - Index = coord, columns = stacked / overlaid fills
+#      - Axis 0 = coord, axis 1 = stacked / overlaid fills
 #      - Yes (``x``/``y``, ``y1``/``x1``, ``y2``/``x2``, ``where``)
 #      - No (explicit bounds)
 #      - Splits into labelled fills
@@ -187,9 +249,9 @@ axs.format(suptitle="Faceting across subplots with df.groupby()")
 #      - Columns = categories / distributions
 #      - ``ridgeline`` supports ``data=``
 #      - No
-#      - Pass wide DataFrame (columns = groups)
+#      - Pass wide DataFrame or 2D DataArray (axis 1 = groups)
 #    * - ``contour``, ``contourf``, ``pcolor``, ``pcolormesh``, ``heatmap``, ``imshow``
-#      - 2D grid (index = y, columns = x)
+#      - 2D grid (axis 0 = y, axis 1 = x)
 #      - Yes (``x``, ``y``, ``z``)
 #      - No (2D array)
 #      - Not applicable
@@ -197,6 +259,6 @@ axs.format(suptitle="Faceting across subplots with df.groupby()")
 # You can disable automatic axis and legend labelling on any call with
 # ``autoformat=False`` (or globally via :rcraw:`autoformat`).
 #
-# For xarray ``DataArray``/``Dataset`` coordinates, ``MultiIndex`` tables, and
-# ``pint.Quantity`` units, see the :ref:`1D integration guide <ug_1dintegration>`
-# and :ref:`2D integration guide <ug_2dintegration>`.
+# For ``MultiIndex`` tables, 2D labelled grids, and ``pint.Quantity`` units,
+# see the :ref:`1D integration guide <ug_1dintegration>` and
+# :ref:`2D integration guide <ug_2dintegration>`.
