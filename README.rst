@@ -20,15 +20,15 @@ Checkout our examples
 =====================
 
 Below is a gallery showing random examples of what UltraPlot can do, for more examples checkout our extensive `docs <https://ultraplot.readthedocs.io>`_.
-View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest/gallery/index.html>`_.
+View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest/gallery/>`_.
 
 .. list-table::
    :widths: 33 33 33
    :header-rows: 0
 
-   * - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/subplot_example.svg
+   * - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/subplot_example.svg
          :alt: Subplots & Layouts
-         :target: https://ultraplot.readthedocs.io/en/latest/subplots.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/subplots/
          :width: 100%
          :height: 200px
 
@@ -36,9 +36,9 @@ View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest
 
        Create complex multi-panel layouts effortlessly.
 
-     - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/cartesian_example.svg
+     - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/cartesian_example.svg
          :alt: Cartesian Plots
-         :target: https://ultraplot.readthedocs.io/en/latest/cartesian.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/cartesian/
          :width: 100%
          :height: 200px
 
@@ -46,9 +46,9 @@ View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest
 
        Easily generate clean, well-formatted plots.
 
-     - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/projection_example.svg
+     - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/projection_example.svg
          :alt: Projections & Maps
-         :target: https://ultraplot.readthedocs.io/en/latest/projections.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/projections/
          :width: 100%
          :height: 200px
 
@@ -56,9 +56,9 @@ View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest
 
        Built-in support for projections and geographic plots.
 
-   * - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/colorbars_legends_example.svg
+   * - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/colorbars_legends_example.svg
          :alt: Colorbars & Legends
-         :target: https://ultraplot.readthedocs.io/en/latest/colorbars_legends.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/colorbars_legends/
          :width: 100%
          :height: 200px
 
@@ -66,9 +66,9 @@ View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest
 
        Customize legends and colorbars with ease.
 
-     - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/panels_example.svg
+     - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/panels_example.svg
          :alt: Insets & Panels
-         :target: https://ultraplot.readthedocs.io/en/latest/insets_panels.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/insets_panels/
          :width: 100%
          :height: 200px
 
@@ -76,9 +76,9 @@ View the full gallery here: `Gallery <https://ultraplot.readthedocs.io/en/latest
 
        Add inset plots and panel-based layouts.
 
-     - .. image:: https://ultraplot.readthedocs.io/en/latest/_static/example_plots/colormaps_example.svg
+     - .. image:: https://ultraplot.readthedocs.io/en/latest/images/example_plots/colormaps_example.svg
          :alt: Colormaps & Cycles
-         :target: https://ultraplot.readthedocs.io/en/latest/colormaps.html
+         :target: https://ultraplot.readthedocs.io/en/latest/guides/colormaps/
          :width: 100%
          :height: 200px
 
@@ -167,7 +167,7 @@ the project DOI across releases.
     :alt: PRs Welcome
 
 .. |license| image:: https://img.shields.io/github/license/ultraplot/ultraplot.svg?style=flat&color=808080
-    :target: LICENSE.txt
+    :target: https://github.com/Ultraplot/UltraPlot/blob/main/LICENSE.txt
     :alt: License
 
 .. |zenodo| image:: https://zenodo.org/badge/909651179.svg
