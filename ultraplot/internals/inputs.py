@@ -248,6 +248,39 @@ def _to_centers(x, y, z):
 
 
 # Input argument processing
+def _is_dataframe(data):
+    """
+    Return whether input is a pandas DataFrame.
+    """
+    _load_objects()
+    return ndarray is not DataFrame and isinstance(data, DataFrame)
+
+
+def _is_data_column_ref(data, value):
+    """
+    Return whether value references one or more column names in a DataFrame.
+    """
+    if not _is_dataframe(data):
+        return False
+    columns = data.columns
+    if isinstance(value, str):
+        return value in columns
+    if isinstance(value, (list, tuple)) and value:
+        return all(isinstance(item, str) and item in columns for item in value)
+    return False
+
+
+def _collect_data_columns(data, value):
+    """
+    Return list of referenced column names from a DataFrame key or sequence of keys.
+    """
+    if not _is_data_column_ref(data, value):
+        return []
+    if isinstance(value, str):
+        return [value]
+    return list(value)
+
+
 def _from_data(data, *args):
     """
     Try to convert positional `key` arguments to `data[key]`. If argument is string
@@ -255,6 +288,7 @@ def _from_data(data, *args):
     """
     if data is None:
         return
+    is_df = _is_dataframe(data)
     args = list(args)
     found_in_data = False
     for i, arg in enumerate(args):
@@ -266,6 +300,14 @@ def _from_data(data, *args):
             else:
                 args[i] = array
                 found_in_data = True
+        elif (
+            is_df
+            and isinstance(arg, (list, tuple))
+            and arg
+            and all(isinstance(item, str) and item in data.columns for item in arg)
+        ):
+            args[i] = data[list(arg)]
+            found_in_data = True
 
     # If only one argument and it wasn't found in data, return the original scalar
     # This prevents scalar values like "none" from becoming ["none"]
@@ -357,14 +399,54 @@ def _preprocess_or_redirect(
             else:
                 # Process data args
                 # NOTE: Raises error if there are more args than keys
+                data = kwargs.pop("data", None)
+                if data is None and len(args) == 1 and _is_dataframe(args[0]):
+                    flat_keys = []
+                    for key in keys:
+                        if isinstance(key, str):
+                            flat_keys.append(key)
+                        else:
+                            flat_keys.extend(key)
+                    flat_keys.extend(keywords)
+                    if any(
+                        key in kwargs and _is_data_column_ref(args[0], kwargs[key])
+                        for key in flat_keys
+                    ):
+                        data = args[0]
+                        args = ()
+
                 args, kwargs = _kwargs_to_args(
                     keys, *args, allow_extra=allow_extra, **kwargs
                 )
-                data = kwargs.pop("data", None)
                 if data is not None:
+                    is_df = _is_dataframe(data)
+                    used_cols = []
+                    domain_from_data = (
+                        is_df
+                        and len(args) >= 2
+                        and args[0] is not None
+                        and _is_data_column_ref(data, args[0])
+                        and args[1] is None
+                    )
+                    if is_df:
+                        for arg in args:
+                            used_cols.extend(_collect_data_columns(data, arg))
+                        for key in set(keywords) & set(kwargs):
+                            used_cols.extend(_collect_data_columns(data, kwargs[key]))
                     args = _from_data(data, *args)
                     for key in set(keywords) & set(kwargs):
                         kwargs[key] = _from_data(data, kwargs[key])
+                    if (
+                        domain_from_data
+                        and len(keys) >= 2
+                        and keys[0] in ("x", "y")
+                        and keys[1] in ("x", "y", "height")
+                        and "z" not in keys
+                        and "bins" not in keys
+                    ):
+                        remaining = [col for col in data.columns if col not in used_cols]
+                        if remaining:
+                            args[1] = data[remaining]
 
                 # Impose default coordinate system using parsed inputs. This keeps
                 # behavior consistent across positional/keyword/data pathways.
