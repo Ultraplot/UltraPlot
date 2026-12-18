@@ -323,6 +323,489 @@ def _dataset_vars_to_array(ds, var_names, domain_dim=None):
     return arr.transpose(*other_dims, "variable")
 
 
+def _format_group_label(name):
+    """
+    Format a scalar or tuple group key into a display label string.
+    """
+    if isinstance(name, tuple):
+        return ", ".join(map(str, name))
+    return str(name)
+
+
+def _split_dataframe_groups(data, group_by):
+    """
+    Split a DataFrame into ordered ``(label, sub_df)`` pairs.
+    """
+    if isinstance(group_by, str):
+        if group_by not in data.columns:
+            raise KeyError(
+                f"Group column {group_by!r} not found in DataFrame columns "
+                f"{list(data.columns)!r}."
+            )
+        grouped = list(data.groupby(group_by, sort=False, observed=True))
+        return grouped, group_by, [group_by]
+    if (
+        isinstance(group_by, (list, tuple))
+        and group_by
+        and all(isinstance(col, str) for col in group_by)
+    ):
+        missing = [col for col in group_by if col not in data.columns]
+        if missing:
+            raise KeyError(
+                f"Group column(s) {missing!r} not found in DataFrame columns "
+                f"{list(data.columns)!r}."
+            )
+        grouped = list(data.groupby(list(group_by), sort=False, observed=True))
+        return grouped, ", ".join(group_by), list(group_by)
+    grouped = list(data.groupby(group_by, sort=False, observed=True))
+    return grouped, getattr(group_by, "name", None), []
+
+
+def _build_wide_groups_frame(grouped, value_col, group_title):
+    """
+    Convert grouped DataFrames into a wide DataFrame with one column per group.
+    """
+    columns = {
+        _format_group_label(name): sub[value_col].reset_index(drop=True)
+        for name, sub in grouped
+    }
+    wide = DataFrame(columns)
+    wide.columns.name = group_title
+    wide.name = value_col
+    return wide
+
+
+def _pop_guide_kwargs(kwargs):
+    """
+    Pop on-the-fly legend/colorbar keyword arguments for grouped plotting.
+    """
+    guide_keys = (
+        "legend",
+        "legend_kw",
+        "queue_legend",
+        "colorbar",
+        "colorbar_kw",
+        "queue_colorbar",
+    )
+    return {key: kwargs.pop(key) for key in guide_keys if key in kwargs}
+
+
+def _wrap_grouped_artists(all_objs):
+    """
+    Wrap collected per-group artists into a matplotlib ``silent_list``.
+    """
+    from matplotlib import cbook
+
+    if not all_objs:
+        return cbook.silent_list("Artist", [])
+    type_name = type(all_objs[0]).__name__
+    return cbook.silent_list(type_name, all_objs)
+
+
+def _finalize_grouped_guide(ax, result, guide_kw, group_title, autoformat=None):
+    """
+    Attach a combined legend or colorbar after drawing all groups.
+    """
+    from ..config import rc
+
+    if not guide_kw:
+        return
+    if autoformat is None:
+        autoformat = rc["autoformat"]
+    if guide_kw.get("legend") and group_title and autoformat:
+        legend_kw = dict(guide_kw.get("legend_kw") or {})
+        legend_kw.setdefault("title", group_title)
+        guide_kw["legend_kw"] = legend_kw
+    ax._update_guide(result, **guide_kw)
+
+
+def _slice_grouped_value(val, mask, n_obs):
+    """
+    Slice a 1D array-like value by a boolean mask, preserving Series/DataArray metadata.
+    """
+    if (
+        val is None
+        or isinstance(val, str)
+        or not hasattr(val, "__len__")
+        or len(val) != n_obs
+    ):
+        return val
+    _load_objects()
+    if (ndarray is not DataArray and isinstance(val, DataArray)) or (
+        ndarray is not Series and isinstance(val, Series)
+    ):
+        return val[mask]
+    return np.asarray(val)[mask]
+
+
+def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by):
+    """
+    Split non-DataFrame 1D array inputs by an array-like group vector.
+    """
+    if isinstance(group_by, str):
+        raise ValueError(
+            f"Column name {group_by!r} for 'hue'/'groupby'/'by' requires a "
+            "DataFrame, Dataset, or DataArray passed as 'data' or as the first positional argument."
+        )
+    group_arr = np.asarray(group_by)
+    if group_arr.ndim != 1:
+        raise ValueError(
+            f"Group vector for 'hue'/'groupby'/'by' must be 1D, got shape {group_arr.shape}."
+        )
+    n_obs = group_arr.shape[0]
+    unique_groups = list(dict.fromkeys(group_arr.tolist()))
+    group_title = getattr(group_by, "name", None)
+
+    guide_kw = _pop_guide_kwargs(kwargs)
+    cycle = kwargs.pop("cycle", None)
+    cycle_kw = kwargs.pop("cycle_kw", None)
+    if cycle is not None or cycle_kw is not None:
+        ax._parse_cycle(len(unique_groups), cycle=cycle, cycle_kw=cycle_kw)
+    explicit_labels = kwargs.pop("labels", None)
+    kwargs.pop("label", None)
+
+    all_objs = []
+    for idx, group_val in enumerate(unique_groups):
+        mask = group_arr == group_val
+        sub_args = [_slice_grouped_value(arg, mask, n_obs) for arg in args]
+        sub_kwargs = {
+            key: _slice_grouped_value(val, mask, n_obs) for key, val in kwargs.items()
+        }
+        if explicit_labels is not None and idx < len(explicit_labels):
+            sub_kwargs["label"] = explicit_labels[idx]
+        else:
+            sub_kwargs["label"] = _format_group_label(group_val)
+        res = wrapped(ax, *sub_args, **sub_kwargs)
+        if isinstance(res, (list, tuple)):
+            all_objs.extend(res)
+        elif res is not None:
+            all_objs.append(res)
+
+    result = _wrap_grouped_artists(all_objs)
+    _finalize_grouped_guide(
+        ax, result, guide_kw, group_title, autoformat=kwargs.get("autoformat")
+    )
+    return result
+
+
+def _try_grouped_wide_dispatch(
+    ax, wrapped, name, data, grouped, group_title, group_cols, args, kwargs
+):
+    """
+    Use native wide-DataFrame dispatch for hist, boxplot, violinplot, and bar
+    when grouping produces aligned or ragged per-group distributions.
+    """
+    remaining_cols = [c for c in data.columns if c not in group_cols]
+
+    # Histograms: share bins across groups via wide DataFrame
+    if name in ("hist", "histh"):
+        coord_key = "x" if name == "hist" else "y"
+        val_col = kwargs.pop(coord_key, None)
+        if val_col is None and args and isinstance(args[0], str):
+            val_col = args[0]
+            args = args[1:]
+        if val_col is None and len(remaining_cols) == 1:
+            val_col = remaining_cols[0]
+        if isinstance(val_col, str) and val_col in data.columns:
+            wide = _build_wide_groups_frame(grouped, val_col, group_title)
+            res = wrapped(ax, wide, *args, **kwargs)
+            from ..config import rc
+
+            if kwargs.get("autoformat", rc["autoformat"]):
+                setter = ax.set_xlabel if name == "hist" else ax.set_ylabel
+                getter = ax.get_xlabel if name == "hist" else ax.get_ylabel
+                if not getter():
+                    setter(val_col)
+            return True, res
+        return False, None
+
+    # Boxplots & violinplots: one box/violin per group
+    if name in ("boxplot", "boxploth", "violinplot", "violinploth"):
+        val_key = "y" if name in ("boxplot", "violinplot") else "x"
+        if "positions" in kwargs:
+            return False, None
+        val_col = kwargs.pop(val_key, None)
+        if val_col is None and args and isinstance(args[0], str):
+            val_col = args[0]
+            args = args[1:]
+        if val_col is None and len(remaining_cols) == 1:
+            val_col = remaining_cols[0]
+        if isinstance(val_col, str) and val_col in data.columns:
+            wide = _build_wide_groups_frame(grouped, val_col, group_title)
+            res = wrapped(ax, wide, *args, **kwargs)
+            from ..config import rc
+
+            if kwargs.get("autoformat", rc["autoformat"]):
+                setter = (
+                    ax.set_ylabel
+                    if name in ("boxplot", "violinplot")
+                    else ax.set_xlabel
+                )
+                getter = (
+                    ax.get_ylabel
+                    if name in ("boxplot", "violinplot")
+                    else ax.get_xlabel
+                )
+                if not getter():
+                    setter(val_col)
+            return True, res
+        return False, None
+
+    # Bar charts: pivot unique (domain, group) pairs for native side-by-side/stacked bars
+    if name in ("bar", "barh"):
+        domain_key = "x" if name == "bar" else "y"
+        alt_val_key = "y" if name == "bar" else "x"
+        domain_col = kwargs.get(domain_key)
+        val_col = kwargs.get("height")
+        used_alt_key = False
+        if val_col is None and alt_val_key in kwargs:
+            val_col = kwargs.get(alt_val_key)
+            used_alt_key = True
+        if val_col is None and domain_col in data.columns:
+            other = [c for c in remaining_cols if c != domain_col]
+            if len(other) == 1:
+                val_col = other[0]
+        if (
+            isinstance(domain_col, str)
+            and domain_col in data.columns
+            and isinstance(val_col, str)
+            and val_col in data.columns
+            and len(group_cols) == 1
+        ):
+            group_col = group_cols[0]
+            if not data.duplicated(subset=[domain_col, group_col]).any():
+                domain_order = list(dict.fromkeys(data[domain_col].tolist()))
+                group_order = [g for g, _ in grouped]
+                wide = data.pivot(index=domain_col, columns=group_col, values=val_col)
+                wide = wide.reindex(index=domain_order, columns=group_order)
+                wide.columns = [_format_group_label(c) for c in wide.columns]
+                wide.columns.name = group_title
+                wide.index.name = domain_col
+                bar_kwargs = dict(kwargs)
+                bar_kwargs.pop(domain_key, None)
+                bar_kwargs.pop("height", None)
+                if used_alt_key:
+                    bar_kwargs.pop(alt_val_key, None)
+                res = wrapped(ax, wide, **bar_kwargs)
+                from ..config import rc
+
+                if bar_kwargs.get("autoformat", rc["autoformat"]):
+                    setter = ax.set_ylabel if name == "bar" else ax.set_xlabel
+                    getter = ax.get_ylabel if name == "bar" else ax.get_xlabel
+                    if not getter():
+                        setter(val_col)
+                return True, res
+        return False, None
+
+    return False, None
+
+
+def _dispatch_grouped_dataarray(ax, wrapped, keys, da, args, kwargs, group_by):
+    """
+    Split an xarray DataArray by dimension or coordinate via ``hue``/``groupby``/``by``.
+    """
+    if not isinstance(group_by, str):
+        return _dispatch_grouped_arrays(ax, wrapped, (da, *args), kwargs, group_by)
+
+    if group_by in da.dims and da.ndim == 2:
+        domain_key = keys[0] if keys and isinstance(keys[0], str) else None
+        domain_dim = None
+        if (
+            domain_key in kwargs
+            and isinstance(kwargs[domain_key], str)
+            and kwargs[domain_key] in da.dims
+        ):
+            domain_dim = kwargs.pop(domain_key)
+        else:
+            other_dims = [dim for dim in da.dims if dim != group_by]
+            if other_dims:
+                domain_dim = other_dims[0]
+        if domain_dim is not None and domain_dim != group_by:
+            da_t = da.transpose(domain_dim, group_by)
+            return wrapped(ax, da_t, *args, **kwargs)
+
+    if group_by in da.coords or group_by in da.dims:
+        grouped = list(da.groupby(group_by))
+        guide_kw = _pop_guide_kwargs(kwargs)
+        cycle = kwargs.pop("cycle", None)
+        cycle_kw = kwargs.pop("cycle_kw", None)
+        if cycle is not None or cycle_kw is not None:
+            ax._parse_cycle(len(grouped), cycle=cycle, cycle_kw=cycle_kw)
+        explicit_labels = kwargs.pop("labels", None)
+        kwargs.pop("label", None)
+
+        all_objs = []
+        for idx, (group_name, sub_da) in enumerate(grouped):
+            sub_kwargs = dict(kwargs)
+            if explicit_labels is not None and idx < len(explicit_labels):
+                sub_kwargs["label"] = explicit_labels[idx]
+            else:
+                sub_kwargs["label"] = _format_group_label(group_name)
+            res = wrapped(ax, sub_da, *args, **sub_kwargs)
+            if isinstance(res, (list, tuple)):
+                all_objs.extend(res)
+            elif res is not None:
+                all_objs.append(res)
+
+        result = _wrap_grouped_artists(all_objs)
+        _finalize_grouped_guide(
+            ax, result, guide_kw, group_by, autoformat=kwargs.get("autoformat")
+        )
+        return result
+
+    raise KeyError(
+        f"Group dimension or coordinate {group_by!r} not found in DataArray "
+        f"dims {da.dims!r} or coords {list(da.coords)!r}."
+    )
+
+
+def _split_dataset_groups(ds, group_by):
+    """
+    Split an xarray Dataset into ordered ``(label, sub_ds)`` pairs.
+    """
+    if isinstance(group_by, str):
+        if group_by in ds.dims:
+            if group_by in ds.coords:
+                coord_vals = ds.coords[group_by].values
+                grouped = [
+                    (
+                        val.item() if hasattr(val, "item") else val,
+                        ds.sel({group_by: val}),
+                    )
+                    for val in coord_vals
+                ]
+            else:
+                size = ds.sizes[group_by]
+                grouped = [(idx, ds.isel({group_by: idx})) for idx in range(size)]
+            return grouped, group_by, [group_by]
+        if group_by in ds.variables:
+            grouped = list(ds.groupby(group_by))
+            return grouped, group_by, [group_by]
+        raise KeyError(
+            f"Group variable or dimension {group_by!r} not found in Dataset "
+            f"variables {list(ds.variables)!r}."
+        )
+    grouped = list(ds.groupby(group_by))
+    return grouped, getattr(group_by, "name", None), []
+
+
+def _dispatch_grouped_dataset(ax, wrapped, ds, args, kwargs, group_by):
+    """
+    Split an xarray Dataset by dimension, coordinate, or variable.
+    """
+    grouped, group_title, group_vars = _split_dataset_groups(ds, group_by)
+
+    guide_kw = _pop_guide_kwargs(kwargs)
+    cycle = kwargs.pop("cycle", None)
+    cycle_kw = kwargs.pop("cycle_kw", None)
+    if cycle is not None or cycle_kw is not None:
+        ax._parse_cycle(len(grouped), cycle=cycle, cycle_kw=cycle_kw)
+    explicit_labels = kwargs.pop("labels", None)
+    kwargs.pop("label", None)
+
+    referenced = set()
+    for arg in args:
+        referenced.update(_collect_data_columns(ds, arg))
+    for val in kwargs.values():
+        referenced.update(_collect_data_columns(ds, val))
+    drop_vars = [v for v in group_vars if v not in referenced]
+
+    all_objs = []
+    for idx, (group_name, sub_ds) in enumerate(grouped):
+        to_drop = [v for v in drop_vars if v in getattr(sub_ds, "data_vars", ())]
+        if to_drop and hasattr(sub_ds, "drop_vars"):
+            sub_ds = sub_ds.drop_vars(to_drop)
+        sub_kwargs = dict(kwargs)
+        if explicit_labels is not None and idx < len(explicit_labels):
+            sub_kwargs["label"] = explicit_labels[idx]
+        else:
+            sub_kwargs["label"] = _format_group_label(group_name)
+        res = wrapped(ax, *args, data=sub_ds, **sub_kwargs)
+        if isinstance(res, (list, tuple)):
+            all_objs.extend(res)
+        elif res is not None:
+            all_objs.append(res)
+
+    result = _wrap_grouped_artists(all_objs)
+    _finalize_grouped_guide(
+        ax, result, guide_kw, group_title, autoformat=kwargs.get("autoformat")
+    )
+    return result
+
+
+def _dispatch_grouped_call(ax, wrapped, name, keys, keywords, args, kwargs, group_by):
+    """
+    Split a plotting call by ``hue`` / ``groupby`` / ``by``.
+    """
+    data = kwargs.pop("data", None)
+    if data is None and args and (_is_dataframe(args[0]) or _is_dataset(args[0])):
+        data = args[0]
+        args = args[1:]
+    elif data is None and args and _is_dataarray(args[0]):
+        return _dispatch_grouped_dataarray(
+            ax, wrapped, keys, args[0], args[1:], kwargs, group_by
+        )
+
+    if data is None:
+        return _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by)
+    if _is_dataset(data):
+        return _dispatch_grouped_dataset(ax, wrapped, data, args, kwargs, group_by)
+    if _is_dataarray(data):
+        return _dispatch_grouped_dataarray(
+            ax, wrapped, keys, data, args, kwargs, group_by
+        )
+    if not _is_dataframe(data):
+        raise TypeError(
+            "Grouping with 'hue'/'groupby'/'by' and 'data=' requires a pandas DataFrame "
+            f"or xarray Dataset/DataArray, got {type(data).__name__}."
+        )
+
+    grouped, group_title, group_cols = _split_dataframe_groups(data, group_by)
+
+    handled, result = _try_grouped_wide_dispatch(
+        ax, wrapped, name, data, grouped, group_title, group_cols, args, kwargs
+    )
+    if handled:
+        return result
+
+    guide_kw = _pop_guide_kwargs(kwargs)
+    cycle = kwargs.pop("cycle", None)
+    cycle_kw = kwargs.pop("cycle_kw", None)
+    if cycle is not None or cycle_kw is not None:
+        ax._parse_cycle(len(grouped), cycle=cycle, cycle_kw=cycle_kw)
+    explicit_labels = kwargs.pop("labels", None)
+    kwargs.pop("label", None)
+
+    # Keep group columns only if explicitly referenced by args/kwargs
+    referenced = set()
+    for arg in args:
+        referenced.update(_collect_data_columns(data, arg))
+    for val in kwargs.values():
+        referenced.update(_collect_data_columns(data, val))
+    drop_cols = [c for c in group_cols if c not in referenced]
+
+    all_objs = []
+    for idx, (group_name, sub_df) in enumerate(grouped):
+        if drop_cols:
+            sub_df = sub_df.drop(columns=drop_cols)
+        sub_kwargs = dict(kwargs)
+        if explicit_labels is not None and idx < len(explicit_labels):
+            sub_kwargs["label"] = explicit_labels[idx]
+        else:
+            sub_kwargs["label"] = _format_group_label(group_name)
+        res = wrapped(ax, *args, data=sub_df, **sub_kwargs)
+        if isinstance(res, (list, tuple)):
+            all_objs.extend(res)
+        elif res is not None:
+            all_objs.append(res)
+
+    result = _wrap_grouped_artists(all_objs)
+    _finalize_grouped_guide(
+        ax, result, guide_kw, group_title, autoformat=kwargs.get("autoformat")
+    )
+    return result
+
+
 def _from_data(data, *args):
     """
     Try to convert positional `key` arguments to `data[key]`. If argument is string
@@ -448,6 +931,24 @@ def _preprocess_or_redirect(
                 func_native = getattr(super(PlotAxes, self), name)
                 return func_native(*args, **kwargs)
             else:
+                # Handle seaborn/pandas-style group splitting via hue/groupby/by
+                group_by = _not_none(
+                    hue=kwargs.pop("hue", None),
+                    groupby=kwargs.pop("groupby", None),
+                    by=kwargs.pop("by", None),
+                )
+                if group_by is not None:
+                    return _dispatch_grouped_call(
+                        self,
+                        _preprocess_or_redirect,
+                        name,
+                        keys,
+                        keywords,
+                        args,
+                        kwargs,
+                        group_by,
+                    )
+
                 # Process data args
                 # NOTE: Raises error if there are more args than keys
                 data = kwargs.pop("data", None)
