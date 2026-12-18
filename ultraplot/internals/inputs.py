@@ -71,9 +71,10 @@ def _load_objects():
     # try loading these classes within autoformat calls. This saves >500ms of import
     # time. We use ndarray as the default value for unimported types and in loops we
     # are careful to check membership to np.ndarray before anything else.
-    global ndarray, DataArray, DataFrame, Series, Index, Quantity
+    global ndarray, DataArray, Dataset, DataFrame, Series, Index, Quantity
     ndarray = np.ndarray
     DataArray = getattr(sys.modules.get("xarray", None), "DataArray", ndarray)
+    Dataset = getattr(sys.modules.get("xarray", None), "Dataset", ndarray)
     DataFrame = getattr(sys.modules.get("pandas", None), "DataFrame", ndarray)
     Series = getattr(sys.modules.get("pandas", None), "Series", ndarray)
     Index = getattr(sys.modules.get("pandas", None), "Index", ndarray)
@@ -248,6 +249,80 @@ def _to_centers(x, y, z):
 
 
 # Input argument processing
+def _is_dataframe(data):
+    """
+    Return whether input is a pandas DataFrame.
+    """
+    _load_objects()
+    return ndarray is not DataFrame and isinstance(data, DataFrame)
+
+
+def _is_dataset(data):
+    """
+    Return whether input is an xarray Dataset.
+    """
+    _load_objects()
+    return ndarray is not Dataset and isinstance(data, Dataset)
+
+
+def _is_dataarray(data):
+    """
+    Return whether input is an xarray DataArray.
+    """
+    _load_objects()
+    return ndarray is not DataArray and isinstance(data, DataArray)
+
+
+def _data_keys(data):
+    """
+    Return available column or variable names for a DataFrame or Dataset.
+    """
+    if _is_dataframe(data):
+        return data.columns
+    if _is_dataset(data):
+        return data.variables
+    return ()
+
+
+def _is_data_column_ref(data, value):
+    """
+    Return whether value references one or more names in a DataFrame or Dataset.
+    """
+    keys = _data_keys(data)
+    if len(keys) == 0:
+        return False
+    if isinstance(value, str):
+        return value in keys
+    if isinstance(value, (list, tuple)) and value:
+        return all(isinstance(item, str) and item in keys for item in value)
+    return False
+
+
+def _collect_data_columns(data, value):
+    """
+    Return list of referenced names from a DataFrame/Dataset key or sequence of keys.
+    """
+    if not _is_data_column_ref(data, value):
+        return []
+    if isinstance(value, str):
+        return [value]
+    return list(value)
+
+
+def _dataset_vars_to_array(ds, var_names, domain_dim=None):
+    """
+    Convert one or more Dataset variables into a DataArray ready for 1D plotting.
+    """
+    var_names = list(var_names)
+    if len(var_names) == 1:
+        return ds[var_names[0]]
+    arr = ds[var_names].to_array(dim="variable")
+    other_dims = [dim for dim in arr.dims if dim != "variable"]
+    if domain_dim in other_dims:
+        other_dims = [domain_dim] + [dim for dim in other_dims if dim != domain_dim]
+    return arr.transpose(*other_dims, "variable")
+
+
 def _from_data(data, *args):
     """
     Try to convert positional `key` arguments to `data[key]`. If argument is string
@@ -255,6 +330,8 @@ def _from_data(data, *args):
     """
     if data is None:
         return
+    is_df = _is_dataframe(data)
+    is_ds = _is_dataset(data)
     args = list(args)
     found_in_data = False
     for i, arg in enumerate(args):
@@ -266,6 +343,22 @@ def _from_data(data, *args):
             else:
                 args[i] = array
                 found_in_data = True
+        elif (
+            is_df
+            and isinstance(arg, (list, tuple))
+            and arg
+            and all(isinstance(item, str) and item in data.columns for item in arg)
+        ):
+            args[i] = data[list(arg)]
+            found_in_data = True
+        elif (
+            is_ds
+            and isinstance(arg, (list, tuple))
+            and arg
+            and all(isinstance(item, str) and item in data.variables for item in arg)
+        ):
+            args[i] = _dataset_vars_to_array(data, arg)
+            found_in_data = True
 
     # If only one argument and it wasn't found in data, return the original scalar
     # This prevents scalar values like "none" from becoming ["none"]
@@ -357,14 +450,94 @@ def _preprocess_or_redirect(
             else:
                 # Process data args
                 # NOTE: Raises error if there are more args than keys
+                data = kwargs.pop("data", None)
+                supports_domain_fill = (
+                    len(keys) >= 2
+                    and keys[0] in ("x", "y")
+                    and keys[1] in ("x", "y", "height")
+                    and "z" not in keys
+                    and "bins" not in keys
+                )
+                if (
+                    data is None
+                    and len(args) == 1
+                    and supports_domain_fill
+                    and _is_dataarray(args[0])
+                    and keys[0] in kwargs
+                    and keys[1] not in kwargs
+                    and isinstance(kwargs[keys[0]], str)
+                ):
+                    da = args[0]
+                    coord_name = kwargs[keys[0]]
+                    if coord_name in da.dims:
+                        kwargs.pop(keys[0])
+                        other_dims = [d for d in da.dims if d != coord_name]
+                        args = (da.transpose(coord_name, *other_dims),)
+                    elif coord_name in da.coords:
+                        kwargs.pop(keys[0])
+                        args = (da.coords[coord_name], da)
+
+                if (
+                    data is None
+                    and len(args) == 1
+                    and (_is_dataframe(args[0]) or _is_dataset(args[0]))
+                ):
+                    flat_keys = []
+                    for key in keys:
+                        if isinstance(key, str):
+                            flat_keys.append(key)
+                        else:
+                            flat_keys.extend(key)
+                    flat_keys.extend(keywords)
+                    if any(
+                        key in kwargs and _is_data_column_ref(args[0], kwargs[key])
+                        for key in flat_keys
+                    ):
+                        data = args[0]
+                        args = ()
+
                 args, kwargs = _kwargs_to_args(
                     keys, *args, allow_extra=allow_extra, **kwargs
                 )
-                data = kwargs.pop("data", None)
                 if data is not None:
+                    is_df = _is_dataframe(data)
+                    is_ds = _is_dataset(data)
+                    used_cols = []
+                    domain_from_data = (
+                        (is_df or is_ds)
+                        and len(args) >= 2
+                        and args[0] is not None
+                        and _is_data_column_ref(data, args[0])
+                        and args[1] is None
+                    )
+                    if is_df or is_ds:
+                        for arg in args:
+                            used_cols.extend(_collect_data_columns(data, arg))
+                        for key in set(keywords) & set(kwargs):
+                            used_cols.extend(_collect_data_columns(data, kwargs[key]))
                     args = _from_data(data, *args)
                     for key in set(keywords) & set(kwargs):
                         kwargs[key] = _from_data(data, kwargs[key])
+                    if domain_from_data and supports_domain_fill:
+                        if is_df:
+                            remaining = [
+                                col for col in data.columns if col not in used_cols
+                            ]
+                            if remaining:
+                                args[1] = data[remaining]
+                        elif is_ds:
+                            remaining = [
+                                var for var in data.data_vars if var not in used_cols
+                            ]
+                            if remaining:
+                                domain_dim = (
+                                    args[0].dims[0]
+                                    if _is_dataarray(args[0]) and args[0].ndim == 1
+                                    else None
+                                )
+                                args[1] = _dataset_vars_to_array(
+                                    data, remaining, domain_dim=domain_dim
+                                )
 
                 # Impose default coordinate system using parsed inputs. This keeps
                 # behavior consistent across positional/keyword/data pathways.
