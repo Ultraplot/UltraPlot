@@ -46,7 +46,7 @@ GALLERY_CATEGORIES: list[dict[str, str]] = [
     {
         "id": "geo",
         "title": "Projections & Maps",
-        "description": "Geographic projections, coastlines, tracks, orthographic views, and choropleths.",
+        "description": "Geographic projections, coastlines, tracks, vector fields, orthographic views, and choropleths.",
     },
     {
         "id": "plot_types",
