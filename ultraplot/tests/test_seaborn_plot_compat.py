@@ -436,8 +436,15 @@ def test_direct_bxp_horizontal_not_inverted_while_native_plot_autoreverses():
             "fliers": [],
         },
     ]
+    import inspect
+
     fig, axs = uplt.subplots(ncols=2, share=False)
-    axs[0].bxp(stats, orientation="horizontal")
+    bxp_kw = (
+        {"orientation": "horizontal"}
+        if "orientation" in inspect.signature(plt.Axes.bxp).parameters
+        else {"vert": False}
+    )
+    axs[0].bxp(stats, **bxp_kw)
     axs[1].plot([10, 5, 1], [1, 2, 3])
     fig.canvas.draw()
 

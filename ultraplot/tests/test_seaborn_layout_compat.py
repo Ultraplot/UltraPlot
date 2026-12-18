@@ -293,7 +293,8 @@ def test_heatmap_format_after_preserves_ticks_and_labels(sample_matrix):
         assert before_y == ["R0", "R1", "R2", "R3"]
         assert after_x == before_x
         assert after_y == before_y
-        assert ax.xaxis.get_tick_params().get("labelbottom") is True
+        xparams = ax.xaxis.get_tick_params()
+        assert xparams.get("labelbottom", xparams.get("labelleft")) is True
         assert ax.yaxis.get_tick_params().get("labelleft") is True
         assert all(
             t.get_rotation() == pytest.approx(45.0) for t in ax.get_xticklabels()
@@ -310,7 +311,8 @@ def test_heatmap_format_explicit_tick_override_and_disabled_labels(sample_matrix
         sns.heatmap(sample_matrix, ax=ax)
         ax.format(xtickloc="none")
         fig.canvas.draw()
-        assert ax.xaxis.get_tick_params().get("labelbottom") is False
+        xparams = ax.xaxis.get_tick_params()
+        assert xparams.get("labelbottom", xparams.get("labelleft")) is False
         assert ax.yaxis.get_tick_params().get("labelleft") is True
     finally:
         uplt.close(fig)
