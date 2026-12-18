@@ -892,7 +892,12 @@ class CartesianAxes(shared._SharedAxes, plot.PlotAxes):
         # Share panels across *different* subplots
         super()._sharex_setup(sharex)
         panel_group = self._panel_sharex_group and self._is_panel_group_member(sharex)
-        if sharex in (None, self) or not isinstance(sharex, CartesianAxes):
+        if (
+            sharex in (None, self)
+            or not isinstance(sharex, CartesianAxes)
+            or getattr(self, "_colorbar_isolated", False)
+            or getattr(sharex, "_colorbar_isolated", False)
+        ):
             return
         # Share future axis label changes. Implemented in _apply_axis_sharing().
         # Matplotlib only uses these attributes in __init__() and cla() to share
@@ -916,7 +921,12 @@ class CartesianAxes(shared._SharedAxes, plot.PlotAxes):
         # NOTE: See _sharex_setup for notes
         super()._sharey_setup(sharey)
         panel_group = self._panel_sharey_group and self._is_panel_group_member(sharey)
-        if sharey in (None, self) or not isinstance(sharey, CartesianAxes):
+        if (
+            sharey in (None, self)
+            or not isinstance(sharey, CartesianAxes)
+            or getattr(self, "_colorbar_isolated", False)
+            or getattr(sharey, "_colorbar_isolated", False)
+        ):
             return
         share_labels = panel_group or self.figure._sharey_labels
         share_limits = panel_group or self.figure._sharey_limits
@@ -1206,9 +1216,26 @@ class CartesianAxes(shared._SharedAxes, plot.PlotAxes):
         tick_opts.update({k: (v,) for k, v in label_opts.items()})
 
         # Apply the tick mark and tick label locations
+        axis = getattr(self, f"{s}axis")
         kw = {}
-        kw.update({side: False for side in sides if side not in sides_active})
-        kw.update({"label" + side: False for side in sides if side not in sides_active})
+        preserve_fixed_ticks = False
+        if not sides_active and tickloc is None and ticklabelloc is None:
+            locator = axis.get_major_locator()
+            formatter = axis.get_major_formatter()
+            has_fixed_ticks = (
+                isinstance(locator, mticker.FixedLocator) and len(locator.locs) > 0
+            )
+            has_fixed_labels = (
+                isinstance(formatter, mticker.FixedFormatter) and len(formatter.seq) > 0
+            )
+            preserve_fixed_ticks = (
+                has_fixed_ticks or has_fixed_labels
+            ) and not isinstance(formatter, mticker.NullFormatter)
+        if not preserve_fixed_ticks:
+            kw.update({side: False for side in sides if side not in sides_active})
+            kw.update(
+                {"label" + side: False for side in sides if side not in sides_active}
+            )
         if ticklabelloc is not None:
             ticklabelloc = _validate_loc(ticklabelloc, tick_opts, "tick label")
             kw.update({"label" + side: side in ticklabelloc for side in sides})
@@ -1216,12 +1243,12 @@ class CartesianAxes(shared._SharedAxes, plot.PlotAxes):
             tickloc = _validate_loc(tickloc, tick_opts, "tick mark")
             kw.update({side: side in tickloc for side in sides})
             kw.update({"label" + side: False for side in sides if side not in tickloc})
-        self.tick_params(axis=s, which="both", **kw)
+        if kw:
+            self.tick_params(axis=s, which="both", **kw)
 
         # Apply the axis label and offset label locations
         # Uses ugly mpl 3.3+ tick_top() tick_bottom() kludge for offset location
         # See: https://matplotlib.org/3.3.1/users/whats_new.html
-        axis = getattr(self, f"{s}axis")
         options = tuple(
             _ for _ in sides if tickloc and _ in tickloc and _ in sides_active
         )  # noqa: E501

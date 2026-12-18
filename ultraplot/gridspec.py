@@ -1808,10 +1808,16 @@ class GridSpec(mgridspec.GridSpec):
     # Also delete obsolete 'subplotpars' and built-in tight layout function.
     tight_layout = _disable_method("tight_layout")  # instead use custom tight layout
     subgridspec = _disable_method("subgridspec")  # instead use variable spaces
-    get_width_ratios = _disable_method("get_width_ratios")
-    get_height_ratios = _disable_method("get_height_ratios")
     set_width_ratios = _disable_method("set_width_ratios")
     set_height_ratios = _disable_method("set_height_ratios")
+
+    def get_width_ratios(self):
+        """Return column width ratios (including panel slots) for Matplotlib layout engines."""
+        return list(self._wratios_total)
+
+    def get_height_ratios(self):
+        """Return row height ratios (including panel slots) for Matplotlib layout engines."""
+        return list(self._hratios_total)
 
     # Compat: some backends (e.g., Positron) call these for read-only checks.
     # We return current margins/spaces without permitting mutation.
@@ -1907,6 +1913,13 @@ class SubplotGrid(MutableSequence[paxes.Axes], list[paxes.Axes]):
 
     def __len__(self):
         return list.__len__(self)
+
+    def __hash__(self):
+        # Note: mutable sequence; hashing is only supported for singleton grids
+        # (e.g. swarmplot(ax=axs)) and callers must not resize a hashed grid.
+        if len(self) == 1:
+            return hash(self[0])
+        raise TypeError(f"unhashable type: {type(self).__name__!r}")
 
     def insert(self, key, value):  # required for MutableSequence
         value = self._validate_item(value, scalar=True)

@@ -11,7 +11,7 @@ import numpy as np
 import numpy.ma as ma
 
 from . import ic  # noqa: F401
-from . import _not_none, warnings
+from . import _not_none, context, warnings
 from .kwargs import _alias_kwargs
 
 try:
@@ -924,8 +924,11 @@ def _preprocess_or_redirect(
 
         @functools.wraps(func)
         def _preprocess_or_redirect(self, *args, **kwargs) -> Any:
-            if getattr(self, "_internal_call", None):
-                # Redirect internal matplotlib call to native function
+            if getattr(self, "_internal_call", None) or (
+                getattr(self, "_integration_external", None) is not False
+                and context._called_from_seaborn()
+            ):
+                # Redirect internal matplotlib or seaborn calls to native function
                 from ..axes import PlotAxes
 
                 func_native = getattr(super(PlotAxes, self), name)

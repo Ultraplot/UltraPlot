@@ -3,6 +3,7 @@
 The figure class used for all ultraplot figures.
 """
 
+import copy
 import functools
 import inspect
 import os
@@ -15,7 +16,9 @@ except ImportError:
     from typing_extensions import Any, Iterable, List, Optional, Tuple, Union
 
 import matplotlib.axes as maxes
+import matplotlib.axis as maxis
 import matplotlib.figure as mfigure
+import matplotlib.layout_engine as mlayout_engine
 import matplotlib.text as mtext
 import matplotlib.transforms as mtransforms
 import numpy as np
@@ -35,7 +38,7 @@ from . import _sharing as psharing
 from . import constructor
 from . import gridspec as pgridspec
 from . import legend as plegend
-from ._config import rc, rc_matplotlib
+from ._config import _sync_external_rc, rc, rc_matplotlib
 from .internals.projections import finalize_projection_kwargs
 from .internals import (
     _alias_kwargs,
@@ -638,13 +641,22 @@ def _add_canvas_preprocessor(canvas, method, cache=False):
 
         skip_autolayout = getattr(fig, "_skip_autolayout", False)
         layout_dirty = getattr(fig, "_layout_dirty", False)
-        needs_layout = not getattr(fig, "_layout_initialized", False) or layout_dirty
         saving_frame_count = getattr(fig, "_saving_frame_count", 0)
         lock_tight_during_save = (
             getattr(self, "_is_saving", False)
             and saving_frame_count > 0
             and getattr(fig, "_tight_active", False)
         )
+        if (
+            method == "print_figure"
+            and fig.stale
+            and getattr(fig, "_layout_initialized", False)
+            and not layout_dirty
+            and not skip_autolayout
+            and not lock_tight_during_save
+        ):
+            layout_dirty = True
+        needs_layout = not getattr(fig, "_layout_initialized", False) or layout_dirty
         if (
             skip_autolayout
             and getattr(fig, "_layout_initialized", False)
@@ -836,6 +848,7 @@ class Figure(mfigure.Figure):
         # NOTE: Keyword aliases (ref, aspect, axwidth, axheight, width, height) are
         # folded into their canonical names by the @_alias_kwargs decorator. Only
         # refnum keeps an explicit default, so an omitted or None value maps to 1.
+        _sync_external_rc()
         refnum = _not_none(refnum, default=1)
 
         # Initialize sections
@@ -1177,6 +1190,143 @@ class Figure(mfigure.Figure):
         self._panel_dict = {"left": [], "right": [], "bottom": [], "top": []}
         self._invalidate_layout(reset=True)
         self._init_super_labels()
+
+    def _detach_shared_axes(
+        self, ax, *, reset_tickers=False, restore_labels=False, uninvert=False
+    ):
+        """
+        Detach an axes from shared-axis groups and clear dangling ``_sharex`` /
+        ``_sharey`` links referencing it.
+        """
+        for which in ("x", "y"):
+            shared_axes = getattr(ax, "_shared_axes", None)
+            siblings = []
+            if shared_axes is not None and which in shared_axes:
+                grouper = shared_axes[which]
+                siblings = [s for s in grouper.get_siblings(ax) if s is not ax]
+                if siblings:
+                    grouper.remove(ax)
+                    ax_axis = getattr(ax, f"{which}axis", None)
+                    surv_axis = getattr(siblings[0], f"{which}axis", None)
+                    if ax_axis is not None and surv_axis is not None:
+                        for name in ("major", "minor"):
+                            ticker = getattr(surv_axis, name, None)
+                            if ticker is not None:
+                                if getattr(ticker.locator, "axis", None) is ax_axis:
+                                    ticker.locator.set_axis(surv_axis)
+                                if getattr(ticker.formatter, "axis", None) is ax_axis:
+                                    ticker.formatter.set_axis(surv_axis)
+                    if reset_tickers and ax_axis is not None:
+                        for name in ("major", "minor"):
+                            ticker = getattr(ax_axis, name, None)
+                            new_ticker = maxis.Ticker()
+                            if ticker is not None:
+                                new_ticker.locator = copy.copy(ticker.locator)
+                                new_ticker.formatter = copy.copy(ticker.formatter)
+                                new_ticker.locator.set_axis(ax_axis)
+                                new_ticker.formatter.set_axis(ax_axis)
+                            setattr(ax_axis, name, new_ticker)
+                    if uninvert:
+                        is_inv = getattr(ax, f"{which}axis_inverted", None)
+                        inv = getattr(ax, f"invert_{which}axis", None)
+                        if (
+                            callable(is_inv)
+                            and callable(inv)
+                            and is_inv()
+                            and any(
+                                callable(getattr(s, f"{which}axis_inverted", None))
+                                and getattr(s, f"{which}axis_inverted")()
+                                for s in siblings
+                            )
+                        ):
+                            inv()
+            replacement = siblings[0] if len(siblings) > 1 else None
+            for other in list(self.axes):
+                if other is ax:
+                    continue
+                if getattr(other, f"_share{which}", None) is ax:
+                    setattr(
+                        other,
+                        f"_share{which}",
+                        None if other is replacement else replacement,
+                    )
+                    if restore_labels:
+                        if which == "x" and getattr(other, "xaxis", None) is not None:
+                            other.xaxis.set_tick_params(which="both", labelbottom=True)
+                        elif which == "y" and getattr(other, "yaxis", None) is not None:
+                            other.yaxis.set_tick_params(which="both", labelleft=True)
+            if hasattr(ax, f"_share{which}"):
+                setattr(ax, f"_share{which}", None)
+
+    @_clear_border_cache
+    def delaxes(self, ax):
+        """
+        Remove an axes from the figure and clean up UltraPlot subplot/panel/sharing state.
+        """
+        # Drop from SubplotManager bookkeeping
+        removed_keys = [
+            num for num, item in self._subplots.subplot_dict.items() if item is ax
+        ]
+        for num in removed_keys:
+            self._subplots.subplot_dict.pop(num, None)
+        if self._refnum in removed_keys and self._subplots.subplot_dict:
+            self._refnum = min(self._subplots.subplot_dict)
+
+        # Drop from figure and parent panel lists
+        for side_list in self._panel_dict.values():
+            if ax in side_list:
+                side_list.remove(ax)
+        parent = getattr(ax, "_panel_parent", None)
+        if parent is not None:
+            for side_list in getattr(parent, "_panel_dict", {}).values():
+                if ax in side_list:
+                    side_list.remove(ax)
+
+        self._detach_shared_axes(ax, restore_labels=True)
+        result = super().delaxes(ax)
+        self._invalidate_layout()
+        return result
+
+    def set_layout_engine(self, layout=None, **kwargs):
+        """
+        Delegate Matplotlib layout engine selection (e.g., ``'constrained'``,
+        ``'tight'``, ``'none'``) and mark UltraPlot layout state dirty.
+        """
+        result = super().set_layout_engine(layout=layout, **kwargs)
+        if not self._is_authorized:
+            self._invalidate_layout()
+        return result
+
+    def _has_external_layout_engine(self):
+        """Return whether an active Matplotlib layout engine is managing this figure."""
+        engine = self.get_layout_engine()
+        if engine is None:
+            return False
+        return not isinstance(engine, mlayout_engine.PlaceHolderLayoutEngine)
+
+    def _apply_subplotpars_to_gridspec(self):
+        """Sync Matplotlib ``subplotpars`` margins into UltraPlot's GridSpec."""
+        gs = self.gridspec
+        if gs is None or not isinstance(gs, pgridspec.GridSpec):
+            return
+        width, height = self.get_size_inches()
+        if width <= 0 or height <= 0:
+            return
+        pars = self.subplotpars
+        gs._left_default = max(0.0, pars.left * width)
+        gs._right_default = max(0.0, (1.0 - pars.right) * width)
+        gs._bottom_default = max(0.0, pars.bottom * height)
+        gs._top_default = max(0.0, (1.0 - pars.top) * height)
+        gs._left = None
+        gs._right = None
+        gs._bottom = None
+        gs._top = None
+        gs.update()
+
+    def subplots_adjust(self, *args, **kwargs):
+        result = super().subplots_adjust(*args, **kwargs)
+        self._apply_subplotpars_to_gridspec()
+        return result
 
     @override
     def draw(self, renderer):
@@ -2111,10 +2261,23 @@ class Figure(mfigure.Figure):
             )
         ]
         bboxes = []
+        fig_bbox = self.bbox
         for artist in artists:
             bbox = artist.get_tightbbox(renderer)
-            if bbox is not None:
-                bboxes.append(bbox)
+            if bbox is None:
+                continue
+            # Figure-level legends anchored outside the figure canvas (such as
+            # seaborn.objects' transFigure legend at x=0.98) cannot be pulled
+            # inside by expanding GridSpec margins; including them only injects
+            # dead margin whitespace while leaving the legend clipped.
+            if artist in self.legends and (
+                bbox.x0 < fig_bbox.x0
+                or bbox.x1 > fig_bbox.x1
+                or bbox.y0 < fig_bbox.y0
+                or bbox.y1 > fig_bbox.y1
+            ):
+                continue
+            bboxes.append(bbox)
 
         for axes in self.axes:
             if not axes.get_visible():
@@ -2708,6 +2871,8 @@ class Figure(mfigure.Figure):
         span = getattr(self, "_span" + x)
         align = getattr(self, "_align" + x)
         for ax in self._iter_subplots():
+            if getattr(ax, "_colorbar_isolated", False):
+                continue
             if isinstance(ax, paxes.CartesianAxes):
                 ax._apply_axis_sharing()  # always!
             else:
@@ -3778,11 +3943,11 @@ class Figure(mfigure.Figure):
             transaction.refresh()
         if not gs:
             return
-        if aspect:
+        if aspect and not self._has_external_layout_engine():
             gs._auto_layout_aspect()
             self._align_spanning_axes()
         _align_content()
-        if tight:
+        if tight and not self._has_external_layout_engine():
             gs._auto_layout_tight(renderer)
             self._align_spanning_axes()
         _align_content()
@@ -4030,6 +4195,27 @@ class Figure(mfigure.Figure):
                 f"Ignoring unused projection-specific format() keyword argument(s): {kw}"  # noqa: E501
             )
 
+    def _isolate_colorbar_axes(self, cax):
+        """
+        Detach an explicit colorbar axes from shared-axis groups so Matplotlib
+        colorbar scale/limit/label changes do not leak onto data axes.
+        """
+        cax._colorbar_isolated = True
+        self._detach_shared_axes(
+            cax, reset_tickers=True, restore_labels=True, uninvert=True
+        )
+        if getattr(cax, "_panel_share", False):
+            cax._panel_share = False
+            side = getattr(cax, "_panel_side", None)
+            parent = getattr(cax, "_panel_parent", None)
+            if parent is not None and side in ("left", "bottom"):
+                paxis = parent.yaxis if side == "left" else parent.xaxis
+                paxis.set_tick_params(**{f"label{side}": True})
+        for which in ("x", "y"):
+            axis = getattr(cax, f"{which}axis", None)
+            if axis is not None and getattr(axis, "label", None) is not None:
+                axis.label.set_visible(True)
+
     @docstring._concatenate_inherited
     @docstring._snippet_manager
     @_alias_kwargs("colorbar")
@@ -4072,17 +4258,47 @@ class Figure(mfigure.Figure):
         ultraplot.axes.Axes.colorbar
         matplotlib.figure.Figure.colorbar
         """
+
         # Backwards compatibility
-        ax = kwargs.pop("ax", None)
-        ref = kwargs.pop("ref", None)
-        loc_ax = ref if ref is not None else ax
-        cax = kwargs.pop("cax", None)
-        if isinstance(values, maxes.Axes):
-            cax = _not_none(cax_positional=values, cax=cax)
+        def _unwrap_single_axes(obj):
+            if isinstance(obj, pgridspec.SubplotGrid) and len(obj) == 1:
+                return obj[0]
+            return obj
+
+        def _is_axes_arg(obj):
+            if isinstance(obj, (maxes.Axes, pgridspec.SubplotGrid)):
+                return True
+            if isinstance(obj, np.ndarray):
+                items = list(obj.flat)
+                return bool(items) and all(
+                    isinstance(item, maxes.Axes) for item in items
+                )
+            if np.iterable(obj) and not isinstance(obj, (str, bytes)):
+                items = list(obj)
+                return bool(items) and all(
+                    isinstance(item, maxes.Axes) for item in items
+                )
+            return False
+
+        def _normalize_axes_arg(obj):
+            obj = _unwrap_single_axes(obj)
+            if isinstance(obj, np.ndarray):
+                items = list(obj.flat)
+                return items[0] if len(items) == 1 else items
+            return obj
+
+        ax = _normalize_axes_arg(kwargs.pop("ax", None))
+        ref = _normalize_axes_arg(kwargs.pop("ref", None))
+        cax = _unwrap_single_axes(kwargs.pop("cax", None))
+        if isinstance(values, maxes.Axes) or (
+            isinstance(values, pgridspec.SubplotGrid) and len(values) == 1
+        ):
+            cax = _not_none(cax_positional=_unwrap_single_axes(values), cax=cax)
             values = None
-        if isinstance(loc, maxes.Axes):
-            ax = _not_none(ax_positional=loc, ax=ax)
+        if _is_axes_arg(loc):
+            ax = _not_none(ax_positional=_normalize_axes_arg(loc), ax=ax)
             loc = None
+        loc_ax = ref if ref is not None else ax
         # Helpful warning
         if kwargs.pop("use_gridspec", None) is not None:
             warnings._warn_ultraplot(
@@ -4095,12 +4311,20 @@ class Figure(mfigure.Figure):
             # Matplotlib uses its native spelling when given explicit axes.
             if "length" in kwargs:
                 kwargs["shrink"] = kwargs.pop("length")
+            self._isolate_colorbar_axes(cax)
             with context._state_context(cax, _internal_call=True):  # do not wrap pcolor
                 cb = super().colorbar(mappable, cax=cax, **kwargs)
         # Axes panel colorbar
         elif loc_ax is not None:
             # Check if span parameters are provided
             has_span = _not_none(span, row, col, rows, cols) is not None
+            default_loc = (
+                {"vertical": "right", "horizontal": "bottom"}.get(
+                    kwargs.get("orientation"), rc["colorbar.loc"]
+                )
+                if loc is None
+                else rc["colorbar.loc"]
+            )
 
             # Infer span from loc_ax if it is a list and no span provided
             if (
@@ -4108,7 +4332,7 @@ class Figure(mfigure.Figure):
                 and np.iterable(loc_ax)
                 and not isinstance(loc_ax, (str, maxes.Axes))
             ):
-                loc_trans = _translate_loc(loc, "colorbar", default=rc["colorbar.loc"])
+                loc_trans = _translate_loc(loc, "colorbar", default=default_loc)
                 side = (
                     loc_trans
                     if loc_trans in ("left", "right", "top", "bottom")
@@ -4156,7 +4380,7 @@ class Figure(mfigure.Figure):
                 and not isinstance(loc_ax, (str, maxes.Axes))
             ):
                 # Pick the best axis to anchor to based on the colorbar side
-                loc_trans = _translate_loc(loc, "colorbar", default=rc["colorbar.loc"])
+                loc_trans = _translate_loc(loc, "colorbar", default=default_loc)
                 side = (
                     loc_trans
                     if loc_trans in ("left", "right", "top", "bottom")
@@ -4228,7 +4452,10 @@ class Figure(mfigure.Figure):
             )
         # Figure panel colorbar
         else:
-            loc = _not_none(loc, "r")
+            default_loc = {"vertical": "r", "horizontal": "b"}.get(
+                kwargs.get("orientation"), "r"
+            )
+            loc = _not_none(loc, default_loc)
             ax = self._add_figure_panel(
                 loc,
                 row=row,
@@ -4488,6 +4715,20 @@ class Figure(mfigure.Figure):
             # NOTE: this draw ensures that we are applying ultraplots layout
             # adjustment. It is unclear what changed with ultraplot's history that
             # makes this necessary, but it seems to cause no issues.
+            if (
+                self.stale
+                and getattr(self, "_layout_initialized", False)
+                and not getattr(self, "_skip_autolayout", False)
+                and any(
+                    isinstance(ax, paxes.CartesianAxes)
+                    and (
+                        getattr(getattr(ax, "xaxis", None), "stale", False)
+                        or getattr(getattr(ax, "yaxis", None), "stale", False)
+                    )
+                    for ax in self.axes
+                )
+            ):
+                self._layout_dirty = True
             self.canvas.draw()
             super().savefig(filename, **kwargs)
 

@@ -708,6 +708,12 @@ def _draw_bars(
     return fig, axs
 
 
+def _normalize_demo_name(raw_name, idx, existing):
+    key = re.sub(r"(_copy)*\Z", "", re.sub(r"\A_*", "", raw_name or ""))
+    key = key or "_no_name"
+    return f"{key}_{idx}" if key in existing else key
+
+
 @docstring._snippet_manager
 def show_cmaps(*args, **kwargs):
     """
@@ -752,13 +758,24 @@ def show_cmaps(*args, **kwargs):
     # Get the list of colormaps
     if args:
         cmaps = {}
-        for cmap in args:
-            name = cmap.name
-            cmap = constructor.Colormap(arg)
-            if isinstance(cmap, mcolors.LinearSegmentedColormap):
-                cmaps[name] = cmap
+        for idx, arg in enumerate(args):
+            if isinstance(arg, str):
+                if arg in pcolors._cmap_database:
+                    cmap = pcolors._get_cmap_subtype(arg, "continuous")
+                else:
+                    cmap = constructor.Colormap(arg)
+                raw_name = arg
+            elif isinstance(arg, mcolors.Colormap):
+                raw_name = getattr(arg, "name", None)
+                cmap = pcolors._translate_cmap(arg)
+                if not isinstance(cmap, mcolors.LinearSegmentedColormap):
+                    cmap = pcolors._get_cmap_subtype(cmap, "continuous")
             else:
-                cmaps[name] = pcolors._get_cmap_subtype(cmap, "continuous")
+                cmap = constructor.Colormap(arg)
+                raw_name = getattr(cmap, "name", None)
+            if not isinstance(cmap, mcolors.LinearSegmentedColormap):
+                cmap = pcolors._get_cmap_subtype(cmap, "continuous")
+            cmaps[_normalize_demo_name(raw_name, idx, cmaps)] = cmap
         ignore = ()
     else:
         cmaps = {}
@@ -813,17 +830,26 @@ def show_cycles(*args, **kwargs):
     # Get the list of cycles
     if args:
         cycles = {}
-        for cmap in args:
-            match cmap:
-                case mcolors.ListedColormap():
-                    color = cmap.by_key().get("color", ["k"])
-                    name = getattr(cmap, "name", None)
-                    cmap = pcolors.DiscreteColormap(color, name=name)
-                case mcolors.LinearSegmentedColormap():
-                    cmap = cmap
-                case _:
-                    cmap = pcolors._get_cmap_subtype(cmap, "discrete")
-            cycles[cmap.name] = cmap
+        for idx, arg in enumerate(args):
+            raw_name = getattr(arg, "name", None)
+            if isinstance(arg, cycler.Cycler):
+                colors = arg.by_key().get("color", ["k"])
+                cmap = pcolors.DiscreteColormap(colors, name=raw_name)
+            elif isinstance(arg, pcolors.DiscreteColormap):
+                cmap = arg
+            elif isinstance(arg, mcolors.ListedColormap):
+                cmap = pcolors.DiscreteColormap(arg.colors, name=raw_name)
+            elif isinstance(arg, mcolors.LinearSegmentedColormap):
+                cmap = pcolors._translate_cmap(arg)
+            elif isinstance(arg, str):
+                raw_name = arg
+                cmap = pcolors._get_cmap_subtype(arg, "discrete")
+            elif np.iterable(arg):
+                cmap = pcolors.DiscreteColormap(list(arg), name=raw_name)
+            else:
+                cmap = pcolors._get_cmap_subtype(arg, "discrete")
+            raw_name = raw_name or getattr(cmap, "name", None)
+            cycles[_normalize_demo_name(raw_name, idx, cycles)] = cmap
         ignore = ()
     else:
         cycles = {}
