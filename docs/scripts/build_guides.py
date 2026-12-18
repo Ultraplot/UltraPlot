@@ -670,8 +670,16 @@ def build_guides(
             elif cell.kind == "markdown":
                 mdx_chunks.append(cell.source.strip())
             elif cell.kind == "code":
-                # Emit code cell as native Shiki Python fence
-                code_fence = f"```python\n{cell.source}\n```"
+                # Emit code cell inside a collapsible <details> dropdown so figures
+                # remain the visual focus while keeping code one click away.
+                line_count = len(cell.source.splitlines())
+                unit = "line" if line_count == 1 else "lines"
+                code_fence = (
+                    '<details class="uplt-code-details">\n'
+                    f"<summary>Show code ({line_count} {unit})</summary>\n\n"
+                    f"```python\n{cell.source}\n```\n\n"
+                    "</details>"
+                )
                 mdx_chunks.append(code_fence)
                 if cell.stdout:
                     safe_out = cell.stdout.replace("```", "'''")

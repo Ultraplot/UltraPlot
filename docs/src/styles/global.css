@@ -375,6 +375,66 @@ pre:hover .uplt-code-copy,
   font-size: 0.79rem;
 }
 
+/* Collapsible code blocks */
+.uplt-code-details {
+  max-width: 100%;
+  margin: 1.15rem 0 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.uplt-code-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  list-style: none;
+  user-select: none;
+  transition: color 140ms ease, background 140ms ease;
+}
+
+.uplt-code-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.uplt-code-details > summary::before {
+  content: "";
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+
+.uplt-code-details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.uplt-code-details > summary:hover,
+.uplt-code-details[open] > summary {
+  color: var(--ink);
+}
+
+.uplt-code-details[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.uplt-code-details pre.astro-code,
+.uplt-prose .uplt-code-details pre {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
 /* Callouts */
 .uplt-callout {
   margin: 1.5rem 0;

@@ -397,6 +397,10 @@ def test_build_guides_parallel_and_strict_mode(monkeypatch, tmp_path):
     assert all(entry["figure_count"] == 1 for entry in out)
     assert (content_dir / "alpha.mdx").is_file()
     assert (content_dir / "beta.mdx").is_file()
+    alpha_mdx = (content_dir / "alpha.mdx").read_text(encoding="utf-8")
+    assert '<details class="uplt-code-details">' in alpha_mdx
+    assert "<summary>Show code (" in alpha_mdx
+    assert "```python\n" in alpha_mdx
 
     # Strict mode raises when a guide cell fails
     (nb_dir / "beta.py").write_text(

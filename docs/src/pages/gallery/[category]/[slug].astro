@@ -16,6 +16,8 @@ export function getStaticPaths() {
 const { item } = Astro.props;
 // In --no-execute builds every figures array can be empty (inferred as never[]).
 const figures: { src: string; format: string }[] = item.figures;
+const codeLineCount = item.code ? item.code.split("\n").length : 0;
+const codeLineLabel = codeLineCount === 1 ? "line" : "lines";
 const headings = [
   { depth: 2, slug: "rendered-output", text: "Rendered output" },
   { depth: 2, slug: "source-code", text: "Source code" },
@@ -67,11 +69,14 @@ const headings = [
   }
 
   <h2 id="source-code">Source code</h2>
-  <Code
-    code={item.code}
-    lang="python"
-    theme="github-dark-dimmed"
-  />
+  <details class="uplt-code-details">
+    <summary>Show source code ({codeLineCount} {codeLineLabel})</summary>
+    <Code
+      code={item.code}
+      lang="python"
+      theme="github-dark-dimmed"
+    />
+  </details>
 </DocsLayout>
 
 <style>
