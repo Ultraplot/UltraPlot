@@ -330,3 +330,123 @@ def test_dataframe_domain_other_1d_methods_and_non_regression():
     sc_color = axs[4].scatter(df[["a", "b"]], color="red")
     assert len(sc_color) == 2
     uplt.close(fig)
+
+
+def test_xarray_dataset_and_dataarray_domain_selection():
+    """
+    Passing an xarray Dataset or DataArray with ``x="<var_or_dim>"`` uses that
+    coordinate as the domain without plotting it as a y-series.
+    """
+    import ultraplot as uplt
+
+    xr = pytest.importorskip("xarray")
+
+    t = np.linspace(0, 2 * np.pi, 10)
+    ds = xr.Dataset(
+        {
+            "observed": ("t", np.sin(t)),
+            "smoothed": ("t", 0.8 * np.sin(t)),
+            "domain": ("t", t),
+        }
+    )
+
+    fig, axs = uplt.subplots(ncols=3, share=False)
+    lines = axs[0].plot(ds, x="domain")
+    assert len(lines) == 2
+    assert [line.get_label() for line in lines] == ["observed", "smoothed"]
+    assert np.allclose(lines[0].get_xdata(), t)
+
+    lines_sel = axs[1].plot(ds, x="domain", y=["observed", "smoothed"])
+    assert len(lines_sel) == 2
+    assert np.allclose(lines_sel[0].get_xdata(), t)
+
+    # 2D DataArray with dim order ("city", "t") transposed when x="t"
+    da = xr.DataArray(
+        np.vstack([np.sin(t), np.cos(t)]),
+        dims=("city", "t"),
+        coords={"city": ["AMS", "BER"], "t": t},
+    )
+    lines_da = axs[2].plot(da, x="t")
+    assert [line.get_label() for line in lines_da] == ["AMS", "BER"]
+    assert np.allclose(lines_da[0].get_xdata(), t)
+    uplt.close(fig)
+
+
+def test_xarray_dataset_and_dataarray_domain_helpers_without_xarray(monkeypatch):
+    """
+    Exercise Dataset/DataArray domain-selection code paths via lightweight
+    stand-ins so the logic is verified even when xarray is not installed.
+    """
+    import sys
+    import types
+
+    class FakeDataArray:
+        def __init__(self, values, dims, coords=None, name=None):
+            self.values = np.asarray(values)
+            self.data = self.values
+            self.dims = tuple(dims)
+            self.coords = coords or {}
+            self.name = name
+            self.ndim = self.values.ndim
+            self.shape = self.values.shape
+
+        def transpose(self, *dims):
+            axes = [self.dims.index(d) for d in dims]
+            return FakeDataArray(
+                np.transpose(self.values, axes),
+                dims=dims,
+                coords=self.coords,
+                name=self.name,
+            )
+
+    class FakeDataset:
+        def __init__(self, data_vars, coords=None):
+            self.data_vars = dict(data_vars)
+            self.coords = dict(coords or {})
+            self.variables = {**self.coords, **self.data_vars}
+
+        def __getitem__(self, key):
+            if isinstance(key, list):
+                return FakeDataset({k: self.data_vars[k] for k in key}, self.coords)
+            return self.variables[key]
+
+        def to_array(self, dim="variable"):
+            keys = list(self.data_vars)
+            stacked = np.stack([self.data_vars[k].values for k in keys], axis=0)
+            first = self.data_vars[keys[0]]
+            return FakeDataArray(
+                stacked,
+                dims=(dim, *first.dims),
+                coords={dim: keys, **first.coords},
+            )
+
+    fake_xr = types.SimpleNamespace(DataArray=FakeDataArray, Dataset=FakeDataset)
+    monkeypatch.setitem(sys.modules, "xarray", fake_xr)
+    inputs._load_objects()
+
+    t = FakeDataArray([0.0, 1.0, 2.0], dims=("t",), name="domain")
+    obs = FakeDataArray([1.0, 2.0, 3.0], dims=("t",), name="observed")
+    sm = FakeDataArray([1.5, 2.5, 3.5], dims=("t",), name="smoothed")
+    ds = FakeDataset({"observed": obs, "smoothed": sm, "domain": t})
+
+    captured = {}
+
+    class DummyAxes:
+        _name = "cartesian"
+
+        @inputs._preprocess_or_redirect("x", "y")
+        def plot(self, x, y, **kwargs):
+            captured["x"] = x
+            captured["y"] = y
+
+    DummyAxes().plot(ds, x="domain")
+    assert captured["x"] is t
+    assert captured["y"].dims == ("t", "variable")
+    assert captured["y"].shape == (3, 2)
+
+    da = FakeDataArray(
+        np.ones((2, 3)), dims=("city", "t"), coords={"city": ["A", "B"], "t": t}
+    )
+    DummyAxes().plot(da, x="t")
+    assert captured["x"].dims == ("t", "city")
+    assert captured["y"] is None
