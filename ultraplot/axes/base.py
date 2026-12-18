@@ -1811,15 +1811,17 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             if guide == "colorbar":
                 pass
             elif (
-                getattr(prev, "axes", None) is not None
-                and hasattr(prev.axes, "legend_")
-                and prev.axes.legend_ is prev
+                getattr(prev, "axes", None) is self
+                and hasattr(self, "legend_")
+                and self.legend_ is prev
             ):
-                prev.axes.legend_ = None  # was never added as artist
+                self.legend_ = None  # was never added as artist
                 if getattr(prev, "_remove_method", None) == getattr(
-                    prev.axes, "_remove_legend", None
+                    self, "_remove_legend", None
                 ):
                     prev._remove_method = None
+            elif getattr(prev, "axes", None) is not self:
+                pass  # stacked outer panel legend lives on its own panel axes
             else:
                 prev.remove()  # remove legends and inner colorbars
 
