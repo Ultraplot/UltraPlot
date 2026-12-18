@@ -5,6 +5,7 @@ A succinct matplotlib wrapper for making beautiful, publication-quality graphics
 
 from __future__ import annotations
 
+import functools
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
@@ -208,6 +209,7 @@ def _setup():
             from .utils import check_for_update
 
             check_for_update("ultraplot")
+        _patch_seaborn_move_legend()
         success = True
     finally:
         if success:
@@ -362,32 +364,67 @@ def __dir__():
 install_module_proxy(sys.modules.get(__name__))
 
 
+def _unwrap_singleton_grid(obj):
+    gridspec_mod = sys.modules.get("ultraplot.gridspec")
+    if (
+        gridspec_mod is not None
+        and isinstance(obj, gridspec_mod.SubplotGrid)
+        and len(obj) == 1
+    ):
+        return obj[0]
+    return obj
+
+
+def _patch_seaborn_objects():
+    """
+    Let ``seaborn.objects.Plot.on(axs)`` accept singleton :class:`SubplotGrid`
+    objects when ``seaborn.objects`` is already loaded.
+    """
+    plot_mod = sys.modules.get("seaborn._core.plot")
+    if plot_mod is not None:
+        plot_cls = getattr(plot_mod, "Plot", None)
+    else:
+        so = sys.modules.get("seaborn.objects")
+        plot_cls = getattr(so, "Plot", None) if so is not None else None
+    if plot_cls is None:
+        return
+
+    orig_on = getattr(plot_cls, "on", None)
+    if not callable(orig_on) or getattr(orig_on, "_ultraplot", False):
+        return
+
+    @functools.wraps(orig_on)
+    def _on(self, target):
+        return orig_on(self, _unwrap_singleton_grid(target))
+
+    _on._ultraplot = True
+    plot_cls.on = _on
+
+
 def _patch_seaborn_move_legend():
     """
-    Let ``sns.move_legend(ax, ...)`` accept singleton :class:`SubplotGrid` objects.
-
-    Seaborn only accepts native Matplotlib axes, figures, and its own grids. The
-    wrapper unwraps a singleton grid to its underlying axes; callers can avoid
-    this compatibility patch by passing ``ax[0]`` directly.
+    Let ``sns.move_legend(ax, ...)`` and ``seaborn.objects.Plot.on(ax)`` accept
+    singleton :class:`SubplotGrid` objects without importing seaborn eagerly.
     """
-    import sys
+    _patch_seaborn_objects()
 
     sns = sys.modules.get("seaborn")
     if sns is None:
         return
 
-    from .gridspec import SubplotGrid
-
     move_legend = getattr(sns, "move_legend", None)
     if not callable(move_legend) or getattr(move_legend, "_ultraplot", False):
         return
 
+    @functools.wraps(move_legend)
     def _move_legend(obj, *args, **kwargs):
-        if isinstance(obj, SubplotGrid) and len(obj) == 1:
-            obj = obj[0]
-        return move_legend(obj, *args, **kwargs)
+        return move_legend(_unwrap_singleton_grid(obj), *args, **kwargs)
 
-    _move_legend.__name__ = "move_legend"
-    _move_legend.__doc__ = getattr(move_legend, "__doc__", None)
     _move_legend._ultraplot = True
     sns.move_legend = _move_legend
+    sns_utils = sys.modules.get("seaborn.utils")
+    if sns_utils is not None and getattr(sns_utils, "move_legend", None) is move_legend:
+        sns_utils.move_legend = _move_legend
+
+
+_patch_seaborn_move_legend()

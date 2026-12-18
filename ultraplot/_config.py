@@ -17,6 +17,7 @@ import re
 import sys
 from collections import namedtuple
 from collections.abc import MutableMapping
+from contextlib import contextmanager
 from numbers import Real
 from typing import Any, Callable, Dict
 
@@ -65,6 +66,22 @@ else:
     from matplotlib.style.core import STYLE_BLACKLIST as _STYLE_BLACKLIST
 
 COLORS_KEEP = ("red", "green", "blue", "cyan", "yellow", "magenta", "white", "black")
+
+_MPL_RC_SNAPSHOT = {}
+_EXTERNAL_SAVED_UPLT = {}
+_SYNCING_RC = False
+
+
+def _rc_values_equal(a, b):
+    if a is b:
+        return True
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        return np.array_equal(a, b)
+    try:
+        return bool(a == b)
+    except Exception:
+        return False
+
 
 _ULTRAPLOT_STYLES = {
     "poster": {
@@ -404,47 +421,239 @@ def _get_style_dict(style, filter=True):
     return kw_matplotlib
 
 
+_MPL_TO_ULTRAPLOT_MAP = {
+    "xtick.labelsize": (
+        "tick.labelsize",
+        "grid.labelsize",
+    ),
+    "ytick.labelsize": (
+        "tick.labelsize",
+        "grid.labelsize",
+    ),
+    "axes.labelsize": ("label.size",),
+    "axes.labelcolor": ("label.color",),
+    "axes.labelpad": ("label.pad",),
+    "axes.labelweight": ("label.weight",),
+    "axes.titlesize": (
+        "abc.size",
+        "suptitle.size",
+        "title.size",
+        "leftlabel.size",
+        "rightlabel.size",
+        "toplabel.size",
+        "bottomlabel.size",
+    ),
+    "axes.titlepad": ("title.pad",),
+    "axes.titleweight": ("title.weight",),
+    "axes.axisbelow": ("grid.below",),
+    "grid.linewidth": ("grid.width",),
+    "grid.linestyle": ("grid.style",),
+    "grid.alpha": ("gridminor.alpha",),
+    "image.lut": ("cmap.lut",),
+    "font.family": ("font.name",),
+    "xtick.color": ("tick.color",),
+    "ytick.color": ("tick.color",),
+    "xtick.direction": ("tick.dir",),
+    "ytick.direction": ("tick.dir",),
+    "xtick.major.size": ("tick.len",),
+    "ytick.major.size": ("tick.len",),
+    "xtick.major.width": ("tick.width", "tick.linewidth"),
+    "ytick.major.width": ("tick.width", "tick.linewidth"),
+    "xtick.major.pad": ("tick.pad", "tick.labelpad"),
+    "ytick.major.pad": ("tick.pad", "tick.labelpad"),
+    "text.color": (
+        "abc.color",
+        "suptitle.color",
+        "title.color",
+        "tick.labelcolor",
+        "grid.labelcolor",
+        "leftlabel.color",
+        "rightlabel.color",
+        "toplabel.color",
+        "bottomlabel.color",
+    ),
+}
+_SYNCED_MPL_KEYS = tuple(_MPL_TO_ULTRAPLOT_MAP) + (
+    "axes.titlecolor",
+    "xtick.labelcolor",
+    "ytick.labelcolor",
+    "axes.grid",
+    "axes.grid.which",
+    "xtick.minor.visible",
+    "ytick.minor.visible",
+    "image.cmap",
+    "axes.prop_cycle",
+)
+
+
+def _build_uplt_to_mpl_sources():
+    sources = {}
+    for mpl_key, uplt_keys in _MPL_TO_ULTRAPLOT_MAP.items():
+        for uplt_key in uplt_keys:
+            sources.setdefault(uplt_key, []).append(mpl_key)
+    extra = {
+        "title.color": ("axes.titlecolor",),
+        "tick.labelcolor": ("xtick.labelcolor", "ytick.labelcolor"),
+        "grid.labelcolor": ("xtick.labelcolor", "ytick.labelcolor"),
+        "grid": ("axes.grid", "axes.grid.which"),
+        "gridminor": ("axes.grid", "axes.grid.which"),
+        "tick.minor": ("xtick.minor.visible", "ytick.minor.visible"),
+        "cmap": ("image.cmap",),
+        "cmap.sequential": ("image.cmap",),
+        "cycle": ("axes.prop_cycle",),
+    }
+    for uplt_key, mpl_keys in extra.items():
+        bucket = sources.setdefault(uplt_key, [])
+        for mpl_key in mpl_keys:
+            if mpl_key not in bucket:
+                bucket.append(mpl_key)
+    return {k: tuple(v) for k, v in sources.items()}
+
+
+_UPLT_TO_MPL_SOURCES = _build_uplt_to_mpl_sources()
+
+
 def _infer_ultraplot_dict(kw_params):
     """
-    Infer values for ultraplot's "added" parameters from stylesheet parameters.
+    Infer values for ultraplot's "added" parameters from stylesheet parameters
+    or external ``matplotlib.rcParams`` updates.
     """
     kw_ultraplot = {}
-    mpl_to_ultraplot = {
-        "xtick.labelsize": (
-            "tick.labelsize",
-            "grid.labelsize",
-        ),
-        "ytick.labelsize": (
-            "tick.labelsize",
-            "grid.labelsize",
-        ),
-        "axes.titlesize": (
-            "abc.size",
-            "suptitle.size",
-            "title.size",
-            "leftlabel.size",
-            "rightlabel.size",
-            "toplabel.size",
-            "bottomlabel.size",
-        ),
-        "text.color": (
-            "abc.color",
-            "suptitle.color",
-            "title.color",
-            "tick.labelcolor",
-            "grid.labelcolor",
-            "leftlabel.color",
-            "rightlabel.color",
-            "toplabel.color",
-            "bottomlabel.color",
-        ),
-    }
-    for key, params in mpl_to_ultraplot.items():
+    for key, params in _MPL_TO_ULTRAPLOT_MAP.items():
         if key in kw_params:
             value = kw_params[key]
             for param in params:
                 kw_ultraplot[param] = value
+
+    # Explicit axes.titlecolor overrides text.color unless it is 'auto'
+    if "axes.titlecolor" in kw_params and kw_params["axes.titlecolor"] != "auto":
+        kw_ultraplot["title.color"] = kw_params["axes.titlecolor"]
+
+    # Explicit tick label colors override text.color unless 'inherit'
+    for key in ("xtick.labelcolor", "ytick.labelcolor"):
+        if key in kw_params and kw_params[key] != "inherit":
+            kw_ultraplot["tick.labelcolor"] = kw_params[key]
+            kw_ultraplot["grid.labelcolor"] = kw_params[key]
+
+    # Grid toggles
+    if "axes.grid" in kw_params or "axes.grid.which" in kw_params:
+        grid_on = bool(kw_params.get("axes.grid", rc_matplotlib["axes.grid"]))
+        which = kw_params.get("axes.grid.which", rc_matplotlib["axes.grid.which"])
+        kw_ultraplot["grid"] = grid_on and which in ("major", "both")
+        kw_ultraplot["gridminor"] = grid_on and which in ("minor", "both")
+
+    # Minor tick toggle
+    if "xtick.minor.visible" in kw_params or "ytick.minor.visible" in kw_params:
+        xvis = bool(
+            kw_params.get("xtick.minor.visible", rc_matplotlib["xtick.minor.visible"])
+        )
+        yvis = bool(
+            kw_params.get("ytick.minor.visible", rc_matplotlib["ytick.minor.visible"])
+        )
+        kw_ultraplot["tick.minor"] = xvis and yvis
+
+    # Colormap & property cycle
+    if "image.cmap" in kw_params:
+        kw_ultraplot["cmap"] = kw_params["image.cmap"]
+        kw_ultraplot["cmap.sequential"] = kw_params["image.cmap"]
+    if "axes.prop_cycle" in kw_params:
+        kw_ultraplot["cycle"] = kw_params["axes.prop_cycle"]
+
     return kw_ultraplot
+
+
+def _update_ultraplot_inferred(kw_params):
+    """Safely apply inferred rc_ultraplot updates from rc_matplotlib changes."""
+    inferred = _infer_ultraplot_dict(kw_params)
+    for key, value in inferred.items():
+        try:
+            rc_ultraplot[key] = value
+        except (KeyError, ValueError, TypeError):
+            continue
+
+
+def _snapshot_mpl_rc():
+    """Record current mapped ``matplotlib.rcParams`` values for pull-sync diffing."""
+    _MPL_RC_SNAPSHOT.clear()
+    rc_get = dict.__getitem__
+    for key in _SYNCED_MPL_KEYS:
+        if key in rc_matplotlib:
+            _MPL_RC_SNAPSHOT[key] = rc_get(rc_matplotlib, key)
+
+
+@contextmanager
+def _no_rc_sync():
+    """Suspend pull-sync during internal UltraPlot rc writes and refresh snapshot."""
+    global _SYNCING_RC
+    prev = _SYNCING_RC
+    _SYNCING_RC = True
+    try:
+        yield
+        _snapshot_mpl_rc()
+    finally:
+        _SYNCING_RC = prev
+
+
+def _sync_external_rc(keys=None):
+    """
+    Pull external ``matplotlib.rcParams`` mutations (such as seaborn themes or
+    ``mpl.rc_context`` entry/exit) into ``rc_ultraplot`` by diffing against the
+    last recorded snapshot. No global ``rcParams`` patching is required.
+    """
+    global _SYNCING_RC
+    if not _INITIALIZED or _SYNCING_RC or not _MPL_RC_SNAPSHOT:
+        return
+    rc_get = dict.__getitem__
+    check_keys = _SYNCED_MPL_KEYS if keys is None else keys
+    changed = {}
+    prev_snap = {}
+    for key in check_keys:
+        if key not in rc_matplotlib:
+            continue
+        val = rc_get(rc_matplotlib, key)
+        old = _MPL_RC_SNAPSHOT.get(key)
+        if key not in _MPL_RC_SNAPSHOT or not _rc_values_equal(val, old):
+            changed[key] = val
+            if key in _MPL_RC_SNAPSHOT:
+                prev_snap[key] = old
+    if not changed:
+        return
+    _SYNCING_RC = True
+    try:
+        _MPL_RC_SNAPSHOT.update(changed)
+        inferred = _infer_ultraplot_dict(changed)
+        for uplt_key, new_val in inferred.items():
+            saved = _EXTERNAL_SAVED_UPLT.get(uplt_key)
+            if saved is not None:
+                saved_sources, orig_val = saved
+                if all(
+                    mk in rc_matplotlib
+                    and _rc_values_equal(rc_get(rc_matplotlib, mk), mv)
+                    for mk, mv in saved_sources.items()
+                ):
+                    _EXTERNAL_SAVED_UPLT.pop(uplt_key, None)
+                    try:
+                        rc_ultraplot[uplt_key] = orig_val
+                    except (KeyError, ValueError, TypeError):
+                        pass
+                    continue
+            elif uplt_key in rc_ultraplot:
+                saved_sources = {
+                    mk: prev_snap.get(mk, _MPL_RC_SNAPSHOT[mk])
+                    for mk in _UPLT_TO_MPL_SOURCES.get(uplt_key, ())
+                    if mk in prev_snap or mk in _MPL_RC_SNAPSHOT
+                }
+                if saved_sources:
+                    _EXTERNAL_SAVED_UPLT[uplt_key] = (
+                        saved_sources,
+                        rc_ultraplot[uplt_key],
+                    )
+            try:
+                rc_ultraplot[uplt_key] = new_val
+            except (KeyError, ValueError, TypeError):
+                continue
+    finally:
+        _SYNCING_RC = False
 
 
 def config_inline_backend(fmt=None):
@@ -532,9 +741,14 @@ def use_style(style):
     # stylesheet-supporting features obvious. Plus changing the style does
     # so much *more* than changing rc params or quick settings, so it is
     # nice to have dedicated function instead of just another rc_param name.
-    kw_matplotlib = _get_style_dict(style)
-    rc_matplotlib.update(kw_matplotlib)
-    rc_ultraplot.update(_infer_ultraplot_dict(kw_matplotlib))
+    with _no_rc_sync():
+        _EXTERNAL_SAVED_UPLT.clear()
+        kw_matplotlib = _get_style_dict(style)
+        rc_matplotlib.update(kw_matplotlib)
+        _update_ultraplot_inferred(kw_matplotlib)
+        rc_ultraplot["style"] = (
+            style if (style is None or isinstance(style, str)) else None
+        )
 
 
 @docstring._snippet_manager
@@ -858,6 +1072,9 @@ class Configurator(MutableMapping, dict):
         (e.g., ``value = uplt.rc[name]``).
         """
         key, _ = self._validate_key(key)  # might issue ultraplot removed/renamed error
+        sources = _UPLT_TO_MPL_SOURCES.get(key)
+        if sources is not None:
+            _sync_external_rc(sources)
         try:
             return rc_ultraplot[key]
         except KeyError:
@@ -869,9 +1086,13 @@ class Configurator(MutableMapping, dict):
         Modify an `rc_matplotlib` or `rc_ultraplot` setting using dictionary notation
         (e.g., ``uplt.rc[name] = value``).
         """
-        kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
-        rc_ultraplot.update(kw_ultraplot)
-        rc_matplotlib.update(kw_matplotlib)
+        _sync_external_rc()
+        with _no_rc_sync():
+            kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
+            for k in kw_ultraplot:
+                _EXTERNAL_SAVED_UPLT.pop(k, None)
+            rc_ultraplot.update(kw_ultraplot)
+            rc_matplotlib.update(kw_matplotlib)
 
     def __getattr__(self, attr):
         """
@@ -901,24 +1122,27 @@ class Configurator(MutableMapping, dict):
             raise RuntimeError(
                 "rc object must be initialized for context block using rc.context()."
             )
+        _sync_external_rc()
         context = self._context[-1]
         kwargs = context.kwargs
         rc_new = context.rc_new  # used for context-based _get_item_context
         rc_old = context.rc_old  # used to re-apply settings without copying whole dict
-        for key, value in kwargs.items():
-            try:
-                kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
-            except Exception as e:
-                self.__exit__()
-                raise e
+        with _no_rc_sync():
+            for key, value in kwargs.items():
+                try:
+                    kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
+                except Exception as e:
+                    self.__exit__()
+                    raise e
 
-            for rc_dict, kw_new in zip(
-                (rc_ultraplot, rc_matplotlib),
-                (kw_ultraplot, kw_matplotlib),
-            ):
-                for key, value in kw_new.items():
-                    rc_old[key] = rc_dict[key]
-                    rc_new[key] = rc_dict[key] = value
+                for rc_dict, kw_new in zip(
+                    (rc_ultraplot, rc_matplotlib),
+                    (kw_ultraplot, kw_matplotlib),
+                ):
+                    for key, value in kw_new.items():
+                        rc_old[key] = rc_dict[key]
+                        rc_dict[key] = value
+                        rc_new[key] = rc_dict[key]
 
     def __exit__(self, *args):  # noqa: U100
         """
@@ -928,45 +1152,51 @@ class Configurator(MutableMapping, dict):
             raise RuntimeError(
                 "rc object must be initialized for context block using rc.context()."
             )
-        context = self._context[-1]
-        for key, value in context.rc_old.items():
-            kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
-            rc_ultraplot.update(kw_ultraplot)
-            rc_matplotlib.update(kw_matplotlib)
-        del self._context[-1]
+        _sync_external_rc()
+        with _no_rc_sync():
+            context = self._context[-1]
+            for key, value in context.rc_old.items():
+                kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
+                for k in kw_ultraplot:
+                    _EXTERNAL_SAVED_UPLT.pop(k, None)
+                rc_ultraplot.update(kw_ultraplot)
+                rc_matplotlib.update(kw_matplotlib)
+            del self._context[-1]
 
     def _init(self, *, local, user, default):
         """
         Initialize the configurator.
         """
-        # Always remove context objects
-        self._context.clear()
+        with _no_rc_sync():
+            _EXTERNAL_SAVED_UPLT.clear()
+            # Always remove context objects
+            self._context.clear()
 
-        # Update from default settings
-        # NOTE: see _remove_blacklisted_style_params bugfix
-        if default:
-            rc_matplotlib.update(_get_style_dict("original", filter=False))
-            rc_matplotlib.update(rcsetup._rc_matplotlib_default)
-            rc_ultraplot.update(rcsetup._rc_ultraplot_default)
-            for key, value in rc_ultraplot.items():
-                kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
-                rc_matplotlib.update(kw_matplotlib)
-                rc_ultraplot.update(kw_ultraplot)
+            # Update from default settings
+            # NOTE: see _remove_blacklisted_style_params bugfix
+            if default:
+                rc_matplotlib.update(_get_style_dict("original", filter=False))
+                rc_matplotlib.update(rcsetup._rc_matplotlib_default)
+                rc_ultraplot.update(rcsetup._rc_ultraplot_default)
+                for key, value in rc_ultraplot.items():
+                    kw_ultraplot, kw_matplotlib = self._get_item_dicts(key, value)
+                    rc_matplotlib.update(kw_matplotlib)
+                    rc_ultraplot.update(kw_ultraplot)
 
-        # Update from user home
-        user_path = None
-        if user:
-            user_path = self.user_file()
-            if os.path.isfile(user_path):
-                self.load(user_path)
+            # Update from user home
+            user_path = None
+            if user:
+                user_path = self.user_file()
+                if os.path.isfile(user_path):
+                    self.load(user_path)
 
-        # Update from local paths
-        if local:
-            local_paths = self.local_files()
-            for path in local_paths:
-                if path == user_path:  # local files always have precedence
-                    continue
-                self.load(path)
+            # Update from local paths
+            if local:
+                local_paths = self.local_files()
+                for path in local_paths:
+                    if path == user_path:  # local files always have precedence
+                        continue
+                    self.load(path)
 
     @staticmethod
     def _validate_key(key, value=None):
@@ -1936,5 +2166,6 @@ def _initialize():
         rcsetup.VALIDATE_REGISTERED_COLORS = True
         rc._init(local=True, user=True, default=True)
         _INITIALIZED = True
+        _snapshot_mpl_rc()
     finally:
         _INITIALIZING = False

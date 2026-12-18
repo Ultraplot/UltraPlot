@@ -5,6 +5,7 @@ Implements plotting method overrides.
 """
 
 import contextlib
+import functools
 import inspect
 import itertools
 import re
@@ -1964,6 +1965,38 @@ def _get_hist_colors(res, n):
             color = artist.get_edgecolor()
         colors.append(mcolors.to_rgb(color))
     return colors
+
+
+_SCATTER_EXPLICIT_COLOR_KEYS = tuple(
+    key for key in _get_aliases("collection", "colors", "facecolors") if key != "c"
+)
+
+
+def _mark_explicit_scatter_color(func):
+    """
+    Track explicit color/facecolor keywords passed to ``scatter``/``scatterx``
+    via axis state so numeric RGB/RGBA sequences are not treated as scalar
+    colormapped data when their length happens to match the point count.
+    """
+
+    @functools.wraps(func)
+    def _wrapper(self, *args, **kwargs):
+        if (
+            not getattr(self, "_internal_call", None)
+            and len(args) < 4
+            and "c" not in kwargs
+            and any(
+                (val := kwargs.get(key)) is not None
+                and not isinstance(val, str)
+                and mcolors.is_color_like(val)
+                for key in _SCATTER_EXPLICIT_COLOR_KEYS
+            )
+        ):
+            with context._state_context(self, _explicit_scatter_color=True):
+                return func(self, *args, **kwargs)
+        return func(self, *args, **kwargs)
+
+    return _wrapper
 
 
 class PlotAxes(base.Axes):
@@ -5728,6 +5761,7 @@ class PlotAxes(base.Axes):
         }
 
         kw = kwargs.copy()
+        explicit_color = getattr(self, "_explicit_scatter_color", False)
         inbounds = kw.pop("inbounds", None)
         size = kw.pop("size", None)
         sizes = kw.pop("sizes", None)
@@ -5753,8 +5787,11 @@ class PlotAxes(base.Axes):
 
         # Only parse color if explicitly provided
         infer_rgb = True
+        force_cmap = False
         if cc is not None:
-            force_cmap = self._scatter_c_is_scalar_data(xs, ys, cc)
+            force_cmap = (
+                False if explicit_color else self._scatter_c_is_scalar_data(xs, ys, cc)
+            )
             if not isinstance(cc, str):
                 test = np.atleast_1d(cc)
                 if (
@@ -5787,6 +5824,19 @@ class PlotAxes(base.Axes):
             *es, kw = self._add_error_shading(x, y, vert=vert, color_key="c", **kw)
             if not vert:
                 x, y = y, x
+            # Avoid Matplotlib's ambiguous RGB/RGBA *c* warning and preserve exact
+            # RGBA precision for single RGB/RGBA sequences passed to scatter().
+            c_arg = kw.get("c")
+            if (
+                c_arg is not None
+                and not isinstance(c_arg, str)
+                and not force_cmap
+                and "cmap" not in kw
+                and "norm" not in kw
+                and np.ndim(c_arg) == 1
+                and mcolors.is_color_like(c_arg)
+            ):
+                kw["c"] = np.atleast_2d(pcolors.to_rgba(c_arg))
             obj = self._call_native("scatter", x, y, **kw)
             if s_source is not None:
                 obj._ultraplot_size_scale = {
@@ -5802,6 +5852,7 @@ class PlotAxes(base.Axes):
     # NOTE: Matplotlib internally applies scatter 'c' arguments as the
     # 'facecolors' argument to PathCollection. So perfectly reasonable to
     # point both 'color' and 'facecolor' arguments to the 'c' keyword here.
+    @_mark_explicit_scatter_color
     @inputs._preprocess_or_redirect(
         "x",
         "y",
@@ -5818,6 +5869,7 @@ class PlotAxes(base.Axes):
         kwargs = _parse_vert(default_vert=True, **kwargs)
         return self._apply_scatter(*args, **kwargs)
 
+    @_mark_explicit_scatter_color
     @inputs._preprocess_or_redirect(
         "y",
         "x",
@@ -6628,6 +6680,14 @@ class PlotAxes(base.Axes):
                             obj.set_markersize(imarkersize)
 
         return artists
+
+    def bxp(self, *args, **kwargs):
+        """
+        Draw a box and whisker plot using Matplotlib's native plotting methods
+        so internal whisker lines do not trigger UltraPlot 1D auto-reverse.
+        """
+        with context._state_context(self, _internal_call=True):
+            return super().bxp(*args, **kwargs)
 
     @docstring._snippet_manager
     def box(self, *args, **kwargs):

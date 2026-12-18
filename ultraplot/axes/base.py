@@ -860,6 +860,10 @@ class _ExternalModeMixin:
         """
         if value not in (True, False):
             raise ValueError("set_external expects True or False")
+        if "seaborn" in sys.modules:
+            from .. import _patch_seaborn_move_legend
+
+            _patch_seaborn_move_legend()
         setattr(self, "_integration_external", value)
         return self
 
@@ -880,9 +884,10 @@ class _ExternalModeMixin:
         """
         Context manager toggling external mode during the block.
         """
-        from .. import _patch_seaborn_move_legend
+        if "seaborn" in sys.modules:
+            from .. import _patch_seaborn_move_legend
 
-        _patch_seaborn_move_legend()
+            _patch_seaborn_move_legend()
         return _ExternalModeMixin._ExternalContext(self, value)
 
     def _in_external_context(self):
@@ -1025,6 +1030,10 @@ class Axes(_ExternalModeMixin, maxes.Axes):
         self._panel_side = None
         self._tight_bbox = None  # bounding boxes are saved
         self._integration_external = None  # explicit external-mode override (None=auto)
+        if "seaborn" in sys.modules:
+            from .. import _patch_seaborn_move_legend
+
+            _patch_seaborn_move_legend()
         self.xaxis.isDefault_minloc = True  # ensure enabled at start (needed for dual)
         self.yaxis.isDefault_minloc = True
 
@@ -1801,8 +1810,18 @@ class Axes(_ExternalModeMixin, maxes.Axes):
             prev = dict_.pop(key)  # possibly pop a queued object
             if guide == "colorbar":
                 pass
-            elif hasattr(self, "legend_") and prev.axes.legend_ is prev:
+            elif (
+                getattr(prev, "axes", None) is self
+                and hasattr(self, "legend_")
+                and self.legend_ is prev
+            ):
                 self.legend_ = None  # was never added as artist
+                if getattr(prev, "_remove_method", None) == getattr(
+                    self, "_remove_legend", None
+                ):
+                    prev._remove_method = None
+            elif getattr(prev, "axes", None) is not self:
+                pass  # stacked outer panel legend lives on its own panel axes
             else:
                 prev.remove()  # remove legends and inner colorbars
 

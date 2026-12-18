@@ -3,7 +3,37 @@
 Utilities for manging context.
 """
 
+import sys
+
 from . import ic  # noqa: F401
+
+
+def _called_from_seaborn() -> bool:
+    """
+    Return True when the first caller outside ``ultraplot`` and ``matplotlib``
+    lives inside ``seaborn`` (without importing seaborn if not already loaded).
+    """
+    if "seaborn" not in sys.modules:
+        return False
+    try:
+        frame = sys._getframe(1)
+    except (AttributeError, ValueError):
+        return False
+    try:
+        while frame is not None:
+            mod = frame.f_globals.get("__name__", "")
+            if (
+                mod == "ultraplot"
+                or mod.startswith("ultraplot.")
+                or mod == "matplotlib"
+                or mod.startswith("matplotlib.")
+            ):
+                frame = frame.f_back
+                continue
+            return mod == "seaborn" or mod.startswith("seaborn.")
+        return False
+    finally:
+        del frame
 
 
 class _empty_context(object):

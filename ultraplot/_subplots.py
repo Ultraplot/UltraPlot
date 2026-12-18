@@ -300,6 +300,30 @@ class SubplotManager:
                 "parameters as keyword arguments instead."
             )
             kwargs.update(kw or {})
+        # Accept Matplotlib Figure.subplots() keyword arguments (e.g., from seaborn.objects)
+        squeeze = kwargs.pop("squeeze", None)
+        for which in ("x", "y"):
+            key = f"share{which}"
+            if key not in kwargs or isinstance(kwargs[key], maxes.Axes):
+                continue
+            val = kwargs.pop(key)
+            if val is None:
+                continue
+            norm = val.lower() if isinstance(val, str) else val
+            if (
+                norm is False
+                or norm == "none"
+                or (which == "x" and norm == "row")
+                or (which == "y" and norm == "col")
+            ):
+                fig.set_axis_sharing(which, level=0)
+            elif (which == "x" and norm == "col") or (which == "y" and norm == "row"):
+                fig.set_axis_sharing(which, level=3)
+            elif norm is True or norm == "all":
+                # Match Matplotlib Figure.subplots(sharex=True) "share all" semantics.
+                fig.set_axis_sharing(which, level=4)
+            else:
+                fig.set_axis_sharing(which, level=val)
         figure_kw = _pop_params(kwargs, fig._format_signature)
         gridspec_kw = _pop_params(kwargs, pgridspec.GridSpec._update_params)
 
@@ -323,6 +347,13 @@ class SubplotManager:
             kw = {**kwargs, **axes_kw[num], "number": num}
             axs[idx] = fig.add_subplot(ss, **kw)
         fig.format(skip_axes=True, **figure_kw)
+        if squeeze is False:
+            out = np.empty(array.shape, dtype=object)
+            for idx in range(naxs):
+                x0, x1 = axcols[idx, 0], axcols[idx, 1]
+                y0, y1 = axrows[idx, 0], axrows[idx, 1]
+                out[y0 : y1 + 1, x0 : x1 + 1] = axs[idx]
+            return out
         return pgridspec.SubplotGrid(axs)
 
     @property

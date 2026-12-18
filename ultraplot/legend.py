@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Iterable, Optional, Tuple, Union
 
+import matplotlib.axes as maxes
 import matplotlib.patches as mpatches
 import matplotlib.path as mpath
 import matplotlib.text as mtext
@@ -20,6 +21,7 @@ from .internals import (
     _alias_kwargs,
     _not_none,
     _pop_props,
+    context,
     docstring,
     guides,
     inputs,
@@ -1748,13 +1750,23 @@ class Legend(mlegend.Legend):
         sync before delegating to Matplotlib's removal logic.
         """
         ax = self.axes
-        if ax is not None and getattr(ax, "_legend_dict", None) is not None:
-            for loc_align, value in tuple(ax._legend_dict.items()):
-                if value is self:
-                    ax._legend_dict.pop(loc_align, None)
-        if ax is not None and getattr(ax, "legend_", None) is self:
+        for target_ax in (ax, getattr(ax, "_panel_parent", None)):
+            if (
+                target_ax is not None
+                and getattr(target_ax, "_legend_dict", None) is not None
+            ):
+                for loc_align, value in tuple(target_ax._legend_dict.items()):
+                    if value is self:
+                        target_ax._legend_dict.pop(loc_align, None)
+        was_axes_legend = ax is not None and getattr(ax, "legend_", None) is self
+        if was_axes_legend:
             ax.legend_ = None
-        if getattr(self, "_remove_method", None) is None:
+        remove_method = getattr(self, "_remove_method", None)
+        if remove_method is None or (
+            ax is not None
+            and remove_method == getattr(ax, "_remove_legend", None)
+            and not was_axes_legend
+        ):
             try:
                 self.set_visible(False)
             except Exception:
@@ -1774,6 +1786,68 @@ class Legend(mlegend.Legend):
                 pass
             return None
         return super().remove()
+
+
+def _as_axes_sequence(obj: Any) -> Optional[list[maxes.Axes]]:
+    """
+    Return a list of Axes when ``obj`` is an Axes or a non-empty list/tuple
+    (such as a SubplotGrid) of Axes; otherwise return ``None``.
+    """
+    if isinstance(obj, maxes.Axes):
+        return [obj]
+    if (
+        isinstance(obj, (list, tuple))
+        and len(obj) > 0
+        and all(isinstance(item, maxes.Axes) for item in obj)
+    ):
+        return list(obj)
+    return None
+
+
+def _extract_seaborn_legend_entries(ax, leg, handler_map=None):
+    """
+    Extract logical ``(handles, labels)`` from an existing seaborn legend plus
+    any newly added labeled artists on ``ax`` since that legend was built.
+    """
+    if hasattr(leg, "legend_handles"):
+        raw_handles = list(leg.legend_handles)
+    else:
+        raw_handles = list(getattr(leg, "legendHandles", ()))
+    raw_labels = [t.get_text() for t in leg.get_texts()]
+
+    prev_ax_ids = getattr(leg, "_ultraplot_seaborn_ax_handles", None)
+    if prev_ax_ids is not None and hasattr(ax, "_get_legend_handles"):
+        current_ax_handles = ax._get_legend_handles(handler_map)
+        new_ax_handles = [h for h in current_ax_handles if id(h) not in prev_ax_ids]
+        if new_ax_handles:
+            extra_handles, extra_labels = ax._parse_legend_group(
+                new_ax_handles, None, handler_map=handler_map
+            )
+            raw_handles.extend(extra_handles)
+            raw_labels.extend(extra_labels)
+    return raw_handles, raw_labels
+
+
+def _collect_axes_legend_entries(target_ax, source_axes, handler_map=None):
+    """
+    Collect ``(handles, labels)`` from one or more source Axes, preserving
+    seaborn legends (including proxy-only legends from distribution plots).
+    """
+    handles, labels = [], []
+    for axi in source_axes:
+        leg = getattr(axi, "legend_", None)
+        if isinstance(leg, mlegend.Legend) and getattr(
+            leg, "_ultraplot_seaborn", False
+        ):
+            hs, ls = _extract_seaborn_legend_entries(axi, leg, handler_map=handler_map)
+        elif hasattr(axi, "_get_legend_handles"):
+            raw = axi._get_legend_handles(handler_map)
+            hs, ls = target_ax._parse_legend_group(raw, None, handler_map=handler_map)
+        else:
+            hs, ls = axi.get_legend_handles_labels()
+        handles.extend(hs)
+        labels.extend(ls)
+    return handles, labels
 
 
 def _normalize_em_kwargs(kwargs: dict[str, Any], *, fontsize: float) -> dict[str, Any]:
@@ -2437,11 +2511,6 @@ class UltraLegend:
                 )
             ]
             objs[0].legendPatch.update(kw_frame)
-        for obj in objs:
-            if hasattr(lax, "legend_") and lax.legend_ is None:
-                lax.legend_ = obj
-            else:
-                lax.add_artist(obj)
         return objs
 
     def _apply_handle_styles(self, objs, *, kw_text, kw_handle):
@@ -2464,15 +2533,55 @@ class UltraLegend:
                         kw["sizes"] = np.atleast_1d(kw_handle["markersize"])
                 child.update(kw)
 
-    def _finalize(self, objs, *, loc, align):
+    def _finalize(
+        self,
+        objs,
+        *,
+        lax,
+        loc,
+        align,
+        replace_legend=None,
+        from_seaborn=False,
+        seaborn_ax_handles=None,
+    ):
         """
-        Register legend for guide tracking and return the public object.
+        Register legend for guide tracking, attach it to ``lax``, and return
+        the public legend object.
         """
         ax = self.axes
         if isinstance(objs[0], mpatches.FancyBboxPatch):
             objs = objs[1:]
         obj = objs[0] if len(objs) == 1 else tuple(objs)
         ax._register_guide("legend", obj, (loc, align))
+        if replace_legend is not None and replace_legend is not obj:
+            rep_ax = getattr(replace_legend, "axes", None)
+            still_attached = (
+                (
+                    rep_ax is not None
+                    and getattr(rep_ax, "legend_", None) is replace_legend
+                )
+                or (
+                    rep_ax is not None
+                    and replace_legend in getattr(rep_ax, "_children", ())
+                )
+                or any(
+                    value is replace_legend
+                    for value in getattr(ax, "_legend_dict", {}).values()
+                )
+            )
+            if still_attached:
+                replace_legend.remove()
+        for leg in objs:
+            if hasattr(lax, "legend_") and lax.legend_ is None:
+                lax.legend_ = leg
+                if hasattr(lax, "_remove_legend"):
+                    leg._remove_method = lax._remove_legend
+            else:
+                lax.add_artist(leg)
+            if from_seaborn or replace_legend is not None:
+                leg._ultraplot_seaborn = True
+                if seaborn_ax_handles is not None:
+                    leg._ultraplot_seaborn_ax_handles = seaborn_ax_handles
         return obj
 
     @_alias_kwargs("legend")
@@ -2511,6 +2620,70 @@ class UltraLegend:
         """
         The driver function for adding axes legends.
         """
+        from_seaborn = context._called_from_seaborn()
+        replace_legend = None
+        seaborn_ax_handles = None
+
+        # Unwrap positional Axes / SubplotGrid passed as handles (e.g. fig.legend(axs[0])).
+        source_axes = _as_axes_sequence(handles)
+        if source_axes is not None:
+            collected_handles, collected_labels = _collect_axes_legend_entries(
+                self.axes, source_axes, handler_map=handler_map
+            )
+            handles = collected_handles
+            if labels is None:
+                labels = collected_labels
+            if (
+                len(source_axes) == 1
+                and title is None
+                and label is None
+                and getattr(
+                    getattr(source_axes[0], "legend_", None),
+                    "_ultraplot_seaborn",
+                    False,
+                )
+            ):
+                old_title = source_axes[0].legend_.get_title().get_text()
+                if old_title:
+                    title = old_title
+
+        # When a user calls ax.legend() or ax.legend(loc="r") without explicit
+        # handles on an axes holding an auto-generated seaborn legend, reuse its
+        # logical entries (plus any newly added labeled artists) and replace the
+        # inner seaborn legend so no duplicate legend is left behind.
+        if not from_seaborn and handles is None and labels is None:
+            prev_sns = getattr(self.axes, "legend_", None)
+            if isinstance(prev_sns, mlegend.Legend) and getattr(
+                prev_sns, "_ultraplot_seaborn", False
+            ):
+                handles, labels = _extract_seaborn_legend_entries(
+                    self.axes, prev_sns, handler_map=handler_map
+                )
+                if title is None and label is None:
+                    old_title = prev_sns.get_title().get_text()
+                    if old_title:
+                        title = old_title
+                if ncols is None:
+                    ncols = 1
+                if order is None:
+                    order = "F"
+                replace_legend = prev_sns
+
+        # Preserve Matplotlib/seaborn column layout and logical entry order when
+        # called by seaborn.
+        if from_seaborn:
+            if ncols is None:
+                ncols = 1
+            if order is None:
+                order = "F"
+
+        if (from_seaborn or replace_legend is not None) and hasattr(
+            self.axes, "_get_legend_handles"
+        ):
+            seaborn_ax_handles = frozenset(
+                id(h) for h in self.axes._get_legend_handles(handler_map)
+            )
+
         inputs = self._resolve_inputs(
             handles,
             labels,
@@ -2562,4 +2735,12 @@ class UltraLegend:
         )
 
         self._apply_handle_styles(objs, kw_text=kw_text, kw_handle=kw_handle)
-        return self._finalize(objs, loc=inputs.loc, align=inputs.align)
+        return self._finalize(
+            objs,
+            lax=lax,
+            loc=inputs.loc,
+            align=inputs.align,
+            replace_legend=replace_legend,
+            from_seaborn=from_seaborn,
+            seaborn_ax_handles=seaborn_ax_handles,
+        )
