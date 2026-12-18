@@ -115,6 +115,17 @@ ax.format(title="Column lookup with data=")
 #    Multi-column grouping (``groupby=["city", "season"]``) and 1D array-like
 #    group vectors (``ax.scatter(x, y, hue=labels)``) are also supported.
 #
+#    The same keywords work with xarray objects:
+#
+#    .. code-block:: python
+#
+#       # 2D DataArray: pick the domain and group dimensions explicitly
+#       ax.plot(da, x="time", hue="city", legend="r")
+#
+#       # Dataset: select the domain variable or split along a dimension/coord
+#       ax.plot(ds, x="time")
+#       ax.plot(ds, x="time", y="temp", groupby="city", legend="r")
+#
 # 2. **Separate subplots (faceting)**: zip a :class:`~ultraplot.gridspec.SubplotGrid`
 #    with ``df.groupby(...)`` to draw one subplot per group with shared axes.
 
