@@ -18,14 +18,22 @@
 # Data-aware plotting
 # ===================
 #
-# UltraPlot recognizes labelled data from pandas and xarray. Pass a pandas
-# Series or DataFrame directly to an axes method and UltraPlot can use its
-# index, column names, and axis metadata to choose coordinates and labels.
-# This keeps the plotting call focused on the data instead of repeating its
-# description in several formatting arguments.
+# UltraPlot recognizes labelled data from pandas, xarray, and pint. Pass a
+# :class:`pandas.Series`, :class:`pandas.DataFrame`, or :class:`xarray.DataArray`
+# directly to an axes plotting method and UltraPlot infers coordinates, axis
+# labels, units, and legend entries automatically.
 #
-# The example below starts with a small, labelled DataFrame. The date index
-# becomes the horizontal coordinate, and the column names become legend labels.
+# This guide explains how to feed tabular and labelled data into UltraPlot
+# plotting methods, and which input forms each method family supports.
+#
+# Wide DataFrames (columns as series)
+# -----------------------------------
+#
+# When you pass a wide :class:`~pandas.DataFrame` directly to a 1D plotting
+# method, UltraPlot treats the **index** as the coordinate axis and each
+# **column** as a separate series (or distribution, for statistical plots).
+# Column names become legend or category labels, and ``index.name`` /
+# ``columns.name`` become axis or legend titles.
 
 # %%
 import numpy as np
@@ -50,14 +58,134 @@ ax.legend(loc="ur", ncols=1)
 
 
 # %% [raw] raw_mimetype="text/restructuredtext"
-# What UltraPlot inferred
-# ------------------------
+# Long-form DataFrames with ``data=`` and column names
+# ----------------------------------------------------
 #
-# The DataFrame index supplies the x coordinates, while its column labels are
-# available to the legend. You can still override any inferred value with the
-# usual plotting or :meth:`~ultraplot.axes.Axes.format` keyword arguments.
+# Every plotting method decorated with UltraPlot's input preprocessor accepts a
+# ``data=`` mapping (a :class:`~pandas.DataFrame`, :class:`~xarray.Dataset`, or
+# ``dict``) together with column names as positional or keyword arguments:
 #
-# For data arrays, coordinate inference works the same way with xarray. See the
-# detailed :ref:`1D integration guide <ug_1dintegration>` and
-# :ref:`2D integration guide <ug_2dintegration>` for MultiIndex data,
-# DataArrays, and labelled two-dimensional plots.
+# - ``ax.plot("date", "observed", data=df)`` or ``ax.plot(x="date", y="observed", data=df)``
+# - ``ax.scatter("x", "y", c="temp", s="size", data=df)``
+# - Passing a DataFrame positionally with coordinate column keywords, such as
+#   ``ax.plot(df, x="date")`` (uses ``df["date"]`` as the domain and plots the
+#   remaining columns) or ``ax.plot(df, x="date", y=["observed", "smoothed"])``.
+#
+# The example below feeds columns from a long-form DataFrame into
+# :meth:`~ultraplot.axes.PlotAxes.scatter` using ``data=``.
+
+# %%
+rng = np.random.default_rng(42)
+long_df = pd.DataFrame(
+    {
+        "day": np.tile(np.arange(1, 13), 2),
+        "temp": np.concatenate([14 + rng.normal(0, 1.5, 12), 20 + rng.normal(0, 1.5, 12)]),
+        "humidity": rng.uniform(40, 80, 24),
+        "city": ["Amsterdam"] * 12 + ["Lisbon"] * 12,
+    }
+)
+
+fig, ax = uplt.subplots()
+ax.scatter("day", "temp", c="humidity", data=long_df, cmap="viridis", colorbar="r")
+ax.format(title="Column lookup with data=")
+
+
+# %% [raw] raw_mimetype="text/restructuredtext"
+# Splitting by group
+# ------------------
+#
+# There are two ways to split a long-form DataFrame by a grouping column:
+#
+# 1. **Same axes (axes-level grouping)**: pass ``hue="city"`` (or its aliases
+#    ``groupby="city"`` / ``by="city"``) to split a DataFrame into per-group
+#    series, bars, histograms, or distributions on one axes:
+#
+#    .. code-block:: python
+#
+#       # Line or scatter plot split by group with automatic cycle and legend
+#       ax.plot(long_df, x="day", y="temp", hue="city", legend="r")
+#       ax.scatter(long_df, x="day", y="temp", groupby="city", cycle="viridis")
+#
+#       # Side-by-side grouped bars, shared-bin histograms, and distributions
+#       ax.bar(long_df, x="day", height="temp", hue="city", legend="r")
+#       ax.hist(long_df, x="temp", hue="city", legend="r")
+#       ax.boxplot(long_df, y="temp", by="city")
+#       ax.violinplot(long_df, y="temp", by="city")
+#
+#    Multi-column grouping (``groupby=["city", "season"]``) and 1D array-like
+#    group vectors (``ax.scatter(x, y, hue=labels)``) are also supported.
+#
+# 2. **Separate subplots (faceting)**: zip a :class:`~ultraplot.gridspec.SubplotGrid`
+#    with ``df.groupby(...)`` to draw one subplot per group with shared axes.
+
+# %%
+groups = list(long_df.groupby("city", sort=False))
+fig, axs = uplt.subplots(ncols=len(groups), share=True)
+for ax, (city, sub) in zip(axs, groups):
+    ax.plot("day", "temp", data=sub, marker="o")
+    ax.format(title=city)
+axs.format(suptitle="Faceting across subplots with df.groupby()")
+
+
+# %% [raw] raw_mimetype="text/restructuredtext"
+# Supported methods and input forms
+# ---------------------------------
+#
+# The table below summarizes how each plotting method family consumes DataFrames
+# and labelled data:
+#
+# .. list-table::
+#    :header-rows: 1
+#
+#    * - Method family
+#      - Wide DataFrame
+#      - ``data=`` + column names
+#      - ``x=``/``y=`` domain + remaining cols
+#      - ``hue`` / ``groupby`` / ``by``
+#    * - ``plot``, ``plotx``, ``step``, ``stepx``, ``stem``, ``stemx``
+#      - Index = coord, columns = lines
+#      - Yes (``x``, ``y``)
+#      - Yes
+#      - Splits into labelled series
+#    * - ``scatter``, ``scatterx``
+#      - Index = coord, columns = series
+#      - Yes (``x``, ``y``, ``s``, ``c``, ``lw``, ``ec``)
+#      - Yes
+#      - Splits into labelled series
+#    * - ``bar``, ``barh``, ``lollipop``, ``lollipoph``
+#      - Index = positions, columns = side-by-side / stacked groups
+#      - Yes (``x``/``y``, ``height``, ``width``, ``bottom``/``left``)
+#      - Yes
+#      - Pivots unique ``(domain, group)`` pairs for side-by-side / stacked bars
+#    * - ``fill_between``, ``fill_betweenx``, ``area``, ``areax``
+#      - Index = coord, columns = stacked / overlaid fills
+#      - Yes (``x``/``y``, ``y1``/``x1``, ``y2``/``x2``, ``where``)
+#      - No (explicit bounds)
+#      - Splits into labelled fills
+#    * - ``hist``, ``histh``
+#      - Columns = overlaid / stacked histograms with shared bins
+#      - Yes (``x``/``y``, ``bins``, ``weights``)
+#      - No (single distribution variable)
+#      - Shared-bin histogram per group
+#    * - ``boxplot``, ``boxploth``, ``violinplot``, ``violinploth``
+#      - Columns = categories / distributions
+#      - Yes (``positions``, ``y``/``x``)
+#      - No (single distribution variable)
+#      - One box or violin per group
+#    * - ``raincloud``, ``ridgeline``, ``ridgelineh``
+#      - Columns = categories / distributions
+#      - ``ridgeline`` supports ``data=``
+#      - No
+#      - Pass wide DataFrame (columns = groups)
+#    * - ``contour``, ``contourf``, ``pcolor``, ``pcolormesh``, ``heatmap``, ``imshow``
+#      - 2D grid (index = y, columns = x)
+#      - Yes (``x``, ``y``, ``z``)
+#      - No (2D array)
+#      - Not applicable
+#
+# You can disable automatic axis and legend labelling on any call with
+# ``autoformat=False`` (or globally via :rcraw:`autoformat`).
+#
+# For xarray ``DataArray``/``Dataset`` coordinates, ``MultiIndex`` tables, and
+# ``pint.Quantity`` units, see the :ref:`1D integration guide <ug_1dintegration>`
+# and :ref:`2D integration guide <ug_2dintegration>`.
