@@ -282,3 +282,320 @@ def test_xarray_groupby_dispatch_without_xarray(monkeypatch):
     assert len(calls) == 2
     assert isinstance(calls[0][0], FakeDataArray)
     assert isinstance(calls[0][1], FakeDataArray)
+
+
+def _distribution_df():
+    pd = pytest.importorskip("pandas")
+    return pd.DataFrame(
+        {
+            "day": [
+                "Thu",
+                "Thu",
+                "Thu",
+                "Thu",
+                "Thu",
+                "Thu",
+                "Fri",
+                "Fri",
+                "Fri",
+                "Fri",
+                "Fri",
+                "Fri",
+                "Sat",
+                "Sat",
+                "Sat",
+                "Sat",
+                "Sat",
+                "Sat",
+            ],
+            "tip": [
+                2.0,
+                3.0,
+                4.0,
+                5.0,
+                6.0,
+                7.0,
+                1.0,
+                2.0,
+                3.0,
+                6.0,
+                8.0,
+                10.0,
+                3.0,
+                4.0,
+                5.0,
+                7.0,
+                9.0,
+                11.0,
+            ],
+            "smoker": [
+                "Yes",
+                "Yes",
+                "Yes",
+                "No",
+                "No",
+                "No",
+                "Yes",
+                "Yes",
+                "Yes",
+                "No",
+                "No",
+                "No",
+                "Yes",
+                "Yes",
+                "Yes",
+                "No",
+                "No",
+                "No",
+            ],
+            "meal": [
+                "Lunch",
+                "Lunch",
+                "Dinner",
+                "Lunch",
+                "Dinner",
+                "Dinner",
+                "Lunch",
+                "Dinner",
+                "Dinner",
+                "Lunch",
+                "Lunch",
+                "Dinner",
+                "Dinner",
+                "Dinner",
+                "Dinner",
+                "Lunch",
+                "Dinner",
+                "Dinner",
+            ],
+        }
+    )
+
+
+def test_boxplot_and_boxploth_dodged_by_domain_and_hue():
+    df = _distribution_df()
+    fig, axs = uplt.subplots(ncols=2, share=False)
+
+    res_v = axs[0].boxplot(df, x="day", y="tip", hue="smoker", legend="ul")
+    res_h = axs[1].boxploth(df, y="day", x="tip", groupby="smoker", legend="ul")
+    fig.canvas.draw()
+
+    assert len(res_v) == 2
+    assert len(res_h) == 2
+
+    # Each hue group has 3 boxes (one per day), dodged symmetrically around 0, 1, 2
+    yes_centers = [
+        0.5 * (b.get_xdata().min() + b.get_xdata().max()) for b in res_v[0]["boxes"]
+    ]
+    no_centers = [
+        0.5 * (b.get_xdata().min() + b.get_xdata().max()) for b in res_v[1]["boxes"]
+    ]
+    assert np.allclose(yes_centers, [-0.2, 0.8, 1.8])
+    assert np.allclose(no_centers, [0.2, 1.2, 2.2])
+
+    # Consistent distinct colors per hue group
+    yes_colors = {tuple(np.round(p.get_facecolor(), 3)) for p in res_v[0]["patches"]}
+    no_colors = {tuple(np.round(p.get_facecolor(), 3)) for p in res_v[1]["patches"]}
+    assert len(yes_colors) == 1
+    assert len(no_colors) == 1
+    assert yes_colors != no_colors
+
+    # Ticks, labels, and legend
+    assert [t.get_text() for t in axs[0].get_xticklabels()] == ["Thu", "Fri", "Sat"]
+    assert axs[0].get_xlabel() == "day"
+    assert axs[0].get_ylabel() == "tip"
+    leg_v = axs[0].get_legend()
+    assert leg_v is not None
+    assert leg_v.get_title().get_text() == "smoker"
+    assert [t.get_text() for t in leg_v.get_texts()] == ["Yes", "No"]
+
+    # Horizontal orientation swaps domain/value axes and dodges along y
+    yes_y = [
+        0.5 * (b.get_ydata().min() + b.get_ydata().max()) for b in res_h[0]["boxes"]
+    ]
+    no_y = [
+        0.5 * (b.get_ydata().min() + b.get_ydata().max()) for b in res_h[1]["boxes"]
+    ]
+    assert np.allclose(yes_y, [-0.2, 0.8, 1.8])
+    assert np.allclose(no_y, [0.2, 1.2, 2.2])
+    assert [t.get_text() for t in axs[1].get_yticklabels()] == ["Thu", "Fri", "Sat"]
+    assert axs[1].get_ylabel() == "day"
+    assert axs[1].get_xlabel() == "tip"
+    uplt.close(fig)
+
+
+def test_violinplot_and_violinploth_dodged_by_domain_and_hue():
+    df = _distribution_df()
+    fig, axs = uplt.subplots(ncols=2, share=False)
+
+    res_v = axs[0].violinplot(
+        df, x="day", y="tip", hue="smoker", means=True, legend="ul"
+    )
+    res_h = axs[1].violinploth(df, y="day", x="tip", by="smoker", legend="ul")
+    fig.canvas.draw()
+
+    assert len(res_v) == 2
+    assert len(res_h) == 2
+
+    # Vertical violin bodies are returned as (bodies, *errorbars) when means=True
+    yes_bodies = res_v[0][0]
+    no_bodies = res_v[1][0]
+    assert len(yes_bodies) == 3
+    assert len(no_bodies) == 3
+
+    yes_x = [
+        0.5
+        * (
+            b.get_paths()[0].vertices[:, 0].min()
+            + b.get_paths()[0].vertices[:, 0].max()
+        )
+        for b in yes_bodies
+    ]
+    no_x = [
+        0.5
+        * (
+            b.get_paths()[0].vertices[:, 0].min()
+            + b.get_paths()[0].vertices[:, 0].max()
+        )
+        for b in no_bodies
+    ]
+    assert np.allclose(yes_x, [-0.2, 0.8, 1.8], atol=1e-2)
+    assert np.allclose(no_x, [0.2, 1.2, 2.2], atol=1e-2)
+
+    assert [t.get_text() for t in axs[0].get_xticklabels()] == ["Thu", "Fri", "Sat"]
+    assert axs[0].get_xlabel() == "day"
+    assert axs[0].get_ylabel() == "tip"
+    leg = axs[0].get_legend()
+    assert leg is not None
+    assert leg.get_title().get_text() == "smoker"
+    assert [t.get_text() for t in leg.get_texts()] == ["Yes", "No"]
+
+    assert [t.get_text() for t in axs[1].get_yticklabels()] == ["Thu", "Fri", "Sat"]
+    assert axs[1].get_ylabel() == "day"
+    assert axs[1].get_xlabel() == "tip"
+    uplt.close(fig)
+
+
+def test_dodged_distributions_missing_cells_and_numeric_domain():
+    pd = pytest.importorskip("pandas")
+    # Missing (20, "B") cell should skip cleanly while keeping slot alignment
+    df = pd.DataFrame(
+        {
+            "dose": [10, 10, 10, 10, 10, 10, 20, 20, 20, 30, 30, 30, 30, 30, 30],
+            "resp": [1, 2, 3, 4, 5, 6, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "arm": [
+                "A",
+                "A",
+                "A",
+                "B",
+                "B",
+                "B",
+                "A",
+                "A",
+                "A",
+                "A",
+                "A",
+                "A",
+                "B",
+                "B",
+                "B",
+            ],
+        }
+    )
+    fig, ax = uplt.subplots()
+    res = ax.boxplot(df, x="dose", y="resp", hue="arm", legend="ul")
+    fig.canvas.draw()
+
+    assert len(res) == 2
+    assert len(res[0]["boxes"]) == 3  # arm A at 10, 20, 30
+    assert len(res[1]["boxes"]) == 2  # arm B at 10, 30 only
+    a_centers = [
+        0.5 * (b.get_xdata().min() + b.get_xdata().max()) for b in res[0]["boxes"]
+    ]
+    b_centers = [
+        0.5 * (b.get_xdata().min() + b.get_xdata().max()) for b in res[1]["boxes"]
+    ]
+    # Numeric domain step = 10 -> group_width 0.8 => total_w = 8, slot_w = 4, offset = +/- 2
+    assert np.allclose(a_centers, [8.0, 18.0, 28.0])
+    assert np.allclose(b_centers, [12.0, 32.0])
+    uplt.close(fig)
+
+
+def test_dodged_distributions_multi_column_groupby_and_options():
+    df = _distribution_df()
+    fig, axs = uplt.subplots(ncols=3, share=False)
+
+    # Multi-column groupby on DataFrame
+    res_multi = axs[0].boxplot(
+        df, x="day", y="tip", groupby=["smoker", "meal"], legend="ul"
+    )
+    # Custom widths and unfilled boxes still color by hue
+    res_unfilled = axs[1].boxplot(
+        df, x="day", y="tip", hue="smoker", fill=False, widths=0.2, legend="ul"
+    )
+    # Aliases box/violin also dispatch dodged distributions
+    res_alias = axs[2].violin(df, x="day", y="tip", hue="smoker", legend="ul")
+    fig.canvas.draw()
+
+    assert len(res_multi) == 4
+    assert len(axs[0].get_legend().get_texts()) == 4
+    assert len(res_unfilled) == 2
+    assert [t.get_text() for t in axs[1].get_legend().get_texts()] == ["Yes", "No"]
+    assert len(res_alias) == 2
+    assert [t.get_text() for t in axs[2].get_legend().get_texts()] == ["Yes", "No"]
+    uplt.close(fig)
+
+
+def test_dodged_distributions_edge_cases_and_inferred_value_col():
+    pd = pytest.importorskip("pandas")
+    df = _distribution_df()[["day", "tip", "smoker"]].copy()
+    # Add a third group whose values are all NaN to verify empty-group skipping
+    nan_rows = pd.DataFrame(
+        {"day": ["Thu", "Fri"], "tip": [np.nan, np.nan], "smoker": ["Empty", "Empty"]}
+    )
+    df_with_nan = pd.concat([df, nan_rows], ignore_index=True)
+
+    fig, axs = uplt.subplots(ncols=3, share=False)
+
+    # Implicit value column inference (y omitted), explicit cycle & labels, all-NaN group skipped
+    res_inferred = axs[0].boxplot(
+        df_with_nan,
+        x="day",
+        hue="smoker",
+        cycle="viridis",
+        labels=["Smokers", "Non-smokers", "Empty"],
+        legend="ul",
+    )
+    # Single numeric domain value + explicit facecolor
+    single_dom = pd.DataFrame(
+        {
+            "dose": [10, 10, 10, 10, 10, 10],
+            "resp": [1, 2, 3, 4, 5, 6],
+            "arm": ["A", "A", "A", "B", "B", "B"],
+        }
+    )
+    res_single = axs[1].boxplot(
+        single_dom, x="dose", y="resp", hue="arm", facecolor="gray", legend="ul"
+    )
+    # Pre-set labels are preserved and manage_ticks=False leaves ticks unmanaged
+    axs[2].format(xlabel="Custom X", ylabel="Custom Y")
+    res_custom = axs[2].violinplot(
+        df, x="day", y="tip", hue="smoker", manage_ticks=False
+    )
+    fig.canvas.draw()
+
+    assert len(res_inferred) == 2
+    assert [t.get_text() for t in axs[0].get_legend().get_texts()] == [
+        "Smokers",
+        "Non-smokers",
+    ]
+    assert axs[0].get_ylabel() == "tip"
+
+    assert len(res_single) == 2
+    assert len(res_single[0]["boxes"]) == 1
+    assert len(res_single[1]["boxes"]) == 1
+
+    assert len(res_custom) == 2
+    assert axs[2].get_xlabel() == "Custom X"
+    assert axs[2].get_ylabel() == "Custom Y"
+    uplt.close(fig)

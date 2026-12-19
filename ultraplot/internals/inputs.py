@@ -438,6 +438,189 @@ def _slice_grouped_value(val, mask, n_obs):
     return np.asarray(val)[mask]
 
 
+def _pack_ragged_2d(arrays):
+    """
+    Pack a sequence of 1D arrays of varying lengths into a 2D float array padded
+    with ``np.nan`` along axis 0 (shape ``(max_len, n_cols)``).
+    """
+    n_cols = len(arrays)
+    max_len = max((len(a) for a in arrays), default=0)
+    out = np.full((max_len, n_cols), np.nan, dtype=float)
+    for col, arr in enumerate(arrays):
+        if len(arr):
+            out[: len(arr), col] = arr
+    return out
+
+
+def _compute_dodged_geometry(ax, domain_order, n_groups, group_width=0.8):
+    """
+    Compute center coordinates and per-group slot widths for dodged distributions
+    at each unique domain value, matching UltraPlot's grouped ``bar`` geometry.
+    """
+    is_categorical = not domain_order or any(
+        isinstance(v, bool) or not isinstance(v, (int, float, np.number))
+        for v in domain_order
+    )
+
+    if is_categorical:
+        centers = np.arange(len(domain_order), dtype=float)
+        tick_labels = [str(v) for v in domain_order]
+        total_w = np.full(len(centers), float(group_width), dtype=float)
+    else:
+        centers = np.asarray(domain_order, dtype=float)
+        tick_labels = None
+        if len(centers) >= 2:
+            total_w = np.asarray(
+                ax._convert_bar_width(centers, float(group_width)), dtype=float
+            )
+        else:
+            total_w = np.full(len(centers), float(group_width), dtype=float)
+
+    slot_w = total_w / max(n_groups, 1)
+    return centers, is_categorical, tick_labels, slot_w
+
+
+def _dispatch_dodged_distributions(
+    ax,
+    wrapped,
+    name,
+    data,
+    grouped,
+    domain_col,
+    val_col,
+    group_title,
+    kwargs,
+):
+    """
+    Draw dodged side-by-side distributions (boxplot/boxploth/violinplot/violinploth)
+    for each ``(domain, group)`` combination at shared domain coordinates.
+    """
+    from ..config import rc
+
+    is_box = name in ("boxplot", "boxploth")
+    is_vert = name in ("boxplot", "violinplot")
+    axis_name = "x" if is_vert else "y"
+
+    domain_order = list(dict.fromkeys(data[domain_col].tolist()))
+    n_groups = len(grouped)
+
+    kw = dict(kwargs)
+    guide_kw = _pop_guide_kwargs(kw)
+    cycle = kw.pop("cycle", None)
+    cycle_kw = kw.pop("cycle_kw", None)
+    explicit_labels = kw.pop("labels", None)
+    kw.pop("label", None)
+    autoformat = kw.get("autoformat", rc["autoformat"])
+    user_widths = kw.pop("widths", None)
+    manage_ticks = kw.pop("manage_ticks", True)
+
+    centers, is_categorical, tick_labels, slot_w = _compute_dodged_geometry(
+        ax, domain_order, n_groups
+    )
+    offset_center = 0.5 * (n_groups - 1)
+
+    if cycle is not None or cycle_kw is not None:
+        ax._parse_cycle(n_groups, cycle=cycle, cycle_kw=cycle_kw)
+    else:
+        ax._parse_cycle(n_groups)
+
+    has_explicit_color = any(
+        k in kw for k in ("facecolor", "fc", "color", "c", "fillcolor")
+    )
+    fill_flag = kw.get("fill", kw.get("filled", None))
+    group_colors = (
+        [None] * n_groups
+        if has_explicit_color
+        else [ax._get_patches_for_fill.get_next_color() for _ in range(n_groups)]
+    )
+
+    all_results = []
+    legend_handles = []
+    for idx, (group_name, sub_df) in enumerate(grouped):
+        group_label = (
+            explicit_labels[idx]
+            if explicit_labels is not None and idx < len(explicit_labels)
+            else _format_group_label(group_name)
+        )
+        group_centers = centers + slot_w * (idx - offset_center)
+        sub_dom = sub_df[domain_col].to_numpy(dtype=object)
+        sub_val = sub_df[val_col].to_numpy(dtype=float)
+
+        valid_arrays = []
+        valid_positions = []
+        valid_widths = []
+        for j, dom_val in enumerate(domain_order):
+            cell = sub_val[sub_dom == dom_val]
+            cell = cell[~np.isnan(cell)]
+            if cell.size == 0:
+                continue
+            valid_arrays.append(cell)
+            valid_positions.append(group_centers[j])
+            valid_widths.append(slot_w[j] * 0.85)
+
+        if not valid_arrays:
+            continue
+
+        packed = _pack_ragged_2d(valid_arrays)
+        pos_arr = np.asarray(valid_positions, dtype=float)
+        sub_kw = dict(kw)
+        sub_kw["widths"] = (
+            user_widths
+            if user_widths is not None
+            else np.asarray(valid_widths, dtype=float)
+        )
+        if is_box:
+            sub_kw["manage_ticks"] = False
+            if group_colors[idx] is not None:
+                if fill_flag is False:
+                    sub_kw.setdefault("boxcolor", group_colors[idx])
+                else:
+                    sub_kw["facecolor"] = group_colors[idx]
+        else:
+            if group_colors[idx] is not None:
+                sub_kw["facecolor"] = group_colors[idx]
+            sub_kw["labels"] = [group_label] + [None] * (len(valid_arrays) - 1)
+
+        res = wrapped(ax, pos_arr, packed, **sub_kw)
+        all_results.append(res)
+
+        handle = None
+        if is_box and isinstance(res, dict):
+            patches = res.get("patches") or ()
+            boxes = res.get("boxes") or ()
+            if patches:
+                handle = patches[0]
+            elif boxes:
+                handle = boxes[0]
+            if handle is not None:
+                handle.set_label(group_label)
+        elif not is_box:
+            bodies = res[0] if isinstance(res, tuple) else res
+            if bodies:
+                handle = bodies[0]
+        if handle is not None:
+            legend_handles.append(handle)
+
+    if manage_ticks and is_categorical and len(centers):
+        ax._apply_boxplot_tick_manager(axis_name, centers, tick_labels=tick_labels)
+    ax.autoscale_view()
+
+    if autoformat:
+        dom_setter = ax.set_xlabel if is_vert else ax.set_ylabel
+        dom_getter = ax.get_xlabel if is_vert else ax.get_ylabel
+        if not dom_getter():
+            dom_setter(domain_col)
+        val_setter = ax.set_ylabel if is_vert else ax.set_xlabel
+        val_getter = ax.get_ylabel if is_vert else ax.get_xlabel
+        if not val_getter():
+            val_setter(val_col)
+
+    _finalize_grouped_guide(
+        ax, legend_handles, guide_kw, group_title, autoformat=autoformat
+    )
+    return _wrap_grouped_artists(all_results)
+
+
 def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by):
     """
     Split non-DataFrame 1D array inputs by an array-like group vector.
@@ -519,9 +702,37 @@ def _try_grouped_wide_dispatch(
             return True, res
         return False, None
 
-    # Boxplots & violinplots: one box/violin per group
+    # Boxplots & violinplots: dodged per-(domain, group) distributions when a
+    # domain column is provided, or one box/violin per group otherwise.
     if name in ("boxplot", "boxploth", "violinplot", "violinploth"):
-        val_key = "y" if name in ("boxplot", "violinplot") else "x"
+        is_vert = name in ("boxplot", "violinplot")
+        domain_key = "x" if is_vert else "y"
+        val_key = "y" if is_vert else "x"
+
+        domain_col = kwargs.get(domain_key)
+        if isinstance(domain_col, str) and domain_col in data.columns:
+            val_col = kwargs.get(val_key)
+            if val_col is None:
+                other = [c for c in remaining_cols if c != domain_col]
+                if len(other) == 1:
+                    val_col = other[0]
+            if isinstance(val_col, str) and val_col in data.columns:
+                dist_kw = dict(kwargs)
+                dist_kw.pop(domain_key, None)
+                dist_kw.pop(val_key, None)
+                res = _dispatch_dodged_distributions(
+                    ax,
+                    wrapped,
+                    name,
+                    data,
+                    grouped,
+                    domain_col,
+                    val_col,
+                    group_title,
+                    dist_kw,
+                )
+                return True, res
+
         if "positions" in kwargs:
             return False, None
         val_col = kwargs.pop(val_key, None)
@@ -536,16 +747,8 @@ def _try_grouped_wide_dispatch(
             from ..config import rc
 
             if kwargs.get("autoformat", rc["autoformat"]):
-                setter = (
-                    ax.set_ylabel
-                    if name in ("boxplot", "violinplot")
-                    else ax.set_xlabel
-                )
-                getter = (
-                    ax.get_ylabel
-                    if name in ("boxplot", "violinplot")
-                    else ax.get_xlabel
-                )
+                setter = ax.set_ylabel if is_vert else ax.set_xlabel
+                getter = ax.get_ylabel if is_vert else ax.get_xlabel
                 if not getter():
                     setter(val_col)
             return True, res
