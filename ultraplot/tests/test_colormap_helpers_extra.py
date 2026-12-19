@@ -48,6 +48,38 @@ def test_colormap_utility_and_roundtrip_helpers(tmp_path, capsys):
     assert "Saved colormap" in capsys.readouterr().out
 
 
+def test_colormap_save_creates_missing_parent_directories(tmp_path, monkeypatch):
+    cmap = _make_continuous()
+    cycle = cmap.to_discrete(3, name="helper_cycle")
+
+    # Explicit nested path whose parent does not exist yet
+    nested_cmap = tmp_path / "nested" / "cmaps" / "helper_map.json"
+    nested_cycle = tmp_path / "nested" / "cycles" / "helper_cycle.hex"
+    cmap.save(str(nested_cmap))
+    cycle.save(str(nested_cycle))
+    assert nested_cmap.is_file()
+    assert nested_cycle.is_file()
+
+    # Default user_folder path when XDG_CONFIG_HOME changes after import
+    fresh_xdg = tmp_path / "fresh_xdg"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(fresh_xdg))
+    monkeypatch.setattr(
+        type(pcolors.rc),
+        "user_folder",
+        staticmethod(
+            lambda subfolder=None: str(
+                fresh_xdg / "ultraplot" / subfolder
+                if subfolder
+                else fresh_xdg / "ultraplot"
+            )
+        ),
+    )
+    cmap.save()
+    cycle.save()
+    assert (fresh_xdg / "ultraplot" / "cmaps" / "helper_map.json").is_file()
+    assert (fresh_xdg / "ultraplot" / "cycles" / "helper_cycle.hex").is_file()
+
+
 def test_colormap_from_file_error_paths(tmp_path):
     missing = tmp_path / "missing.json"
     with pytest.raises(FileNotFoundError):
