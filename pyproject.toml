@@ -2,7 +2,7 @@
 name = "ultraplot"
 description = "A succinct matplotlib wrapper for making beautiful, publication-quality graphics."
 readme = "README.rst"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.10,<3.16"
 license = "MIT"
 license-files = ["LICENSE.txt"]
 authors = [
@@ -23,6 +23,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
   "matplotlib>=3.9,<3.12",
@@ -119,5 +120,5 @@ version_file = "ultraplot/_version.py"
 version_file_template = "__version__ = '{version}'\n"
 
 [tool.ultraplot.core_versions]
-python = ["3.10", "3.11", "3.12", "3.13", "3.14"]
+python = ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
 # Matplotlib versions are inferred from project.dependencies to keep CI in sync.

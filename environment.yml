@@ -2,7 +2,7 @@ name: ultraplot-dev
 channels:
   - conda-forge
 dependencies:
-  - python>=3.10,<3.15
+  - python>=3.10,<3.16
   - numpy
   - matplotlib>=3.9
   - ffmpeg  # animation encoder for ultraplot.animation
