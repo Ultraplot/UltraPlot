@@ -550,7 +550,9 @@ def test_dodged_distributions_edge_cases_and_inferred_value_col():
     pd = pytest.importorskip("pandas")
     df = _distribution_df()[["day", "tip", "smoker"]].copy()
     # Add a third group whose values are all NaN to verify empty-group skipping
-    nan_rows = pd.DataFrame({"day": ["Thu", "Fri"], "tip": [np.nan, np.nan], "smoker": ["Empty", "Empty"]})
+    nan_rows = pd.DataFrame(
+        {"day": ["Thu", "Fri"], "tip": [np.nan, np.nan], "smoker": ["Empty", "Empty"]}
+    )
     df_with_nan = pd.concat([df, nan_rows], ignore_index=True)
 
     fig, axs = uplt.subplots(ncols=3, share=False)
@@ -566,7 +568,11 @@ def test_dodged_distributions_edge_cases_and_inferred_value_col():
     )
     # Single numeric domain value + explicit facecolor
     single_dom = pd.DataFrame(
-        {"dose": [10, 10, 10, 10, 10, 10], "resp": [1, 2, 3, 4, 5, 6], "arm": ["A", "A", "A", "B", "B", "B"]}
+        {
+            "dose": [10, 10, 10, 10, 10, 10],
+            "resp": [1, 2, 3, 4, 5, 6],
+            "arm": ["A", "A", "A", "B", "B", "B"],
+        }
     )
     res_single = axs[1].boxplot(
         single_dom, x="dose", y="resp", hue="arm", facecolor="gray", legend="ul"
