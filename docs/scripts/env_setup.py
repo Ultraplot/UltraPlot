@@ -42,9 +42,14 @@ def ensure_writable_config_env() -> None:
     def _is_writable_dir(path: Path) -> bool:
         try:
             path.mkdir(parents=True, exist_ok=True)
-            probe = path / ".uplt_docs_write_probe"
-            probe.write_text("ok", encoding="utf-8")
-            probe.unlink()
+            with tempfile.NamedTemporaryFile(
+                dir=path,
+                prefix=".uplt_docs_write_probe_",
+                mode="w",
+                encoding="utf-8",
+                delete=True,
+            ) as probe:
+                probe.write("ok")
             return True
         except OSError:
             return False
@@ -64,7 +69,8 @@ def ensure_writable_config_env() -> None:
         else Path.home() / ".config"
     )
     if not _is_writable_dir(cur_xdg):
-        uplt_dir.mkdir(parents=True, exist_ok=True)
+        for subfolder in ("", "cmaps", "cycles", "colors", "fonts"):
+            (uplt_dir / subfolder).mkdir(parents=True, exist_ok=True)
         os.environ["XDG_CONFIG_HOME"] = str(xdg_dir)
 
     os.environ.setdefault("MPLBACKEND", "Agg")

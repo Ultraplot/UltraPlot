@@ -624,3 +624,45 @@ def test_source_github_url_ignores_checkout_local_virtualenv(monkeypatch):
 
     monkeypatch.setattr(build_api.inspect, "getsourcefile", lambda _obj: None)
     assert build_api._source_github_url(object()) == (None, None)
+
+
+def test_ensure_writable_config_env_parallel_and_fallback_subfolders(
+    monkeypatch, tmp_path
+):
+    import os
+    from concurrent.futures import ThreadPoolExecutor
+
+    _import_rst_to_md()
+    import env_setup
+
+    # Concurrent calls on a writable XDG directory must not collide on probe files
+    # and falsely fall back to /tmp/ultraplot-docs-env.
+    writable_xdg = tmp_path / "writable_xdg"
+    writable_mpl = tmp_path / "writable_mpl"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(writable_xdg))
+    monkeypatch.setenv("MPLCONFIGDIR", str(writable_mpl))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [
+            pool.submit(env_setup.ensure_writable_config_env) for _ in range(32)
+        ]
+        for fut in futures:
+            fut.result()
+
+    assert os.environ["XDG_CONFIG_HOME"] == str(writable_xdg)
+    assert os.environ["MPLCONFIGDIR"] == str(writable_mpl)
+
+    # When XDG_CONFIG_HOME is not writable, fallback creates ultraplot subfolders.
+    blocker = tmp_path / "not_a_dir"
+    blocker.write_text("file", encoding="utf-8")
+    fallback_tmp = tmp_path / "fallback_tmp"
+    fallback_tmp.mkdir()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(blocker))
+    monkeypatch.setattr(env_setup.tempfile, "gettempdir", lambda: str(fallback_tmp))
+
+    env_setup.ensure_writable_config_env()
+
+    xdg_fallback = fallback_tmp / "ultraplot-docs-env" / "xdg"
+    assert os.environ["XDG_CONFIG_HOME"] == str(xdg_fallback)
+    for sub in ("cmaps", "cycles", "colors", "fonts"):
+        assert (xdg_fallback / "ultraplot" / sub).is_dir()

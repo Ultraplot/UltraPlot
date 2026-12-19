@@ -260,8 +260,7 @@ def _init_user_folders():
     """
     for subfolder in ("", "cmaps", "cycles", "colors", "fonts"):
         folder = Configurator.user_folder(subfolder)
-        if not os.path.isdir(folder):
-            os.mkdir(folder)
+        os.makedirs(folder, exist_ok=True)
 
 
 def _get_data_folders(folder, user=True, local=True, default=True, reverse=False):

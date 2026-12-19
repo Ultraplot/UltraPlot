@@ -1344,6 +1344,9 @@ class ContinuousColormap(mcolors.LinearSegmentedColormap, _Colormap):
         # *impossible* to load back up the function with FunctionType (error message:
         # arg 5 (closure) must be tuple). Instead use this brute force workaround.
         filename = self._parse_path(path, ext="json", subfolder="cmaps")
+        dirname = os.path.dirname(filename)
+        if dirname:
+            os.makedirs(dirname, exist_ok=True)
         _, ext = os.path.splitext(filename)
         if ext[1:] != "json":
             # Save lookup table colors
@@ -1822,6 +1825,9 @@ class DiscreteColormap(mcolors.ListedColormap, _Colormap):
         ContinuousColormap.save
         """
         filename = self._parse_path(path, ext="hex", subfolder="cycles")
+        dirname = os.path.dirname(filename)
+        if dirname:
+            os.makedirs(dirname, exist_ok=True)
         _, ext = os.path.splitext(filename)
         data = self._get_data(ext[1:], alpha=alpha)
         with open(filename, "w") as fh:
