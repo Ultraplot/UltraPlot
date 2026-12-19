@@ -457,17 +457,10 @@ def _compute_dodged_geometry(ax, domain_order, n_groups, group_width=0.8):
     Compute center coordinates and per-group slot widths for dodged distributions
     at each unique domain value, matching UltraPlot's grouped ``bar`` geometry.
     """
-    is_categorical = False
-    try:
-        arr = np.asarray(domain_order)
-        if (
-            arr.dtype == bool
-            or arr.dtype.kind in ("U", "S", "O")
-            or not np.issubdtype(arr.dtype, np.number)
-        ):
-            is_categorical = True
-    except (TypeError, ValueError):
-        is_categorical = True
+    is_categorical = not domain_order or any(
+        isinstance(v, bool) or not isinstance(v, (int, float, np.number))
+        for v in domain_order
+    )
 
     if is_categorical:
         centers = np.arange(len(domain_order), dtype=float)

@@ -544,3 +544,52 @@ def test_dodged_distributions_multi_column_groupby_and_options():
     assert len(res_alias) == 2
     assert [t.get_text() for t in axs[2].get_legend().get_texts()] == ["Yes", "No"]
     uplt.close(fig)
+
+
+def test_dodged_distributions_edge_cases_and_inferred_value_col():
+    pd = pytest.importorskip("pandas")
+    df = _distribution_df()[["day", "tip", "smoker"]].copy()
+    # Add a third group whose values are all NaN to verify empty-group skipping
+    nan_rows = pd.DataFrame({"day": ["Thu", "Fri"], "tip": [np.nan, np.nan], "smoker": ["Empty", "Empty"]})
+    df_with_nan = pd.concat([df, nan_rows], ignore_index=True)
+
+    fig, axs = uplt.subplots(ncols=3, share=False)
+
+    # Implicit value column inference (y omitted), explicit cycle & labels, all-NaN group skipped
+    res_inferred = axs[0].boxplot(
+        df_with_nan,
+        x="day",
+        hue="smoker",
+        cycle="viridis",
+        labels=["Smokers", "Non-smokers", "Empty"],
+        legend="ul",
+    )
+    # Single numeric domain value + explicit facecolor
+    single_dom = pd.DataFrame(
+        {"dose": [10, 10, 10, 10, 10, 10], "resp": [1, 2, 3, 4, 5, 6], "arm": ["A", "A", "A", "B", "B", "B"]}
+    )
+    res_single = axs[1].boxplot(
+        single_dom, x="dose", y="resp", hue="arm", facecolor="gray", legend="ul"
+    )
+    # Pre-set labels are preserved and manage_ticks=False leaves ticks unmanaged
+    axs[2].format(xlabel="Custom X", ylabel="Custom Y")
+    res_custom = axs[2].violinplot(
+        df, x="day", y="tip", hue="smoker", manage_ticks=False
+    )
+    fig.canvas.draw()
+
+    assert len(res_inferred) == 2
+    assert [t.get_text() for t in axs[0].get_legend().get_texts()] == [
+        "Smokers",
+        "Non-smokers",
+    ]
+    assert axs[0].get_ylabel() == "tip"
+
+    assert len(res_single) == 2
+    assert len(res_single[0]["boxes"]) == 1
+    assert len(res_single[1]["boxes"]) == 1
+
+    assert len(res_custom) == 2
+    assert axs[2].get_xlabel() == "Custom X"
+    assert axs[2].get_ylabel() == "Custom Y"
+    uplt.close(fig)
