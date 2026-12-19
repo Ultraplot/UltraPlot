@@ -108,9 +108,11 @@ ax.format(title="Column lookup with data=")
 #
 #       # Side-by-side grouped bars, shared-bin histograms, and distributions
 #       ax.bar(long_df, x="day", height="temp", hue="city", legend="r")
+#       ax.bar(tips_df, x="day", y="tip", hue="smoker", barstds=1, legend="r")
 #       ax.hist(long_df, x="temp", hue="city", legend="r")
 #       ax.boxplot(long_df, y="temp", by="city")
-#       ax.violinplot(long_df, y="temp", by="city")
+#       ax.boxplot(tips_df, x="day", y="tip", hue="smoker", legend="r")
+#       ax.violinplot(tips_df, x="day", y="tip", hue="smoker", legend="r")
 #
 #    Multi-column grouping (``groupby=["city", "season"]``) and 1D array-like
 #    group vectors (``ax.scatter(x, y, hue=labels)``) are also supported.
