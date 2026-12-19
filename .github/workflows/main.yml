@@ -58,7 +58,7 @@ jobs:
           init-shell: bash
           create-args: >-
             --verbose
-            python=3.10
+            python=3.11
             matplotlib=3.9
           cache-environment: true
           cache-downloads: false
