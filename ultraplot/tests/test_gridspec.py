@@ -313,3 +313,33 @@ def test_return_type_after_indexing():
 
     assert isinstance(axs[1, 1:], uplt.SubplotGrid)
     assert len(axs[1, 1:]) == 1
+
+
+def test_update_figsize_pixel_ceil_ignores_float_ulp_noise():
+    """
+    Reference-driven figsize pixel-ceil snapping should not jump by a full pixel
+    when binary floating-point addition overshoots an exact integer by a few ULPs
+    (e.g. 3.90 * 100 -> 390.00000000000006), while still rounding genuine
+    fractional pixels upward.
+    """
+    fig, _ = uplt.subplots(
+        nrows=2,
+        refwidth=2.5,
+        refaspect=2.0,
+        dpi=100,
+        tight=False,
+    )
+    gs = fig.gridspec
+    # Exact mathematical height = 2 * 1.25 + (13 + 13 + 22) / 48 = 3.50 in,
+    # with float64 addition overshoot (+5e-16 in -> 350.00000000000006 px).
+    gs._top = 13 / 48
+    gs._bottom = 13 / 48
+    gs._hspace_total = [22 / 48 + 5e-16]
+    _, figheight = gs._update_figsize()
+    assert figheight == pytest.approx(3.50, abs=1e-12)
+
+    # Genuine fractional pixel overshoot still rounds upward via ceil.
+    gs._hspace_total = [22 / 48 + 0.002]
+    _, figheight2 = gs._update_figsize()
+    assert figheight2 == pytest.approx(3.51, abs=1e-12)
+    uplt.close(fig)
