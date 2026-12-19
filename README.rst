@@ -7,6 +7,8 @@
 A succinct `matplotlib <https://matplotlib.org/>`__ wrapper for making beautiful,
 publication-quality graphics. It builds upon ProPlot_ and transports it into the modern age (supporting mpl 3.9.0+).
 
+*Contributing with AI tools? Read our* `AI policy <https://ultraplot.readthedocs.io/en/latest/contributing/#contrib_ai>`__ *first.*
+
 .. _ProPlot: https://github.com/proplot-dev/
 
 Why UltraPlot? | Write Less, Create More
