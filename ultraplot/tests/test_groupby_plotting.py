@@ -521,105 +521,26 @@ def test_dodged_distributions_missing_cells_and_numeric_domain():
     uplt.close(fig)
 
 
-def test_dodged_distributions_1d_arrays_and_multi_column_groupby():
+def test_dodged_distributions_multi_column_groupby_and_options():
     df = _distribution_df()
     fig, axs = uplt.subplots(ncols=3, share=False)
 
-    # 1D array inputs without DataFrame
-    res_box = axs[0].boxplot(
-        x=df["day"].to_numpy(),
-        y=df["tip"].to_numpy(),
-        hue=df["smoker"].to_numpy(),
-        legend="ul",
-    )
-    res_vio = axs[1].violinplot(
-        x=df["day"].to_numpy(),
-        y=df["tip"].to_numpy(),
-        hue=df["smoker"].to_numpy(),
-        legend="ul",
-    )
     # Multi-column groupby on DataFrame
-    res_multi = axs[2].boxplot(
+    res_multi = axs[0].boxplot(
         df, x="day", y="tip", groupby=["smoker", "meal"], legend="ul"
     )
-    fig.canvas.draw()
-
-    assert len(res_box) == 2
-    assert len(res_vio) == 2
-    assert len(res_multi) == 4
-    assert [t.get_text() for t in axs[0].get_legend().get_texts()] == ["Yes", "No"]
-    assert [t.get_text() for t in axs[1].get_legend().get_texts()] == ["Yes", "No"]
-    assert len(axs[2].get_legend().get_texts()) == 4
-    uplt.close(fig)
-
-
-def test_bar_and_barh_grouped_distributions_aggregate_and_error_bars():
-    df = _distribution_df()
-    fig, axs = uplt.subplots(ncols=3, share=False)
-
-    # Default mean aggregation for repeated (day, smoker) observations
-    bars_mean = axs[0].bar(df, x="day", y="tip", hue="smoker", barstds=1, legend="ul")
-    # Median aggregation with percentile error bars
-    bars_med = axs[1].bar(
-        df, x="day", y="tip", hue="smoker", medians=True, barpctiles=(25, 75)
-    )
-    # Horizontal barh with multi-column groupby
-    bars_h = axs[2].barh(
-        df, y="day", x="tip", groupby=["smoker", "meal"], means=True, legend="ul"
-    )
-    fig.canvas.draw()
-
-    assert len(bars_mean) == 2
-    assert [b.get_label() for b in bars_mean] == ["Yes", "No"]
-    # Expected means for Yes: Thu=(2+3+4)/3=3, Fri=(1+2+3)/3=2, Sat=(3+4+5)/3=4
-    yes_heights = [p.get_height() for p in bars_mean[0].patches]
-    no_heights = [p.get_height() for p in bars_mean[1].patches]
-    assert np.allclose(yes_heights, [3.0, 2.0, 4.0])
-    assert np.allclose(no_heights, [6.0, 8.0, 9.0])
-    # Error bar containers should be drawn for both hue groups
-    from matplotlib.container import ErrorbarContainer
-
-    eb_containers = [c for c in axs[0].containers if isinstance(c, ErrorbarContainer)]
-    assert len(eb_containers) == 2
-
-    # Median check
-    assert np.allclose([p.get_height() for p in bars_med[0].patches], [3.0, 2.0, 4.0])
-    assert len([c for c in axs[1].containers if isinstance(c, ErrorbarContainer)]) == 2
-
-    # Horizontal barh multi-column groupby
-    assert len(bars_h) == 4
-    assert axs[2].get_xlabel() == "tip"
-    uplt.close(fig)
-
-
-def test_dodged_distributions_options_and_array_bar():
-    df = _distribution_df()
-    fig, axs = uplt.subplots(ncols=3, share=False)
-
     # Custom widths and unfilled boxes still color by hue
-    res_unfilled = axs[0].boxplot(
+    res_unfilled = axs[1].boxplot(
         df, x="day", y="tip", hue="smoker", fill=False, widths=0.2, legend="ul"
     )
-    # 1D array bar with repeated (x, hue) observations + error bars
-    bars_arr = axs[1].bar(
-        df["day"].to_numpy(),
-        df["tip"].to_numpy(),
-        hue=df["smoker"].to_numpy(),
-        barstds=1,
-        legend="ul",
-    )
-    # Aliases box/violin also dispatch dodged distributions (and accept width= alias)
-    res_alias = axs[2].violin(
-        df, x="day", y="tip", hue="smoker", width=0.6, gap=0.2, legend="ul"
-    )
+    # Aliases box/violin also dispatch dodged distributions
+    res_alias = axs[2].violin(df, x="day", y="tip", hue="smoker", legend="ul")
     fig.canvas.draw()
 
+    assert len(res_multi) == 4
+    assert len(axs[0].get_legend().get_texts()) == 4
     assert len(res_unfilled) == 2
-    assert len(bars_arr) == 2
-    assert len(res_alias) == 2
-    assert [t.get_text() for t in axs[0].get_legend().get_texts()] == ["Yes", "No"]
     assert [t.get_text() for t in axs[1].get_legend().get_texts()] == ["Yes", "No"]
-
-    with pytest.raises(ValueError, match="gap"):
-        axs[0].boxplot(df, x="day", y="tip", hue="smoker", gap=1.0)
+    assert len(res_alias) == 2
+    assert [t.get_text() for t in axs[2].get_legend().get_texts()] == ["Yes", "No"]
     uplt.close(fig)

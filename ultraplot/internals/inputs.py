@@ -491,14 +491,11 @@ def _dispatch_dodged_distributions(
     ax,
     wrapped,
     name,
-    domain_vals,
-    data_vals,
-    group_vals,
-    *,
-    group_order,
+    data,
+    grouped,
+    domain_col,
+    val_col,
     group_title,
-    domain_label,
-    val_label,
     kwargs,
 ):
     """
@@ -511,12 +508,8 @@ def _dispatch_dodged_distributions(
     is_vert = name in ("boxplot", "violinplot")
     axis_name = "x" if is_vert else "y"
 
-    domain_arr = np.asarray(domain_vals, dtype=object)
-    data_arr = np.asarray(data_vals, dtype=float)
-    group_arr = np.asarray(group_vals, dtype=object)
-
-    domain_order = list(dict.fromkeys(domain_arr.tolist()))
-    n_groups = len(group_order)
+    domain_order = list(dict.fromkeys(data[domain_col].tolist()))
+    n_groups = len(grouped)
 
     kw = dict(kwargs)
     guide_kw = _pop_guide_kwargs(kw)
@@ -525,20 +518,11 @@ def _dispatch_dodged_distributions(
     explicit_labels = kw.pop("labels", None)
     kw.pop("label", None)
     autoformat = kw.get("autoformat", rc["autoformat"])
-
-    group_width = _not_none(
-        group_width=kw.pop("group_width", None),
-        width=kw.pop("width", None),
-        default=0.8,
-    )
-    gap = kw.pop("gap", 0.15)
-    if not (0.0 <= gap < 1.0):
-        raise ValueError(f"Expected 'gap' in [0, 1), got {gap!r}.")
     user_widths = kw.pop("widths", None)
     manage_ticks = kw.pop("manage_ticks", True)
 
     centers, is_categorical, tick_labels, slot_w = _compute_dodged_geometry(
-        ax, domain_order, n_groups, group_width=group_width
+        ax, domain_order, n_groups
     )
     offset_center = 0.5 * (n_groups - 1)
 
@@ -559,41 +543,39 @@ def _dispatch_dodged_distributions(
 
     all_results = []
     legend_handles = []
-    for idx, group_val in enumerate(group_order):
+    for idx, (group_name, sub_df) in enumerate(grouped):
         group_label = (
             explicit_labels[idx]
             if explicit_labels is not None and idx < len(explicit_labels)
-            else _format_group_label(group_val)
+            else _format_group_label(group_name)
         )
         group_centers = centers + slot_w * (idx - offset_center)
-        group_mask = group_arr == group_val
+        sub_dom = sub_df[domain_col].to_numpy(dtype=object)
+        sub_val = sub_df[val_col].to_numpy(dtype=float)
 
         valid_arrays = []
         valid_positions = []
         valid_widths = []
         for j, dom_val in enumerate(domain_order):
-            cell = data_arr[group_mask & (domain_arr == dom_val)]
+            cell = sub_val[sub_dom == dom_val]
             cell = cell[~np.isnan(cell)]
             if cell.size == 0:
                 continue
             valid_arrays.append(cell)
             valid_positions.append(group_centers[j])
-            valid_widths.append(slot_w[j] * (1.0 - gap))
+            valid_widths.append(slot_w[j] * 0.85)
 
         if not valid_arrays:
             continue
 
         packed = _pack_ragged_2d(valid_arrays)
         pos_arr = np.asarray(valid_positions, dtype=float)
-        if user_widths is not None:
-            w_arg = user_widths
-        elif np.allclose(valid_widths, valid_widths[0]):
-            w_arg = float(valid_widths[0])
-        else:
-            w_arg = np.asarray(valid_widths, dtype=float)
-
         sub_kw = dict(kw)
-        sub_kw["widths"] = w_arg
+        sub_kw["widths"] = (
+            user_widths
+            if user_widths is not None
+            else np.asarray(valid_widths, dtype=float)
+        )
         if is_box:
             sub_kw["manage_ticks"] = False
             if group_colors[idx] is not None:
@@ -631,16 +613,14 @@ def _dispatch_dodged_distributions(
     ax.autoscale_view()
 
     if autoformat:
-        if domain_label:
-            dom_setter = ax.set_xlabel if is_vert else ax.set_ylabel
-            dom_getter = ax.get_xlabel if is_vert else ax.get_ylabel
-            if not dom_getter():
-                dom_setter(domain_label)
-        if val_label:
-            val_setter = ax.set_ylabel if is_vert else ax.set_xlabel
-            val_getter = ax.get_ylabel if is_vert else ax.get_xlabel
-            if not val_getter():
-                val_setter(val_label)
+        dom_setter = ax.set_xlabel if is_vert else ax.set_ylabel
+        dom_getter = ax.get_xlabel if is_vert else ax.get_ylabel
+        if not dom_getter():
+            dom_setter(domain_col)
+        val_setter = ax.set_ylabel if is_vert else ax.set_xlabel
+        val_getter = ax.get_ylabel if is_vert else ax.get_xlabel
+        if not val_getter():
+            val_setter(val_col)
 
     _finalize_grouped_guide(
         ax, legend_handles, guide_kw, group_title, autoformat=autoformat
@@ -648,161 +628,7 @@ def _dispatch_dodged_distributions(
     return _wrap_grouped_artists(all_results)
 
 
-def _dispatch_grouped_bar(
-    ax,
-    wrapped,
-    name,
-    domain_vals,
-    data_vals,
-    group_vals,
-    *,
-    group_order,
-    group_title,
-    domain_label,
-    val_label,
-    kwargs,
-):
-    """
-    Dispatch grouped ``bar`` / ``barh`` by pivoting ``(domain, group)`` pairs
-    into a wide DataFrame. Supports both unique pairs and repeated observations
-    (distributions per ``(domain, group)`` aggregated via mean/median with
-    optional UltraPlot error bars).
-    """
-    from matplotlib import container as mcontainer
-    from ..config import rc
-
-    _load_objects()
-    domain_arr = np.asarray(domain_vals, dtype=object)
-    data_arr = np.asarray(data_vals, dtype=float)
-    group_arr = np.asarray(group_vals, dtype=object)
-
-    domain_order = list(dict.fromkeys(domain_arr.tolist()))
-    n_dom = len(domain_order)
-    n_groups = len(group_order)
-
-    bar_kwargs = dict(kwargs)
-    use_means = bool(
-        _not_none(
-            means=bar_kwargs.pop("means", None),
-            mean=bar_kwargs.pop("mean", None),
-        )
-    )
-    use_medians = bool(
-        _not_none(
-            medians=bar_kwargs.pop("medians", None),
-            median=bar_kwargs.pop("median", None),
-        )
-    )
-    if use_means and use_medians:
-        warnings._warn_ultraplot(
-            "Cannot have both means=True and medians=True. Using former."
-        )
-        use_medians = False
-
-    err_trigger_keys = (
-        "barstds",
-        "bars",
-        "barstd",
-        "barpctiles",
-        "barpctile",
-        "boxstds",
-        "boxes",
-        "boxstd",
-        "boxpctiles",
-        "boxpctile",
-    )
-    err_style_keys = (
-        "capsize",
-        "barcolor",
-        "barlw",
-        "barlinewidth",
-        "baralpha",
-        "barls",
-        "barlinestyle",
-        "boxcolor",
-        "boxlw",
-        "boxlinewidth",
-        "boxalpha",
-        "boxmarker",
-        "markerfacecolor",
-        "markeredgecolor",
-        "markersize",
-    )
-    has_err_kw = any(bar_kwargs.get(k) not in (None, False) for k in err_trigger_keys)
-    has_duplicates = False
-    cell_distributions = []
-    heights = np.full((n_dom, n_groups), np.nan, dtype=float)
-    reducer = np.nanmedian if use_medians else np.nanmean
-
-    for i, grp_val in enumerate(group_order):
-        grp_mask = group_arr == grp_val
-        col_cells = []
-        for j, dom_val in enumerate(domain_order):
-            cell = data_arr[grp_mask & (domain_arr == dom_val)]
-            if cell.size > 1:
-                has_duplicates = True
-            valid = cell[~np.isnan(cell)]
-            col_cells.append(valid)
-            if valid.size == 1:
-                heights[j, i] = float(valid[0])
-            elif valid.size > 1:
-                heights[j, i] = float(reducer(valid))
-        cell_distributions.append(col_cells)
-
-    draw_error_bars = has_duplicates and (has_err_kw or use_means or use_medians)
-    err_kw = {}
-    if draw_error_bars:
-        for key in (*err_trigger_keys, *err_style_keys):
-            if key in bar_kwargs:
-                err_kw[key] = bar_kwargs.pop(key)
-
-    col_labels = [_format_group_label(g) for g in group_order]
-    wide = DataFrame(heights, index=domain_order, columns=col_labels)
-    wide.columns.name = group_title
-    wide.index.name = domain_label
-
-    res = wrapped(ax, wide, **bar_kwargs)
-
-    if draw_error_bars:
-        orientation = "horizontal" if name == "barh" else "vertical"
-        containers = [res] if isinstance(res, mcontainer.BarContainer) else list(res)
-        for i, container in enumerate(containers):
-            if not isinstance(container, mcontainer.BarContainer):
-                continue
-            col_cells = cell_distributions[i]
-            valid_idx = [j for j, c in enumerate(col_cells) if c.size > 0]
-            if not valid_idx:
-                continue
-            cx = []
-            cy = []
-            for j in valid_idx:
-                patch = container.patches[j]
-                if orientation == "horizontal":
-                    cx.append(patch.get_y() + patch.get_height() / 2.0)
-                    cy.append(patch.get_x() + patch.get_width())
-                else:
-                    cx.append(patch.get_x() + patch.get_width() / 2.0)
-                    cy.append(patch.get_y() + patch.get_height())
-            dist_i = _pack_ragged_2d([col_cells[j] for j in valid_idx])
-            ax._add_error_bars(
-                np.asarray(cx, dtype=float),
-                np.asarray(cy, dtype=float),
-                distribution=dist_i,
-                default_barstds=True,
-                orientation=orientation,
-                **err_kw,
-            )
-
-    if bar_kwargs.get("autoformat", rc["autoformat"]) and val_label:
-        setter = ax.set_ylabel if name == "bar" else ax.set_xlabel
-        getter = ax.get_ylabel if name == "bar" else ax.get_xlabel
-        if not getter():
-            setter(val_label)
-
-    return res
-
-
-def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by, name=None):
+def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by):
     """
     Split non-DataFrame 1D array inputs by an array-like group vector.
     """
@@ -819,79 +645,6 @@ def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by, name=None):
     n_obs = group_arr.shape[0]
     unique_groups = list(dict.fromkeys(group_arr.tolist()))
     group_title = getattr(group_by, "name", None)
-
-    # Dodged distributions for 1D array boxplot/violinplot inputs with domain + hue
-    if name in ("boxplot", "boxploth", "violinplot", "violinploth"):
-        is_vert = name in ("boxplot", "violinplot")
-        domain_key = "x" if is_vert else "y"
-        val_key = "y" if is_vert else "x"
-        kw_copy = dict(kwargs)
-        dom_vals = kw_copy.pop(domain_key, None)
-        if dom_vals is None and "positions" in kw_copy:
-            pos_candidate = kw_copy.get("positions")
-            if hasattr(pos_candidate, "__len__") and len(pos_candidate) == n_obs:
-                dom_vals = kw_copy.pop("positions")
-        val_vals = kw_copy.pop(val_key, None)
-        if dom_vals is None and val_vals is None and len(args) >= 2:
-            dom_vals, val_vals = args[0], args[1]
-        elif dom_vals is not None and val_vals is None and len(args) >= 1:
-            val_vals = args[0]
-        if (
-            dom_vals is not None
-            and val_vals is not None
-            and hasattr(dom_vals, "__len__")
-            and hasattr(val_vals, "__len__")
-            and len(dom_vals) == n_obs
-            and len(val_vals) == n_obs
-        ):
-            return _dispatch_dodged_distributions(
-                ax,
-                wrapped,
-                name,
-                dom_vals,
-                val_vals,
-                group_arr,
-                group_order=unique_groups,
-                group_title=group_title,
-                domain_label=getattr(dom_vals, "name", None),
-                val_label=getattr(val_vals, "name", None),
-                kwargs=kw_copy,
-            )
-
-    # Grouped bar/barh for 1D array inputs with domain + hue
-    if name in ("bar", "barh"):
-        domain_key = "x" if name == "bar" else "y"
-        alt_val_key = "y" if name == "bar" else "x"
-        kw_copy = dict(kwargs)
-        dom_vals = kw_copy.pop(domain_key, None)
-        val_vals = kw_copy.pop("height", None)
-        if val_vals is None and alt_val_key in kw_copy:
-            val_vals = kw_copy.pop(alt_val_key)
-        if dom_vals is None and val_vals is None and len(args) >= 2:
-            dom_vals, val_vals = args[0], args[1]
-        elif dom_vals is not None and val_vals is None and len(args) >= 1:
-            val_vals = args[0]
-        if (
-            dom_vals is not None
-            and val_vals is not None
-            and hasattr(dom_vals, "__len__")
-            and hasattr(val_vals, "__len__")
-            and len(dom_vals) == n_obs
-            and len(val_vals) == n_obs
-        ):
-            return _dispatch_grouped_bar(
-                ax,
-                wrapped,
-                name,
-                dom_vals,
-                val_vals,
-                group_arr,
-                group_order=unique_groups,
-                group_title=group_title,
-                domain_label=getattr(dom_vals, "name", None),
-                val_label=getattr(val_vals, "name", None),
-                kwargs=kw_copy,
-            )
 
     guide_kw = _pop_guide_kwargs(kwargs)
     cycle = kwargs.pop("cycle", None)
@@ -923,18 +676,6 @@ def _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by, name=None):
         ax, result, guide_kw, group_title, autoformat=kwargs.get("autoformat")
     )
     return result
-
-
-def _extract_group_keys(data, grouped):
-    """
-    Build a per-row array of group keys aligned with ``data.index`` matching
-    the group names returned by ``_split_dataframe_groups``.
-    """
-    key_series = Series(index=data.index, dtype=object)
-    for group_name, sub_df in grouped:
-        key_series.loc[sub_df.index] = _format_group_label(group_name)
-    group_order = [_format_group_label(group_name) for group_name, _ in grouped]
-    return key_series.to_numpy(dtype=object), group_order
 
 
 def _try_grouped_wide_dispatch(
@@ -975,17 +716,7 @@ def _try_grouped_wide_dispatch(
         domain_key = "x" if is_vert else "y"
         val_key = "y" if is_vert else "x"
 
-        # Check for domain + value columns (e.g. x="day", y="tip", hue="smoker")
         domain_col = kwargs.get(domain_key)
-        used_positions_col = False
-        if (
-            domain_col is None
-            and isinstance(kwargs.get("positions"), str)
-            and kwargs["positions"] in data.columns
-        ):
-            domain_col = kwargs["positions"]
-            used_positions_col = True
-
         if isinstance(domain_col, str) and domain_col in data.columns:
             val_col = kwargs.get(val_key)
             if val_col is None:
@@ -995,22 +726,17 @@ def _try_grouped_wide_dispatch(
             if isinstance(val_col, str) and val_col in data.columns:
                 dist_kw = dict(kwargs)
                 dist_kw.pop(domain_key, None)
-                if used_positions_col:
-                    dist_kw.pop("positions", None)
                 dist_kw.pop(val_key, None)
-                group_arr, group_order = _extract_group_keys(data, grouped)
                 res = _dispatch_dodged_distributions(
                     ax,
                     wrapped,
                     name,
-                    data[domain_col].to_numpy(dtype=object),
-                    data[val_col].to_numpy(dtype=float),
-                    group_arr,
-                    group_order=group_order,
-                    group_title=group_title,
-                    domain_label=domain_col,
-                    val_label=val_col,
-                    kwargs=dist_kw,
+                    data,
+                    grouped,
+                    domain_col,
+                    val_col,
+                    group_title,
+                    dist_kw,
                 )
                 return True, res
 
@@ -1035,8 +761,7 @@ def _try_grouped_wide_dispatch(
             return True, res
         return False, None
 
-    # Bar charts: pivot (domain, group) pairs for native side-by-side/stacked bars,
-    # aggregating repeated observations per (domain, group) with optional error bars.
+    # Bar charts: pivot unique (domain, group) pairs for native side-by-side/stacked bars
     if name in ("bar", "barh"):
         domain_key = "x" if name == "bar" else "y"
         alt_val_key = "y" if name == "bar" else "x"
@@ -1055,27 +780,31 @@ def _try_grouped_wide_dispatch(
             and domain_col in data.columns
             and isinstance(val_col, str)
             and val_col in data.columns
+            and len(group_cols) == 1
         ):
-            bar_kwargs = dict(kwargs)
-            bar_kwargs.pop(domain_key, None)
-            bar_kwargs.pop("height", None)
-            if used_alt_key:
-                bar_kwargs.pop(alt_val_key, None)
-            group_arr, group_order = _extract_group_keys(data, grouped)
-            res = _dispatch_grouped_bar(
-                ax,
-                wrapped,
-                name,
-                data[domain_col].to_numpy(dtype=object),
-                data[val_col].to_numpy(dtype=float),
-                group_arr,
-                group_order=group_order,
-                group_title=group_title,
-                domain_label=domain_col,
-                val_label=val_col,
-                kwargs=bar_kwargs,
-            )
-            return True, res
+            group_col = group_cols[0]
+            if not data.duplicated(subset=[domain_col, group_col]).any():
+                domain_order = list(dict.fromkeys(data[domain_col].tolist()))
+                group_order = [g for g, _ in grouped]
+                wide = data.pivot(index=domain_col, columns=group_col, values=val_col)
+                wide = wide.reindex(index=domain_order, columns=group_order)
+                wide.columns = [_format_group_label(c) for c in wide.columns]
+                wide.columns.name = group_title
+                wide.index.name = domain_col
+                bar_kwargs = dict(kwargs)
+                bar_kwargs.pop(domain_key, None)
+                bar_kwargs.pop("height", None)
+                if used_alt_key:
+                    bar_kwargs.pop(alt_val_key, None)
+                res = wrapped(ax, wide, **bar_kwargs)
+                from ..config import rc
+
+                if bar_kwargs.get("autoformat", rc["autoformat"]):
+                    setter = ax.set_ylabel if name == "bar" else ax.set_xlabel
+                    getter = ax.get_ylabel if name == "bar" else ax.get_xlabel
+                    if not getter():
+                        setter(val_col)
+                return True, res
         return False, None
 
     return False, None
@@ -1228,7 +957,7 @@ def _dispatch_grouped_call(ax, wrapped, name, keys, keywords, args, kwargs, grou
         )
 
     if data is None:
-        return _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by, name=name)
+        return _dispatch_grouped_arrays(ax, wrapped, args, kwargs, group_by)
     if _is_dataset(data):
         return _dispatch_grouped_dataset(ax, wrapped, data, args, kwargs, group_by)
     if _is_dataarray(data):
