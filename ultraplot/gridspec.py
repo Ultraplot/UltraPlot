@@ -1420,12 +1420,15 @@ class GridSpec(mgridspec.GridSpec):
 
         # Snap explicit reference-driven sizes to the pixel grid to avoid
         # rounding the axes width below the requested reference size.
+        # Guard against floating-point representation noise right above an
+        # integer pixel count (e.g. 3.90 * 100 -> 390.00000000000006).
         if fig and (fig._refwidth is not None or fig._refheight is not None):
             dpi = _not_none(getattr(fig, "dpi", None), 72)
+            eps = 1e-9
             if figwidth is not None:
-                figwidth = np.ceil(figwidth * dpi) / dpi
+                figwidth = np.ceil(figwidth * dpi - eps) / dpi
             if figheight is not None:
-                figheight = np.ceil(figheight * dpi) / dpi
+                figheight = np.ceil(figheight * dpi - eps) / dpi
 
         # Return the figure size
         figsize = (figwidth, figheight)
