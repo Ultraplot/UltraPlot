@@ -10,7 +10,19 @@ const current = stripBase(Astro.url.pathname);
     {
       SIDEBAR_SECTIONS.map((section) => (
         <div class="uplt-sidebar-group" data-tone={section.tone}>
-          <div class="uplt-sidebar-heading">{section.title}</div>
+          <div class="uplt-sidebar-heading">
+            <span>{section.title}</span>
+            <img
+              src={withBase(`/images/sidebar/${section.tone}.svg`)}
+              alt=""
+              aria-hidden="true"
+              class="uplt-sidebar-icon"
+              width="46"
+              height="23"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
           <ul class="uplt-sidebar-list">
             {section.items.map((item) => {
               const active =
@@ -83,6 +95,7 @@ const current = stripBase(Astro.url.pathname);
   .uplt-sidebar-heading {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.5rem;
     padding: 0 0.65rem 0.45rem;
     margin-bottom: 0.45rem;
@@ -94,12 +107,11 @@ const current = stripBase(Astro.url.pathname);
     color: var(--page-accent);
   }
 
-  .uplt-sidebar-heading::before {
-    content: "";
-    width: 8px;
-    height: 1.5px;
-    border-radius: 1px;
-    background: var(--page-accent);
+  .uplt-sidebar-icon {
+    width: 46px;
+    height: 23px;
+    object-fit: contain;
+    display: block;
     flex-shrink: 0;
   }
 

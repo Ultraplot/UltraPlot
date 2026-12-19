@@ -308,6 +308,14 @@ const references = [
           API reference
         </a>
       </div>
+
+      <p class="uplt-hero-footnote">
+        <span class="uplt-hero-footnote-mark" aria-hidden="true">*</span>
+        <span>
+          Contributing with AI tools? Read our{" "}
+          <a href={withBase("/contributing#contrib_ai")}>AI policy</a> first.
+        </span>
+      </p>
     </div>
 
     <HeroIconStage />
@@ -809,6 +817,33 @@ const references = [
     background: var(--stage-accent);
     border-color: var(--stage-accent);
     color: #081311;
+  }
+
+  .uplt-hero-footnote {
+    margin: 18px 0 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--stage-dim);
+  }
+
+  .uplt-hero-footnote-mark {
+    font-family: var(--font-mono);
+    color: var(--stage-accent);
+  }
+
+  .uplt-hero-footnote a {
+    color: var(--stage-mist);
+    text-decoration: underline;
+    text-decoration-color: rgba(94, 194, 176, 0.45);
+    text-underline-offset: 3px;
+  }
+
+  .uplt-hero-footnote a:hover {
+    color: var(--stage-ink);
+    text-decoration-color: var(--stage-accent);
   }
 
   /* ========================================================================
