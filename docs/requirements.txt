@@ -2,7 +2,7 @@
 # Used by Read the Docs and GitHub Actions docs-compatibility with `uv` for
 # fast (~10s) environment setup instead of solving the full conda-forge dev env.
 numpy>=1.26.0
-matplotlib>=3.9,<3.11
+matplotlib>=3.9,<3.12
 scipy
 pandas
 xarray
