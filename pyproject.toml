@@ -68,7 +68,7 @@ stats = [
 ]
 
 typing = [
-  "basedpyright==1.40.2",
+  "basedpyright==1.40.3",
 ]
 
 [build-system]
