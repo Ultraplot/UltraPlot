@@ -20,6 +20,11 @@ updates:
     directory: "/docs"
     schedule:
       interval: "weekly"
+    ignore:
+      # @astrojs/check@0.9.x and @astrojs/language-server require typescript <7
+      - dependency-name: "typescript"
+        versions:
+          - ">=7.0.0"
     groups:
       docs-npm:
         patterns:
